@@ -71,7 +71,7 @@ class MySQLNamespaceMixin:
         """
         return True
 
-    def validate_namespace(self, expr) -> None:
+    def validate_namespace(self, expr) -> bool:
         """Accept or refuse the namespace levels *expr* carries.
 
         The outer slot is accepted and the inner one is not, because MySQL has
@@ -95,7 +95,7 @@ class MySQLNamespaceMixin:
             )
         if expr.catalog_name:
             self.validate_catalog_name(expr)
-        return None
+        return True
 
     def format_qualified_name(self, expr) -> tuple:
         """Spell *expr*'s name as `` `database`.`name` ``.
@@ -119,7 +119,7 @@ class MySQLNamespaceMixin:
         parts.append(self.format_identifier(expr.name, expr.name_need_quote))
         return self.separator.join(parts), ()
 
-    def validate_catalog_name(self, expr) -> None:
+    def validate_catalog_name(self, expr) -> bool:
         """Accept or reject the database *expr* carries.
 
         Stricter than core's default, which accepts whatever the object already
@@ -138,7 +138,7 @@ class MySQLNamespaceMixin:
         """
         name = expr.catalog_name
         if not name:
-            return
+            return True
         if len(name) > MAX_IDENTIFIER_LENGTH:
             raise UnsupportedFeatureError(
                 self.name,
@@ -158,3 +158,4 @@ class MySQLNamespaceMixin:
                         f"reserves for separating the parts of a qualified name"
                     ),
                 )
+        return True
