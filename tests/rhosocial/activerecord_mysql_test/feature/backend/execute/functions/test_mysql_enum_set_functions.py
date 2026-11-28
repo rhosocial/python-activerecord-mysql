@@ -5,8 +5,9 @@ Tests for MySQL-specific SET and Enum function factories.
 Functions: find_in_set, elt, field
 
 `find_in_set`'s searched value and `elt`'s index and values are plain Python
-values and are always sent as bound parameters. Everything `field` takes is an
-expression: a `Column` to read a column, a `Parameter` to write a value.
+values and are always sent as bound parameters. `field` takes expressions: a
+`Column` reads a column, a `Parameter` writes a value, and a bare Python value
+is bound as a `Parameter` at a value position.
 
 The two tests that end in `_on_server` exist because the old factory decided at
 run time whether a bare string was a column name or data, and both answers were
@@ -14,8 +15,6 @@ wrong without raising: `FIELD("b", "a", "b")` read columns `a` and `b` and
 reported where their *contents* sat, and `FIND_IN_SET("mysql", "a,b,c")` looked
 for a column called `a,b,c`.
 """
-
-import pytest
 
 from rhosocial.activerecord.backend.expression import Column, Parameter
 from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
@@ -110,16 +109,19 @@ class TestMySQLEnumSetFunctions:
         assert sql == "FIELD(%s)"
         assert params == ("b",)
 
-    def test_bare_string_is_rejected_not_guessed(self, mysql_dialect: MySQLDialect):
-        """A bare string used to become a column reference, silently.
+    def test_bare_string_is_bound_not_guessed(self, mysql_dialect: MySQLDialect):
+        """A bare string is bound as data, never guessed as a column reference.
 
         `field(dialect, "b", "a", "b")` used to render ``FIELD(`b`, `a`, `b`)`` and
         so compared the contents of columns `b` against the contents of columns
-        `a` and `b`. The factory no longer decides what an argument meant, so a
-        value that is not an expression fails to render instead.
+        `a` and `b`. A function argument is a value position, so the expression
+        layer wraps a bare string in a bind `Parameter`: the SQL carries
+        placeholders and no identifier, whatever columns happen to exist.
         """
-        with pytest.raises(AttributeError):
-            field(mysql_dialect, "b", "a", "b").to_sql()
+        sql, params = field(mysql_dialect, "b", "a", "b").to_sql()
+        assert sql == "FIELD(%s, %s, %s)"
+        assert "`" not in sql
+        assert params == ("b", "a", "b")
 
 
 class TestMySQLEnumSetFunctionsOnServer:
