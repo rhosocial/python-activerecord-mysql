@@ -416,8 +416,8 @@ class MySQLCharsetCollationMixin:
         """MySQL supports expression-level COLLATE."""
         return True
 
-    def validate_collation_name(self, expr: "CollateFunction") -> str:
-        """Validate a ``CollateFunction`` and return its collation SQL.
+    def validate_collation_name(self, expr: "CollateFunction") -> bool:
+        """One check: a MySQL ``CollateFunction`` has an acceptable name.
 
         The node's options bag is gone: core made schema qualification the
         one named parameter, so there is no ``collation_options`` to read any
@@ -439,6 +439,11 @@ class MySQLCharsetCollationMixin:
                     "not part of this server's grammar"
                 ),
             )
+        self.validate_collation_by_name(expr.collation_name)
+        return True
+
+    def format_collation_name(self, expr: "CollateFunction") -> str:
+        """Spell a validated MySQL collation name, folded to lowercase."""
         return self.validate_collation_by_name(expr.collation_name)
 
     # --- charset ---------------------------------------------------------
