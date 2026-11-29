@@ -106,6 +106,73 @@ class MySQLSchemaMixin:
         """
         return False
 
+    # One-check validators mirroring core's CreateSchemaMixin / DropSchemaMixin.
+    # Each returns True or raises the same UnsupportedFeatureError as core; the
+    # probes they consult are the backend answers above.
+
+    def validate_create_schema_supported(self, expr: "CreateSchemaStatement") -> bool:
+        """One check: CREATE SCHEMA is supported. Returns True or raises."""
+        if not self.supports_create_schema():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE SCHEMA",
+                f"{self.name} does not support CREATE SCHEMA."
+            )
+        return True
+
+    def validate_create_schema_if_not_exists_supported(self, expr: "CreateSchemaStatement") -> bool:
+        """One check: CREATE SCHEMA IF NOT EXISTS is supported. Returns True or raises."""
+        if expr.if_not_exists and not self.supports_schema_if_not_exists():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE SCHEMA IF NOT EXISTS",
+                f"{self.name} does not support CREATE SCHEMA IF NOT EXISTS."
+            )
+        return True
+
+    def validate_create_schema_authorization_supported(self, expr: "CreateSchemaStatement") -> bool:
+        """One check: CREATE SCHEMA AUTHORIZATION is supported. Returns True or raises."""
+        if expr.authorization and not self.supports_schema_authorization():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE SCHEMA AUTHORIZATION",
+                f"{self.name} does not support CREATE SCHEMA AUTHORIZATION."
+            )
+        return True
+
+    def validate_drop_schema_supported(self, expr: "DropSchemaStatement") -> bool:
+        """One check: DROP SCHEMA is supported. Returns True or raises."""
+        if not self.supports_drop_schema():
+            raise UnsupportedFeatureError(
+                self.name, "DROP SCHEMA",
+                f"{self.name} does not support DROP SCHEMA."
+            )
+        return True
+
+    def validate_drop_schema_if_exists_supported(self, expr: "DropSchemaStatement") -> bool:
+        """One check: DROP SCHEMA IF EXISTS is supported. Returns True or raises."""
+        if expr.if_exists and not self.supports_schema_if_exists():
+            raise UnsupportedFeatureError(
+                self.name, "DROP SCHEMA IF EXISTS",
+                f"{self.name} does not support DROP SCHEMA IF EXISTS."
+            )
+        return True
+
+    def validate_drop_schema_cascade_supported(self, expr: "DropSchemaStatement") -> bool:
+        """One check: DROP SCHEMA CASCADE is supported. Returns True or raises."""
+        if expr.cascade and not self.supports_schema_cascade():
+            raise UnsupportedFeatureError(
+                self.name, "DROP SCHEMA CASCADE",
+                f"{self.name} does not support DROP SCHEMA CASCADE."
+            )
+        return True
+
+    def validate_drop_schema_restrict_supported(self, expr: "DropSchemaStatement") -> bool:
+        """One check: DROP SCHEMA RESTRICT is supported. Returns True or raises."""
+        if expr.restrict and not self.supports_schema_restrict():
+            raise UnsupportedFeatureError(
+                self.name, "DROP SCHEMA RESTRICT",
+                f"{self.name} does not support DROP SCHEMA RESTRICT."
+            )
+        return True
+
     def format_create_schema_statement(
         self, expr: "CreateSchemaStatement"
     ) -> Tuple[str, tuple]:

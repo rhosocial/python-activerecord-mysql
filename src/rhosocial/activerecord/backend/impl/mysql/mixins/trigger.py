@@ -1,6 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/trigger.py
 from typing import TYPE_CHECKING, Tuple
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Function, Table, Trigger
 
 from .object_kind import require_kind
@@ -60,6 +61,62 @@ class MySQLTriggerMixin:
         IF EXISTS clause was added in MySQL 5.0.32."
         """
         return self.version_at_least((5, 0, 32))
+
+    # One-check validators mirroring core's CreateTriggerMixin / DropTriggerMixin.
+    # Each returns True or raises the same UnsupportedFeatureError as core; the
+    # probes they consult are the backend answers above.
+
+    def validate_create_trigger_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: triggers are supported. Returns True or raises."""
+        if not self.supports_trigger():
+            raise UnsupportedFeatureError(self.name, "triggers")
+        return True
+
+    def validate_create_trigger_if_not_exists_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: CREATE TRIGGER IF NOT EXISTS is supported. Returns True or raises."""
+        if expr.if_not_exists and not self.supports_trigger_if_not_exists():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE TRIGGER IF NOT EXISTS",
+                f"{self.name} does not support CREATE TRIGGER IF NOT EXISTS.",
+            )
+        return True
+
+    def validate_create_trigger_referencing_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: CREATE TRIGGER REFERENCING is supported. Returns True or raises."""
+        if expr.referencing and not self.supports_trigger_referencing():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE TRIGGER REFERENCING",
+                f"{self.name} does not support CREATE TRIGGER REFERENCING.",
+            )
+        return True
+
+    def validate_create_trigger_when_supported(self, expr: "CreateTriggerStatement") -> bool:
+        """One check: CREATE TRIGGER WHEN is supported. Returns True or raises."""
+        if expr.condition and not self.supports_trigger_when():
+            raise UnsupportedFeatureError(
+                self.name,
+                "CREATE TRIGGER WHEN",
+                f"{self.name} does not support CREATE TRIGGER WHEN.",
+            )
+        return True
+
+    def validate_drop_trigger_supported(self, expr: "DropTriggerStatement") -> bool:
+        """One check: the dialect has triggers to drop. Returns True or raises."""
+        if not self.supports_trigger():
+            raise UnsupportedFeatureError(self.name, "triggers")
+        return True
+
+    def validate_drop_trigger_if_exists_supported(self, expr: "DropTriggerStatement") -> bool:
+        """One check: DROP TRIGGER IF EXISTS is supported. Returns True or raises."""
+        if expr.if_exists and not self.supports_trigger_if_exists():
+            raise UnsupportedFeatureError(
+                self.name,
+                "DROP TRIGGER IF EXISTS",
+                f"{self.name} does not support DROP TRIGGER IF EXISTS.",
+            )
+        return True
 
     def format_create_trigger_statement(self, expr: "CreateTriggerStatement") -> Tuple[str, tuple]:
         """Format CREATE TRIGGER statement (MySQL syntax).
