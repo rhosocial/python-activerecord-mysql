@@ -1,0 +1,1 @@
+{"kind":"mysql_set_type","params":{"values":[1],"charset":"mysql_mediumtext","collation":"zerofill"}}
