@@ -376,7 +376,12 @@ class TestMySQLExplainDeep:
         plan = User.query().explain().aggregate()
         rows = _plan_rows(plan)
         assert rows, "EXPLAIN must return tabular rows with a select_type column"
-        assert {"select_type", "table", "type", "key", "partitions", "Extra"} <= set(rows[0])
+        # The partitions column only exists from MySQL 5.7 onward; 5.6 plans
+        # still have the rest of the shape.
+        required = {"select_type", "table", "type", "key", "Extra"}
+        if dialect.version >= (5, 7, 0):
+            required.add("partitions")
+        assert required <= set(rows[0])
 
     def test_full_scan_on_unindexed_column(self, order_fixtures):
         """A filter on a non-indexed column plans as an ALL-table scan."""
