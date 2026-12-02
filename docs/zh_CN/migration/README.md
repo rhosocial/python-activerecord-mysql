@@ -1,6 +1,6 @@
 # MySQL 中的迁移
 
-> **范围**：本章 **只** 介绍运行迁移时与 MySQL 相关的部分 —— 如何配置 MySQL 后端、MySQL 的 DDL 语义对 UP/DOWN 意味着什么、按版本开放的特性，以及 `named-migration` CLI 在本仓库中如何接线。本章有意 **不** 重复讲解迁移系统本身（装饰器、排序与依赖、版本记录、dry-run 内部机制、异常层次）。请先阅读核心库中权威的 [迁移系统章节](https://github.com/rhosocial/python-activerecord/blob/feature/activerecord-ddl/docs/en_US/migration/README.md)；其中所有内容在 MySQL 上均原样适用。
+> **范围**：本章 **只** 介绍运行迁移时与 MySQL 相关的部分 —— 如何配置 MySQL 后端、MySQL 的 DDL 语义对 UP/DOWN 意味着什么、按版本开放的特性，以及 `named-migration` CLI 在本仓库中如何接线。本章有意 **不** 重复讲解迁移系统本身（装饰器、排序与依赖、版本记录、dry-run 内部机制、异常层次）。请先阅读核心库中权威的 [迁移系统章节](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/migration/README.md)；其中所有内容在 MySQL 上均原样适用。
 
 ## 目录
 
@@ -164,7 +164,7 @@ python -m rhosocial.activerecord.backend.impl.mysql named-migration \
 
 ## 7. 延伸阅读
 
-- [核心迁移系统（权威）](https://github.com/rhosocial/python-activerecord/blob/feature/activerecord-ddl/docs/en_US/migration/README.md)
+- [核心迁移系统（权威）](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/migration/README.md)
 - [核心迁移示例](https://github.com/rhosocial/python-activerecord/tree/feature/activerecord-ddl/docs/examples/migration)
 - [本地可运行示例](../../examples/migration/README.md)
 - [MySQL DDL 操作](../ddl/README.md)

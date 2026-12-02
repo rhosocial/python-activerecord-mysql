@@ -5,7 +5,7 @@
 > and how the `named-migration` CLI is wired here. It deliberately does **not** re-explain the
 > migration system itself (decorators, ordering and dependencies, version records, dry-run internals,
 > the exception hierarchy). Read the authoritative
-> [Migration System chapter](https://github.com/rhosocial/python-activerecord/blob/feature/activerecord-ddl/docs/en_US/migration/README.md)
+> [Migration System chapter](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/migration/README.md)
 > in the core library first; everything there applies unchanged on MySQL.
 
 ## Contents
@@ -207,7 +207,7 @@ A programmatic counterpart using this repo's backend/config classes is at
 
 ## 7. Further reading
 
-- [Core migration system (authoritative)](https://github.com/rhosocial/python-activerecord/blob/feature/activerecord-ddl/docs/en_US/migration/README.md)
+- [Core migration system (authoritative)](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/migration/README.md)
 - [Core migration examples](https://github.com/rhosocial/python-activerecord/tree/feature/activerecord-ddl/docs/examples/migration)
 - [Local runnable examples](../../examples/migration/README.md)
 - [MySQL DDL operations](../ddl/README.md)

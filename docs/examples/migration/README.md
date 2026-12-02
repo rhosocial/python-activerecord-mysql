@@ -2,7 +2,7 @@
 
 Runnable examples for running migrations on the MySQL backend. They demonstrate only the
 MySQL-specific concerns; the migration system itself is documented in the
-[core Migration System chapter](https://github.com/rhosocial/python-activerecord/blob/feature/activerecord-ddl/docs/en_US/migration/README.md)
+[core Migration System chapter](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/migration/README.md)
 and summarised for this backend in [Migrations on MySQL](../../en_US/migration/README.md).
 
 > These scripts **need a reachable MySQL server** (unlike the core chapter's SQLite examples), so
