@@ -160,13 +160,13 @@ if result.is_index_used:
 ```python
 async def analyze_queries():
     # 简单异步 EXPLAIN
-    result = await User.query().explain().all_async()
+    result = await User.query().explain().all()
 
     # 带 JSON 格式的 ANALYZE
     result = await User.query().explain(
         analyze=True,
         format=ExplainFormat.JSON
-    ).all_async()
+    ).all()
 
     for row in result.rows:
         print(row.table, row.type, row.key)

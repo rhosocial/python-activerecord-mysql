@@ -160,13 +160,13 @@ The async backend provides the same interface. Use `await` for the terminal meth
 ```python
 async def analyze_queries():
     # Simple async EXPLAIN
-    result = await User.query().explain().all_async()
+    result = await User.query().explain().all()
 
     # ANALYZE with JSON format
     result = await User.query().explain(
         analyze=True,
         format=ExplainFormat.JSON
-    ).all_async()
+    ).all()
 
     for row in result.rows:
         print(row.table, row.type, row.key)
