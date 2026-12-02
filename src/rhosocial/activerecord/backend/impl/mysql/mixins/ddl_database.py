@@ -23,7 +23,18 @@ class MySQLDatabaseMixin:
     MySQL's CREATE SCHEMA is synonymous with CREATE DATABASE.
     """
 
+    #: Databases are one capability question; the switch whose stem spells the
+    #: group is ``supports_database``.
+    __capability_gate__ = True
+    __capability_group__ = "database"
+
     def supports_database(self) -> bool:
+        return True
+
+    def validate_database_gate(self, expr: object) -> bool:
+        """One check: the dialect supports databases. Returns True or raises."""
+        if not self.supports_database():
+            raise UnsupportedFeatureError(self.name, "databases")
         return True
 
     def supports_create_database(self) -> bool:
@@ -74,6 +85,7 @@ class MySQLDatabaseMixin:
                 statement addressing something else.
         """
         require_kind(expr.database, Database, "CreateDatabaseStatement.database")
+        self.validate_database_gate(expr)
         parts = ["CREATE DATABASE"]
         if expr.if_not_exists:
             parts.append("IF NOT EXISTS")
@@ -94,6 +106,7 @@ class MySQLDatabaseMixin:
                 would be named as the database's.
         """
         require_kind(expr.database, Database, "DropDatabaseStatement.database")
+        self.validate_database_gate(expr)
         parts = ["DROP DATABASE"]
         if expr.if_exists:
             parts.append("IF EXISTS")
@@ -112,6 +125,7 @@ class MySQLDatabaseMixin:
         from rhosocial.activerecord.backend.expression.statements import AlterDatabaseAction
 
         require_kind(expr.database, Database, "AlterDatabaseStatement.database")
+        self.validate_database_gate(expr)
         parts = ["ALTER DATABASE"]
         parts.append(expr.database.to_sql()[0])
         if expr.action == AlterDatabaseAction.CHARACTER_SET:

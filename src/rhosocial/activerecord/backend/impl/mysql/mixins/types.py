@@ -82,6 +82,10 @@ class MySQLTypeSupportMixin(DataTypeMixin):
     names; core types render their real MySQL SQL.
     """
 
+    #: Every data type answers for itself through ``supports_data_type_<name>``;
+    #: the module is a type catalogue, not one capability.
+    __capability_kind__ = "container"
+
     # ------------------------------------------------------------------
     # DataTypeSupport — formatting
     # ------------------------------------------------------------------

@@ -2,6 +2,10 @@
 class MySQLCTEMixin:
     """MySQL CTE (Common Table Expression) support."""
 
+    #: Basic, recursive, materialized and unconditional ORDER BY are four
+    #: independent capabilities, each with its own probe.
+    __capability_gate__ = False
+
     def supports_basic_cte(self) -> bool:
         """Basic CTEs are supported since MySQL 8.0.0."""
         return self.version_at_least((8, 0, 0))

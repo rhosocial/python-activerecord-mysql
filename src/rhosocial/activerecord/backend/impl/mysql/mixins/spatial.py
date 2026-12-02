@@ -18,6 +18,10 @@ if TYPE_CHECKING:
 class MySQLSpatialMixin:
     """MySQL spatial data type implementation."""
 
+    #: Spatial types, GeoJSON and the spatial index each answer their own
+    #: question; this module aggregates the spatial vocabulary.
+    __capability_kind__ = "container"
+
     def supports_spatial_index(self) -> bool:
         return self.version_at_least((5, 7, 0))
 

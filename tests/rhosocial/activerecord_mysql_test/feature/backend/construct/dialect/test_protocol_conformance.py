@@ -99,7 +99,13 @@ MYSQL_PROTOCOLS = [
     suggestion_protocols.TableIndexChangeSuggestionSupport,
     suggestion_protocols.PartitionSchemeChangeSuggestionSupport,
     # --- DML / locking / transactions ---
+    # RETURNING was split by statement domain; the aggregate remains the
+    # compatibility declaration, and each split domain is its own protocol.
     dialect_protocols.ReturningSupport,
+    dialect_protocols.ReturningOptionsSupport,
+    dialect_protocols.ReturningInsertSupport,
+    dialect_protocols.ReturningUpdateSupport,
+    dialect_protocols.ReturningDeleteSupport,
     dialect_protocols.UpsertSupport,
     dialect_protocols.MergeSupport,
     dialect_protocols.OrderedSetAggregationSupport,
@@ -108,10 +114,11 @@ MYSQL_PROTOCOLS = [
     dialect_protocols.LateralJoinSupport,
     dialect_protocols.JoinSupport,
     dialect_protocols.TransactionControlSupport,
-    # Introspection is four families. MySQL answers every one of them, so each
-    # family's protocol belongs here rather than being folded into one entry:
-    # a family that is absent would be a separate statement, and MySQL makes
-    # none of them here.
+    # Introspection is four families plus the umbrella container. MySQL answers
+    # every one of them, so each family's protocol belongs here rather than
+    # being folded into one entry: a family that is absent would be a separate
+    # statement, and MySQL makes none of them here.
+    dialect_protocols.IntrospectionContainerSupport,
     dialect_protocols.StructureIntrospectionSupport,
     dialect_protocols.OperationalStatsIntrospectionSupport,
     dialect_protocols.DataProfileIntrospectionSupport,
@@ -386,6 +393,17 @@ class TestProtocolNonOverlap:
         # Own members only: the named-object protocols share NamespaceSupport by
         # design, and shared base members are not a collision.
         member_map = {proto.__name__: get_own_protocol_methods(proto) for proto in MYSQL_PROTOCOLS}
+
+        # The compatibility aggregates (``ReturningSupport`` is one) declare no
+        # members of their own by design: composing the split domains is the
+        # whole declaration. They contribute nothing to the overlap question, so
+        # only they are dropped; a split domain that lost its members would
+        # still fail the whitelist below.
+        empty = {name for name, members in member_map.items() if not members}
+        assert empty <= {"ReturningSupport"}, (
+            f"Protocols declare no members defined: {sorted(empty)}"
+        )
+        member_map = {name: members for name, members in member_map.items() if members}
 
         for name, members in member_map.items():
             assert len(members) > 0, f"Protocol {name} has no members defined"

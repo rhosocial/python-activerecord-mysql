@@ -13,6 +13,7 @@ ellipsis stubs to the MRO.
 from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.dialect.mixins import (
     # Named objects: each *NameMixin inherits NamespaceMixin, so they precede it.
@@ -372,6 +373,11 @@ class MySQLDialect(
     - MERGE statement (not supported, use ON DUPLICATE KEY UPDATE or REPLACE)
     """
 
+    #: The composition skeleton is a catch-all: the switches written here
+    #: (upsert/on-conflict spelling, JSON arrows, ALTER index actions, ...) are
+    #: leftovers of the mixin split, not one capability question.
+    __capability_kind__ = "container"
+
     def __init__(self, version: Optional[Tuple[int, int, int]] = None,
                  sql_mode: Optional[str] = None):
         """
@@ -421,6 +427,28 @@ class MySQLDialect(
     def supports_transactional_ddl(self) -> bool:
         """MySQL commits each DDL statement implicitly."""
         return False
+
+    def validate_transactional_ddl_gate(self, expr: object) -> bool:
+        """One check: DDL participates in the enclosing transaction. Returns True or raises."""
+        if not self.supports_transactional_ddl():
+            raise UnsupportedFeatureError(
+                self.name,
+                "transactional DDL",
+                suggestion=(
+                    "MySQL commits each DDL statement implicitly, so a DDL "
+                    "change cannot be rolled back with the surrounding transaction."
+                ),
+            )
+        return True
+
+    def validate_database_assigned_integer_column_gate(self, expr: object) -> bool:
+        """One check: an integer column's value may come from the database."""
+        if not self.supports_database_assigned_integer_column():
+            raise UnsupportedFeatureError(
+                self.name,
+                "database-assigned integer columns",
+            )
+        return True
 
     #: Server and session parameters recorded during adaptation.
     #:

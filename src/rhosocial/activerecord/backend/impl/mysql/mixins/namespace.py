@@ -54,6 +54,12 @@ class MySQLNamespaceMixin:
     which already owned ``supports_schema``.
     """
 
+    #: One capability question -- whether a one-level catalog qualifier may be
+    #: rendered -- answered by ``supports_catalog_qualification``; the address
+    #: follows that switch's stem.
+    __capability_gate__ = True
+    __capability_group__ = "catalog_qualification"
+
     def supports_catalog(self) -> bool:
         """Whether MySQL models a namespace above the (absent) inner schema.
 
@@ -69,6 +75,19 @@ class MySQLNamespaceMixin:
         changing the session's default database, so the qualifier is safe to
         emit unconditionally.
         """
+        return True
+
+    def validate_catalog_qualification_gate(self, expr) -> bool:
+        """One check: catalog-qualified names may be rendered. Returns True or raises."""
+        if not self.supports_catalog_qualification():
+            raise UnsupportedFeatureError(
+                self.name,
+                "catalog-qualified names",
+                suggestion=(
+                    f"{type(expr).__name__} carries catalog_name={expr.catalog_name!r}, "
+                    "but this dialect does not render a catalog qualifier"
+                ),
+            )
         return True
 
     def validate_namespace(self, expr) -> bool:
@@ -111,6 +130,7 @@ class MySQLNamespaceMixin:
             A ``(sql, params)`` tuple; ``params`` is empty because an
             identifier is never a bind parameter.
         """
+        self.validate_catalog_qualification_gate(expr)
         parts = []
         if expr.catalog_name:
             parts.append(

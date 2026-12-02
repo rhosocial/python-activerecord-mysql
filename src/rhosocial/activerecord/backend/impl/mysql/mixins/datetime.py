@@ -7,6 +7,10 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 class MySQLDateTimeMixin:
     """MySQL datetime formatting and interval operations."""
 
+    #: A formatter aggregate with no switches of its own; the datetime
+    #: domain's probes live in core and each answers its own question.
+    __capability_kind__ = "container"
+
     def format_date_trunc_expression(self, expr: "Any") -> Tuple[str, Tuple]:
         source_sql, source_params = expr.source.to_sql()
         field = expr.field.value.upper()

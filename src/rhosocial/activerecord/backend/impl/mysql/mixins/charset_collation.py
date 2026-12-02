@@ -405,6 +405,10 @@ _COLLATION_MIN_VERSIONS: dict = {
 class MySQLCharsetCollationMixin:
     """Version-aware charset / collation / storage-engine dialect support."""
 
+    #: Two families live here -- collation naming and storage-engine probes --
+    #: so the group answers no single capability question.
+    __capability_kind__ = "container"
+
     def _mysql_capability_version(self) -> Optional[Tuple[int, ...]]:
         # Read the private attribute: the public ``version`` property raises
         # ``DialectNotAdaptedException`` when no version was supplied, but

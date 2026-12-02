@@ -16,9 +16,19 @@ if TYPE_CHECKING:
 class MySQLTriggerMixin:
     """MySQL trigger DDL implementation."""
 
+    #: One capability question -- triggers exist -- answered by
+    #: ``supports_trigger``; per-statement clauses keep their own probes.
+    __capability_gate__ = True
+
     def supports_trigger(self) -> bool:
         """MySQL supports triggers since 5.0.2."""
         return self.version_at_least((5, 0, 2))
+
+    def validate_trigger_gate(self, expr: object) -> bool:
+        """One check: triggers are supported. Returns True or raises."""
+        if not self.supports_trigger():
+            raise UnsupportedFeatureError(self.name, "triggers")
+        return True
 
     def supports_create_trigger(self) -> bool:
         """MySQL supports CREATE TRIGGER since 5.0.2."""
@@ -132,12 +142,11 @@ class MySQLTriggerMixin:
 
         require_kind(expr.trigger, Trigger, "CreateTriggerStatement.trigger")
         require_kind(expr.table, Table, "CreateTriggerStatement.table")
+        self.validate_trigger_gate(expr)
         if expr.function is not None:
             require_kind(
                 expr.function, Function, "CreateTriggerStatement.function"
             )
-        if not self.supports_trigger():
-            raise UnsupportedFeatureError(self.name, "triggers")
 
         if expr.timing.value == "INSTEAD OF":
             raise UnsupportedFeatureError(self.name, "INSTEAD OF triggers (MySQL does not support this feature)")
@@ -195,8 +204,7 @@ class MySQLTriggerMixin:
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
         require_kind(expr.trigger, Trigger, "DropTriggerStatement.trigger")
-        if not self.supports_trigger():
-            raise UnsupportedFeatureError(self.name, "triggers")
+        self.validate_trigger_gate(expr)
 
         parts = ["DROP TRIGGER"]
 

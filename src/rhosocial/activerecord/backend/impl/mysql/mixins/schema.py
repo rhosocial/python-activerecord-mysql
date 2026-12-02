@@ -41,6 +41,12 @@ __all__ = ["MySQLSchemaMixin"]
 class MySQLSchemaMixin:
     """Capability probes and formatters for the ``SCHEMA`` spelling of database DDL."""
 
+    #: CREATE and DROP SCHEMA are separate statements with separate probes
+    #: (``supports_create_schema`` / ``supports_drop_schema``); the naming layer
+    #: answers ``supports_schema`` for the absent inner namespace, so that probe
+    #: is not this group's master gate.
+    __capability_gate__ = False
+
     def supports_schema(self) -> bool:
         """Whether MySQL models named schema namespaces *inside* a database.
 

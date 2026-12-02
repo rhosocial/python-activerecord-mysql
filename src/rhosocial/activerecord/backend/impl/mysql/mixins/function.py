@@ -59,6 +59,10 @@ MYSQL_FUNCTION_VERSIONS = {
 class MySQLFunctionMixin:
     """MySQL SQL function version support."""
 
+    #: A function catalogue driven by per-function version windows, not by a
+    #: single capability switch.
+    __capability_kind__ = "container"
+
     _MYSQL_FUNCTION_VERSIONS = MYSQL_FUNCTION_VERSIONS
 
     #: MySQL reads ``||`` as logical OR unless the server runs with

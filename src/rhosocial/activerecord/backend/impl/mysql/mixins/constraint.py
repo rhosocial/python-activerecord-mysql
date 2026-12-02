@@ -82,6 +82,10 @@ class MySQLConstraintMixin:
     is stated for MySQL only.
     """
 
+    #: Constraint kinds and clauses (PK, UNIQUE, FK actions, CHECK, index
+    #: flavour, ...) are independent members, each with its own probe.
+    __capability_gate__ = False
+
     def supports_invisible_index(self) -> bool:
         """Whether INVISIBLE indexes are supported."""
         return self.version_at_least((8, 0, 0))

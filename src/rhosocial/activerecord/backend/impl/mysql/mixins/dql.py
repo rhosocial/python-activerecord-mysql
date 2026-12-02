@@ -5,6 +5,10 @@ from typing import Any, List, Optional, Tuple
 class MySQLDQLMixin:
     """MySQL DQL (Data Query Language) formatting support."""
 
+    #: FETCH WITH TIES, NULLS FIRST/LAST and FOR UPDATE are separate query
+    #: capabilities, each answered by its own probe.
+    __capability_gate__ = False
+
     def build_limit_offset(
         self, limit: Optional[int] = None, offset: Optional[int] = None
     ) -> Tuple[Optional[str], List[Any]]:

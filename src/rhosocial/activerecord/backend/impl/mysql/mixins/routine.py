@@ -18,6 +18,10 @@ if TYPE_CHECKING:  # pragma: no cover
 class MySQLRoutineMixin:
     """MySQL stored routine (procedure / function / CALL) support."""
 
+    #: CREATE/DROP PROCEDURE, CREATE/DROP FUNCTION and CALL are separate
+    #: statements, each with its own probe.
+    __capability_kind__ = "container"
+
     def _format_param(self, param) -> str:
         """Format a stored-routine parameter definition.
 

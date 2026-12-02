@@ -20,7 +20,16 @@ class MySQLTruncateMixin:
     TRUNCATE always resets AUTO_INCREMENT counters.
     """
 
+    #: One capability question, one switch: ``supports_truncate``.
+    __capability_gate__ = True
+
     def supports_truncate(self) -> bool:
+        return True
+
+    def validate_truncate_gate(self, expr: "TruncateStatement") -> bool:
+        """One check: TRUNCATE TABLE is supported. Returns True or raises."""
+        if not self.supports_truncate():
+            raise UnsupportedFeatureError(self.name, "TRUNCATE TABLE")
         return True
 
     def supports_truncate_table_keyword(self) -> bool:
@@ -41,6 +50,7 @@ class MySQLTruncateMixin:
                 emptying something else.
         """
         require_kind(expr.table, Table, "TruncateStatement.table")
+        self.validate_truncate_gate(expr)
         if expr.restart_identity or expr.continue_identity:
             if expr.restart_identity:
                 feature = "TRUNCATE ... RESTART IDENTITY"

@@ -25,6 +25,10 @@ class MySQLMaintenanceMixin:
     ``Table(dialect, "users", catalog_name="db")``.
     """
 
+    #: ANALYZE / CHECK / CHECKSUM / OPTIMIZE / REPAIR are five statements with
+    #: five probes; this module aggregates them.
+    __capability_kind__ = "container"
+
     def supports_analyze_table(self) -> bool:
         return True
 

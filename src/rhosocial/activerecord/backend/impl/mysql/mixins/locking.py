@@ -5,6 +5,10 @@ from typing import Tuple
 class MySQLLockingMixin:
     """MySQL row-level locking mixin."""
 
+    #: FOR SHARE, NOWAIT and SKIP LOCKED are independent locking options,
+    #: each answered by its own probe.
+    __capability_gate__ = False
+
     def supports_for_share(self) -> bool:
         return self.version_at_least((8, 0, 0))
 

@@ -54,6 +54,10 @@ class MySQLLiteralValueMixin:
     overrides never wins.
     """
 
+    #: One literal spelling per value kind; there is no single capability
+    #: question behind the branches.
+    __capability_kind__ = "container"
+
     def format_literal(self, expr: Any) -> str:
         """Render *value* as inline SQL text, MySQL's spelling where it has one.
 

@@ -153,6 +153,10 @@ class MySQLIntrospectionMixin:
     MySQL supports all introspection features via information_schema.
     """
 
+    #: The four introspection families and their members each answer their own
+    #: question; this module aggregates a query catalogue.
+    __capability_kind__ = "container"
+
     def supports_table_options_introspection(self) -> bool:
         """MySQL answers for a table's storage options from ``information_schema.TABLES``.
 

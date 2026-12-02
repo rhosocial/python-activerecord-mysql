@@ -11,6 +11,9 @@ if TYPE_CHECKING:
 class MySQLFullTextSearchMixin:
     """MySQL full-text search mixin."""
 
+    #: Indexing and searching are separate questions, each with its own probe.
+    __capability_kind__ = "container"
+
     def supports_fulltext_index(self) -> bool:
         """Whether FULLTEXT index is supported (MySQL 5.6+ InnoDB)."""
         return self.version_at_least((5, 6, 0))

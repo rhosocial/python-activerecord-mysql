@@ -19,6 +19,10 @@ if TYPE_CHECKING:  # pragma: no cover
 class MySQLExplainMixin:
     """MySQL EXPLAIN statement support."""
 
+    #: Format words, ANALYZE, verbose, costs and timing are independent
+    #: options, each with its own probe; there is no group-level switch.
+    __capability_gate__ = False
+
     #: The format words MySQL's grammar accepts, mapped to their switch. A word
     #: absent here (XML, YAML, DOT, ...) is not a spelling this server parses.
     _EXPLAIN_FORMAT_PROBES = {

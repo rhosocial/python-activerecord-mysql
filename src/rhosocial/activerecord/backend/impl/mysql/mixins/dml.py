@@ -18,6 +18,10 @@ if TYPE_CHECKING:
 class MySQLDMLOperationMixin:
     """MySQL DML operations mixin."""
 
+    #: INSERT IGNORE, REPLACE INTO and LOAD DATA each own a probe; this module
+    #: aggregates DML statements rather than answering one question.
+    __capability_kind__ = "container"
+
     def supports_insert_ignore(self) -> bool:
         return True
 

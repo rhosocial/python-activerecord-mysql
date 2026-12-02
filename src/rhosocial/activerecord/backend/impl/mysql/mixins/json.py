@@ -46,6 +46,10 @@ if TYPE_CHECKING:
 class MySQLJSONFunctionMixin:
     """MySQL JSON function implementation."""
 
+    #: JSON type, path syntax, merge-patch and JSON_TABLE are independent
+    #: questions answered by their own probes.
+    __capability_kind__ = "container"
+
     def supports_json_type(self) -> bool:
         return self.version_at_least((5, 7, 8))
 

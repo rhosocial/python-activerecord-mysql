@@ -1,13 +1,23 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/ddl_view.py
-from typing import Tuple
+from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.expression.objects import View
 
 from .object_kind import require_kind
 
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import (
+        CreateViewStatement,
+        DropViewStatement,
+    )
+
 
 class MySQLViewMixin:
     """MySQL view support."""
+
+    #: CREATE/DROP VIEW, replacement, TEMPORARY, check option and WITH DATA are
+    #: independent questions, so the group aggregates them.
+    __capability_kind__ = "container"
 
     def supports_or_replace_view(self) -> bool:
         """Whether CREATE OR REPLACE VIEW is supported."""

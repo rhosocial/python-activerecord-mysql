@@ -2,6 +2,11 @@
 class MySQLGeneratedColumnMixin:
     """MySQL generated column and auto-increment support."""
 
+    #: Generated columns, stored/virtual forms, AUTO_INCREMENT, database-assigned
+    #: integers and default expressions are independent members, each with its
+    #: own probe.
+    __capability_gate__ = False
+
     def supports_generated_column(self) -> bool:
         """Whether generated (computed) columns are supported."""
         return self.version_at_least((5, 7, 0))

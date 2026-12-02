@@ -36,6 +36,10 @@ if TYPE_CHECKING:  # pragma: no cover
 class MySQLAdminCommandMixin:
     """MySQL administrative / instance-level utility command support."""
 
+    #: This module aggregates instance-level statements; each command answers
+    #: its own question, so the group has no master gate.
+    __capability_kind__ = "container"
+
     # --- FLUSH ---
 
     def supports_flush(self) -> bool:

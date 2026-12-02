@@ -2,6 +2,10 @@
 class MySQLSetOperationMixin:
     """MySQL set operation support (UNION, INTERSECT, EXCEPT)."""
 
+    #: UNION/INTERSECT/EXCEPT and the trailing ORDER BY, LIMIT and FOR UPDATE
+    #: clauses are independent members, each with its own probe.
+    __capability_gate__ = False
+
     def supports_union(self) -> bool:
         """UNION is supported."""
         return True

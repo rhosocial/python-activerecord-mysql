@@ -23,6 +23,11 @@ if TYPE_CHECKING:
 class MySQLTableMixin:
     """MySQL table DDL implementation."""
 
+    #: CREATE/DROP/ALTER, CTAS and CREATE TABLE LIKE are separate statements,
+    #: and column/constraint/index rendering lives here too: this module
+    #: aggregates them rather than answering one question.
+    __capability_kind__ = "container"
+
     def supports_if_not_exists_table(self) -> bool:
         """Whether CREATE TABLE IF NOT EXISTS is supported."""
         return True

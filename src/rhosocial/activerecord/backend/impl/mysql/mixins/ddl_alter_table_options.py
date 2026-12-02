@@ -21,6 +21,10 @@ if TYPE_CHECKING:  # pragma: no cover
 class MySQLAlterTableOptionsMixin:
     """Formatter for the ALTER-time table options."""
 
+    #: A single formatter aggregate with no capability probes: it answers no
+    #: capability question of its own.
+    __capability_kind__ = "container"
+
     def format_mysql_alter_table_options_statement(
         self, expr: "MySQLAlterTableOptionsStatement"
     ) -> Tuple[str, tuple]:

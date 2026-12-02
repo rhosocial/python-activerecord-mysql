@@ -54,6 +54,10 @@ if TYPE_CHECKING:  # pragma: no cover
 class MySQLPartitionMixin:
     """MySQL table partitioning implementation."""
 
+    #: Partitioning schemes, per-partition operations and metadata probing are
+    #: independent questions; this module aggregates a whole DDL family.
+    __capability_kind__ = "container"
+
     def supports_table_partitioning(self) -> bool:
         return True
 

@@ -1,6 +1,8 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/set_type.py
 from typing import TYPE_CHECKING, List, Tuple
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
 if TYPE_CHECKING:
     from ..expression.functions.set_type import (
         MySQLFindInSetExpression,
@@ -12,11 +14,21 @@ if TYPE_CHECKING:
 class MySQLSetTypeMixin:
     """MySQL SET type implementation."""
 
+    #: One capability question, one switch: ``supports_set_type``.
+    __capability_gate__ = True
+
     def supports_set_type(self) -> bool:
+        return True
+
+    def validate_set_type_gate(self, expr: object) -> bool:
+        """One check: the SET type is supported. Returns True or raises."""
+        if not self.supports_set_type():
+            raise UnsupportedFeatureError(self.name, "the SET type")
         return True
 
     def format_mysql_set_literal_expression(self, expr: "MySQLSetLiteralExpression") -> Tuple[str, tuple]:
         """Format a :class:`MySQLSetLiteralExpression` node."""
+        self.validate_set_type_gate(expr)
         from ..expression.value_types.set_type import MySQLSetLiteralExpression
 
         if not isinstance(expr, MySQLSetLiteralExpression):
@@ -46,6 +58,7 @@ class MySQLSetTypeMixin:
 
     def format_mysql_find_in_set_expression(self, expr: "MySQLFindInSetExpression") -> Tuple[str, tuple]:
         """Format a :class:`MySQLFindInSetExpression` node."""
+        self.validate_set_type_gate(expr)
         from ..expression.functions.set_type import MySQLFindInSetExpression
 
         if not isinstance(expr, MySQLFindInSetExpression):
@@ -60,6 +73,7 @@ class MySQLSetTypeMixin:
 
     def format_mysql_set_contains_expression(self, expr: "MySQLSetContainsExpression") -> Tuple[str, tuple]:
         """Format a :class:`MySQLSetContainsExpression` node."""
+        self.validate_set_type_gate(expr)
         from ..expression.functions.set_type import MySQLSetContainsExpression
 
         if not isinstance(expr, MySQLSetContainsExpression):

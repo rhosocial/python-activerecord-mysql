@@ -13,6 +13,10 @@ if TYPE_CHECKING:
 class MySQLJsonDualityViewMixin:
     """MySQL JSON Duality View implementation (MySQL 9.7+)."""
 
+    #: Two independent members: whether duality views exist at all, and whether
+    #: they are DML-writable; neither probe is a gate over the whole group.
+    __capability_gate__ = False
+
     def supports_json_duality_view(self) -> bool:
         return self.version_at_least((9, 7, 0))
 

@@ -20,6 +20,9 @@ class MySQLTableStatementMixin:
     ``VALUES ROW(...), ...`` (8.0.19+) is a table value constructor.
     """
 
+    #: Two independent probes, one per statement form; no master switch exists.
+    __capability_kind__ = "container"
+
     def supports_table_statement(self) -> bool:
         """MySQL 8.0.19+ supports the TABLE statement."""
         return self.version_at_least((8, 0, 19))

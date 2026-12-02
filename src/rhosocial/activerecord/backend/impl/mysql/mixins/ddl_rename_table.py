@@ -1,6 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/ddl_rename_table.py
 from typing import TYPE_CHECKING, Tuple
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Table
 
 from .object_kind import require_kind
@@ -19,7 +20,18 @@ class MySQLRenameTableMixin:
         RENAME TABLE t1 TO t2 [, t3 TO t4, ...]
     """
 
+    #: One capability question -- renaming tables -- whose switch is
+    #: ``supports_rename_table``; the address follows the switch's stem.
+    __capability_gate__ = True
+    __capability_group__ = "rename_table"
+
     def supports_rename_table(self) -> bool:
+        return True
+
+    def validate_rename_table_gate(self, expr: "MySQLRenameTableStatement") -> bool:
+        """One check: RENAME TABLE is supported. Returns True or raises."""
+        if not self.supports_rename_table():
+            raise UnsupportedFeatureError(self.name, "RENAME TABLE")
         return True
 
     def supports_multi_table_rename(self) -> bool:
@@ -56,6 +68,7 @@ class MySQLRenameTableMixin:
                 caller did not name.
         """
         expr.validate(strict=self.strict_validation)
+        self.validate_rename_table_gate(expr)
 
         parts = ["RENAME TABLE"]
         pairs = []

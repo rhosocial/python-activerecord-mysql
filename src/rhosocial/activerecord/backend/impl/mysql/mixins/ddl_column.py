@@ -12,6 +12,10 @@ if TYPE_CHECKING:  # pragma: no cover
 class MySQLDDLColumnMixin:
     """MySQL DDL column definition and ALTER TABLE column actions."""
 
+    #: Column definition, ADD/DROP/ALTER actions and RENAME COLUMN are separate
+    #: statements and questions; the module aggregates them.
+    __capability_kind__ = "container"
+
     def supports_rename_column(self) -> bool:
         """Whether ``ALTER TABLE ... RENAME COLUMN`` is supported.
 

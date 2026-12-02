@@ -11,6 +11,10 @@ if TYPE_CHECKING:
 class MySQLModifyColumnMixin:
     """MySQL MODIFY COLUMN and CHANGE COLUMN mixin."""
 
+    #: MODIFY and CHANGE are two independent spellings, each answered by its
+    #: own probe; there is no group-level switch.
+    __capability_gate__ = False
+
     def supports_modify_column(self) -> bool:
         return True
 

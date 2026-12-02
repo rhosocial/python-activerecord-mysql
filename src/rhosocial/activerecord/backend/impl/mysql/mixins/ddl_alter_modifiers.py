@@ -35,6 +35,11 @@ class MySQLAlterTableModifierMixin:
       instantly".
     """
 
+    #: ALGORITHM and LOCK are two independent clauses with their own probes
+    #: (and INSTANT has a later floor), so no single switch answers for the
+    #: whole group.
+    __capability_gate__ = False
+
     def supports_alter_table_algorithm(self) -> bool:
         """Whether ``ALTER TABLE ... ALGORITHM=`` is available.
 

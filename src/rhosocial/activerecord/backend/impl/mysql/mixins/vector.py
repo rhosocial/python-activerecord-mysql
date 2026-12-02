@@ -17,6 +17,10 @@ if TYPE_CHECKING:
 class MySQLVectorMixin:
     """MySQL vector data type implementation."""
 
+    #: The VECTOR type and its index are separate questions, and the distance
+    #: functions are a catalogue: this module aggregates them.
+    __capability_kind__ = "container"
+
     MAX_VECTOR_DIMENSION = 16384
 
     def supports_vector_type(self) -> bool:

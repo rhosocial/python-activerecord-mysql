@@ -14,6 +14,11 @@ if TYPE_CHECKING:
 class MySQLTransactionMixin:
     """MySQL transaction common functionality."""
 
+    #: BEGIN options, isolation level placement, READ ONLY, savepoints and
+    #: deferrable/wait semantics are independent members, each with its own
+    #: probe.
+    __capability_gate__ = False
+
     _ISOLATION_LEVELS: Dict[IsolationLevel, str] = {
         IsolationLevel.READ_UNCOMMITTED: "READ UNCOMMITTED",
         IsolationLevel.READ_COMMITTED: "READ COMMITTED",
