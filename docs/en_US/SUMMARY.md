@@ -15,6 +15,7 @@
 * [Connection Configuration](installation_and_configuration/configuration.md)
 * [SSL/TLS Configuration](installation_and_configuration/ssl.md)
 * [Connection Management](installation_and_configuration/pool.md)
+* [BackendGroup and BackendManager](installation_and_configuration/backend_group.md)
 * [Character Set and Collation](installation_and_configuration/charset.md)
 
 ## MySQL Specific Features
@@ -24,6 +25,9 @@
 * [MySQL Dialect Expressions](mysql_specific_features/dialect.md)
 * [Storage Engines](mysql_specific_features/storage_engine.md)
 * [Indexing and Performance Optimization](mysql_specific_features/indexing.md)
+* [EXPLAIN Support](mysql_specific_features/explain.md)
+* [Database Introspection](mysql_specific_features/introspection.md)
+* [MySQL Partitioning](mysql_specific_features/partition.md)
 
 ## DDL Operations
 
@@ -65,7 +69,6 @@
 * [Troubleshooting](troubleshooting/README.md)
 * [Common Connection Errors](troubleshooting/connection.md)
 * [Performance Issues](troubleshooting/performance.md)
-* [Character Set Issues](installation_and_configuration/charset.md)
 
 ## Scenarios
 
