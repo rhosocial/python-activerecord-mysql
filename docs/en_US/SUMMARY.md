@@ -30,6 +30,10 @@
 * [MySQL DDL Overview](ddl/README.md)
 * [DDL Example Code](../examples/chapter_04_ddl/ddl.py)
 
+## Command Line
+
+* [Inspecting Dialect Support](cli.md)
+
 ## Migrations
 
 * [Migrations on MySQL](migration/README.md)
