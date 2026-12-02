@@ -8,9 +8,13 @@ introspection, falling back to --version flag when no connection is available.
 import argparse
 import inspect
 import json
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect import capabilities as _cap
+from rhosocial.activerecord.backend.dialect.capability_surface import (
+    describe_dialect,
+    render_support_lines,
+)
 from rhosocial.activerecord.backend.dialect.protocols import (
     WindowFunctionSupport,
     CTESupport,
@@ -259,6 +263,11 @@ def handle(args):
         },
         "features": {},
         "capabilities": capabilities,
+        # The group-level view: which capability groups this dialect answers,
+        # whose implementation is in force for each member, and where the
+        # answers differ from the shared vocabulary. Same kernel the rule
+        # contracts use, exposed here because a reader of `info` wants it.
+        "capability_surface": describe_dialect(dialect),
         "suggestions": _cap.build_suggestion_report(dialect, args.verbose),
         # compatibility alias for one release cycle
         "protocols": capabilities,
@@ -271,6 +280,7 @@ def handle(args):
         info_legacy = {
             "mysql": info["database"],
             "protocols": info["protocols"],
+            "capability_surface": info["capability_surface"],
             "suggestions": info["suggestions"],
         }
         _display_info_rich(info_legacy, args.verbose, version_display, is_connected)
@@ -483,6 +493,8 @@ def _display_info_rich(info: Dict, verbose: int, version_display: str, is_connec
     for group_name, protocols in info["protocols"].items():
         _display_protocol_group(console, group_name, protocols, verbose)
 
+    _display_capability_surface(console, info.get("capability_surface"), verbose)
+
     # Suggestion support (independent of capability support)
     suggestions = info.get("suggestions", {})
     if suggestions:
@@ -494,3 +506,26 @@ def _display_info_rich(info: Dict, verbose: int, version_display: str, is_connec
             console.print(f"    [{color}]{symbol}[/{color}] {proto_name}")
 
     console.print()
+
+
+def _display_capability_surface(console: Any, surface: Optional[Dict], verbose: int) -> None:
+    """Print the shared group-level view, in this console's styling.
+
+    The layout lives in the framework (``render_support_lines``) rather than here,
+    because every backend's ``info`` needs the same one and nine copies of it are
+    the kind of thing that drifts. This function decides only how a line is
+    styled: a section heading bold, the alignment body printed literally so the
+    columns survive.
+    """
+    lines = render_support_lines(surface, verbose)
+    if not lines:
+        return
+    console.print()
+    for line in lines:
+        stripped = line.strip()
+        if stripped.endswith(":") and not stripped.startswith("Pass"):
+            console.print("  [bold green]" + stripped + "[/bold green]")
+        elif stripped.startswith("Shared vocabulary") or stripped.startswith("This backend's"):
+            console.print("  [bold underline]" + stripped + "[/bold underline]")
+        else:
+            console.print(line, markup=False)
