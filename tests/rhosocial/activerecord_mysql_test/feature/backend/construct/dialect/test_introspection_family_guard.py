@@ -28,27 +28,24 @@ from rhosocial.activerecord.backend.dialect import protocols as dialect_protocol
 from rhosocial.activerecord.backend.impl.mysql.cli import introspect as cli_introspect
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 
-#: (core module, sync protocol, async twin), one row per family.
+#: (core module, protocol), one row per family. The async twins the families
+#: once came with are deleted names: nothing walks a second spelling here.
 FAMILIES = [
     (
         "rhosocial.activerecord.backend.dialect.protocols.introspect.structure",
         "StructureIntrospectionSupport",
-        "AsyncStructureIntrospectionSupport",
     ),
     (
         "rhosocial.activerecord.backend.dialect.protocols.introspect.operational_stats",
         "OperationalStatsIntrospectionSupport",
-        "AsyncOperationalStatsIntrospectionSupport",
     ),
     (
         "rhosocial.activerecord.backend.dialect.protocols.introspect.data_profile",
         "DataProfileIntrospectionSupport",
-        "AsyncDataProfileIntrospectionSupport",
     ),
     (
         "rhosocial.activerecord.backend.dialect.protocols.introspect.ddl_extraction",
         "DdlExtractionIntrospectionSupport",
-        "AsyncDdlExtractionIntrospectionSupport",
     ),
 ]
 
@@ -130,18 +127,17 @@ def test_docs_name_no_second_partition_probe():
 
 
 def test_families_import_from_their_own_core_modules():
-    """Each family is defined in its own module, sync and async both."""
-    for module_name, sync_name, async_name in FAMILIES:
+    """Each family is defined in its own module."""
+    for module_name, name in FAMILIES:
         module = importlib.import_module(module_name)
-        for name in (sync_name, async_name):
-            assert hasattr(module, name), f"{module_name} does not export {name}"
-            assert hasattr(dialect_protocols, name), f"protocols package does not export {name}"
-            cls = getattr(dialect_protocols, name)
-            assert cls.__module__ == module_name, (
-                f"{name} resolves to {cls.__module__}, not its family module "
-                f"{module_name}; it must not be re-exported from one aggregate module"
-            )
-            assert cls.__name__ == name, f"unexpected protocol alias for {name}"
+        assert hasattr(module, name), f"{module_name} does not export {name}"
+        assert hasattr(dialect_protocols, name), f"protocols package does not export {name}"
+        cls = getattr(dialect_protocols, name)
+        assert cls.__module__ == module_name, (
+            f"{name} resolves to {cls.__module__}, not its family module "
+            f"{module_name}; it must not be re-exported from one aggregate module"
+        )
+        assert cls.__name__ == name, f"unexpected protocol alias for {name}"
 
 
 def test_retired_names_are_not_aliased_in_the_protocols_package():
@@ -155,18 +151,17 @@ def test_retired_names_are_not_aliased_in_the_protocols_package():
 
 
 def test_every_family_protocol_is_declared_on_the_dialect():
-    """Both twins of every family resolve to a live implementation."""
+    """Every family resolves to a live implementation."""
     dialect = MySQLDialect()
-    for _module_name, sync_name, async_name in FAMILIES:
-        for name in (sync_name, async_name):
-            cls = getattr(dialect_protocols, name)
-            assert getattr(cls, "_is_runtime_protocol", False), f"{name} is not runtime-checkable"
-            assert isinstance(dialect, cls), f"MySQLDialect does not satisfy {name}"
-            # Every declared member must be a real method, not a bare annotation.
-            for member in inspect.getmembers(cls, inspect.isfunction):
-                assert callable(getattr(dialect, member[0], None)), (
-                    f"MySQLDialect lacks {name}.{member[0]}"
-                )
+    for _module_name, name in FAMILIES:
+        cls = getattr(dialect_protocols, name)
+        assert getattr(cls, "_is_runtime_protocol", False), f"{name} is not runtime-checkable"
+        assert isinstance(dialect, cls), f"MySQLDialect does not satisfy {name}"
+        # Every declared member must be a real method, not a bare annotation.
+        for member in inspect.getmembers(cls, inspect.isfunction):
+            assert callable(getattr(dialect, member[0], None)), (
+                f"MySQLDialect lacks {name}.{member[0]}"
+            )
 
 
 def test_info_surface_reports_all_four_families():
@@ -184,7 +179,7 @@ def test_info_surface_reports_all_four_families():
     for group_name, protocols in cli_info.PROTOCOL_FAMILY_GROUPS.items():
         reported.update(cli_info._build_protocol_info(dialect, group_name, protocols, verbose=1))
 
-    for _module_name, sync_name, _async_name in FAMILIES:
+    for _module_name, sync_name in FAMILIES:
         assert sync_name in reported, (
             f"{sync_name} is missing from PROTOCOL_FAMILY_GROUPS; the info "
             f"report would omit this family the way core's SQLite report omits all four"

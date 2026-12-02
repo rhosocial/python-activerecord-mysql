@@ -65,7 +65,6 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     DMLMixin,
     DDLColumnMixin,
     ColumnAttributeMixin,
-    AlterTableModifierMixin,
     AutoIncrementColumnMixin,
     IdentityColumnMixin,
     UserDefinedTypeMixin,
@@ -349,10 +348,14 @@ class MySQLDialect(
     ColumnAttributeMixin,
     TransactionControlMixin,
     SetOperationMixin,
-    # The capability probes must come from the core mixin, not a protocol's
-    # stub methods: without it supports_add_column_if_not_exists() and its
-    # siblings resolve to None, which the suite rejects as a non-boolean.
-    AlterTableModifierMixin,
+    # No AlterTableModifierMixin here: the generic mixin was folded into
+    # TableMixin, which is above and carries its probes. The reason that entry
+    # existed is still the reason it is absent now -- the probes must come from
+    # a mixin's own methods, not a protocol's stub methods, or
+    # supports_add_column_if_not_exists() and its siblings resolve to None,
+    # which the suite rejects as a non-boolean. MySQL's own answer to
+    # supports_drop_constraint_if_exists() lives in MySQLConstraintMixin, which
+    # precedes TableMixin, so its False keeps winning over the generic default.
 ):
     """
     MySQL dialect implementation that adapts to the MySQL version.

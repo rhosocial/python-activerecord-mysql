@@ -222,12 +222,9 @@ MYSQL_PROTOCOLS = [
     mysql_protocols.MySQLLoadXMLSupport,
     mysql_protocols.MySQLAdminCommandSupport,
     # Family protocols added by the core refactor (all satisfied by the mixins).
-    # The async introspection twins mirror the four sync families above, member
-    # for member: the async mixins are present, so all four belong here too.
-    dialect_protocols.AsyncStructureIntrospectionSupport,
-    dialect_protocols.AsyncOperationalStatsIntrospectionSupport,
-    dialect_protocols.AsyncDataProfileIntrospectionSupport,
-    dialect_protocols.AsyncDdlExtractionIntrospectionSupport,
+    # The async introspection twins these families came with are gone -- they
+    # divided nothing, so the four sync families above are the whole story and
+    # no async spelling belongs here.
     dialect_protocols.DDLColumnSupport,
     dialect_protocols.DMLSupport,
     dialect_protocols.DQLSupport,
@@ -424,12 +421,7 @@ class TestProtocolNonOverlap:
             ("AlterTableSupport", "MySQLRenameTableSupport"),
             ("UpsertSupport", "MySQLDMLOperationSupport"),
             # Family protocols added by the core refactor deliberately restate
-            # members of the specialised protocols above. The async introspection
-            # twin shares its family's interface by design (sync/async forms).
-            ("StructureIntrospectionSupport", "AsyncStructureIntrospectionSupport"),
-            ("OperationalStatsIntrospectionSupport", "AsyncOperationalStatsIntrospectionSupport"),
-            ("DataProfileIntrospectionSupport", "AsyncDataProfileIntrospectionSupport"),
-            ("DdlExtractionIntrospectionSupport", "AsyncDdlExtractionIntrospectionSupport"),
+            # members of the specialised protocols above.
             ("MySQLTableSupport", "DDLColumnSupport"),
             ("MySQLModifyColumnSupport", "DDLColumnSupport"),
             ("MySQLTableStatementSupport", "RelationSourceSupport"),

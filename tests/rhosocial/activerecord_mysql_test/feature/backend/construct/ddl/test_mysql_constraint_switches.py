@@ -221,7 +221,7 @@ class TestConstraintSwitchesAreDeclaredLocally:
         if that ordering were disturbed the local values would silently lose
         to the inherited ones even though both classes define the switch.
         """
-        from rhosocial.activerecord.backend.dialect.mixins.ddl_table import (
+        from rhosocial.activerecord.backend.dialect.mixins.constraint import (
             ConstraintMixin,
         )
 
