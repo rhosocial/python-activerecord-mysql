@@ -216,7 +216,7 @@ class MySQLTypeParser:
             # that mode is not reported as ``real`` but as ``float``, which
             # reaches the FLOAT branch below. The catalog never writes the word
             # ``real``, which is why the dialect refuses RealType and suggests
-            # DoubleType for it (see ``suggest_substitute_advice`` and
+            # DoubleType for it (see ``suggest_substitute_types`` and
             # ``suggest_substitute_types``).
             # https://dev.mysql.com/doc/refman/9.7/en/numeric-type-syntax.html
             unsigned = "UNSIGNED" in upper

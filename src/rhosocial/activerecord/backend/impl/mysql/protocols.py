@@ -14,7 +14,6 @@ from typing import Protocol, runtime_checkable, Tuple, Any, Sequence, FrozenSet,
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.suggestion.definitions import (
-        SubstituteAdviceSuggestion,
         SubstituteTypeSuggestion,
     )
     from rhosocial.activerecord.backend.impl.mysql.expression.statements import (
@@ -853,10 +852,6 @@ class MySQLTypeSupport(Protocol):
 
     def suggest_substitute_types(self) -> 'SubstituteTypeSuggestion':
         """Concept-name -> class this backend stores for unsupported concepts."""
-        ...
-
-    def suggest_substitute_advice(self, name: str) -> 'SubstituteAdviceSuggestion':
-        """Extra caveat for a substituted concept (empty when lossless)."""
         ...
 
     # --- integer widths with UNSIGNED / ZEROFILL ---

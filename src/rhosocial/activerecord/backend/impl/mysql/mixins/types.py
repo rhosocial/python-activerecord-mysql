@@ -7,7 +7,6 @@ from typing import Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.mixins.data_type import DataTypeMixin
 from rhosocial.activerecord.backend.suggestion.definitions import (
-    SubstituteAdviceSuggestion,
     SubstituteTypeSuggestion,
 )
 from rhosocial.activerecord.backend.expression.types import (
@@ -657,7 +656,7 @@ class MySQLTypeSupportMixin(DataTypeMixin):
         normally, ``FLOAT`` under ``REAL_AS_FLOAT`` -- and the catalog never
         writes the word ``real`` back (it reports ``double``, or ``float`` under
         the mode). A ``RealType`` therefore cannot round-trip, so this dialect
-        substitutes it; see :meth:`suggest_substitute_advice` and
+        substitutes it; see :meth:`suggest_substitute_types` and
         :meth:`suggest_substitute_types`.
 
         The numeric-type syntax writes the concept as ``DOUBLE[(M,D)] [UNSIGNED]
@@ -758,7 +757,7 @@ class MySQLTypeSupportMixin(DataTypeMixin):
     # above (1:1 correspondence contract): every type this mixin renders
     # is genuinely storable in MySQL, so support is honest ``True`` for
     # each, and honestly absent for everything else (e.g. ``xml``,
-    # ``array``, ``interval`` — see ``substitute_data_types()``).
+    # ``array``, ``interval`` — see ``suggest_substitute_types()``).
     # ------------------------------------------------------------------
 
     def supports_data_type_mysql_tinyint(self) -> bool:
@@ -930,30 +929,6 @@ class MySQLTypeSupportMixin(DataTypeMixin):
     # DataTypeSupport — cross-backend type suggestions
     # ------------------------------------------------------------------
 
-    def suggest_substitute_advice(self, name: str) -> SubstituteAdviceSuggestion:
-        """State what MySQL's substitution for *name* gives up, in the error.
-
-        The default message says "It suggests X instead, which is what this
-        backend uses" without claiming the substitute means the same thing;
-        this hook is where a backend that has something specific to add says
-        it. For ``real`` there is exactly that to add: the concept cannot
-        round-trip, and the reason is a vendor synonym rule rather than a
-        storage choice this framework made.
-        """
-        if name == "real":
-            advice = (
-                "MySQL's ``REAL`` is a synonym for ``DOUBLE`` in this server's "
-                "grammar (the manual lists ``DOUBLE PRECISION`` and ``REAL`` as "
-                "synonyms of ``DOUBLE``); only under the ``REAL_AS_FLOAT`` SQL "
-                "mode does it mean ``FLOAT``. Every wired server reports a "
-                "``REAL`` column as ``double`` (``float`` under that mode) and "
-                "never as ``real`` in ``information_schema``, so the "
-                "single-precision concept cannot round-trip. Declare "
-                "``DoubleType``, or ``FloatType`` for 4-byte single precision."
-            )
-            return SubstituteAdviceSuggestion(advice=advice)
-        return SubstituteAdviceSuggestion(advice="")
-
     def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
         """Cross-backend type-consistency suggestions for MySQL.
 
@@ -973,7 +948,7 @@ class MySQLTypeSupportMixin(DataTypeMixin):
             concept on paper, while the column the server builds is the 8-byte
             double (or 4-byte float under the mode). The substitute is
             ``DoubleType`` — what the column actually is in the default mode —
-            and :meth:`suggest_substitute_advice` carries the same fact into the error
+            and :meth:`suggest_substitute_types` carries the same fact into the error
             a caller sees.
 
         ``uuid``

@@ -312,8 +312,15 @@ class TestSuggestedDataTypes:
         is enabled, ``REAL`` is a synonym for ``FLOAT``"), and every wired
         server reports a ``REAL`` column as ``double`` in
         ``information_schema`` — never as ``real``. The class is therefore
-        *substituted* rather than rendered, and the advice text has to carry
-        the vendor fact so the caller can pick the right class.
+        *substituted* rather than rendered.
+
+        The refusal names the substitute and says nothing stronger. Whether a
+        substitution is lossy is a fact about this backend's grammar, which a
+        shared message cannot know, so it must not claim the substitute means
+        the same thing: a message that is usually right is worse than one that
+        never says it, because the caller reads it and stops looking. The
+        vendor detail lives in the docstring of ``suggest_substitute_types``,
+        which is where a reader who needs it will look.
         """
         suggestions = dialect.suggest_substitute_types().mapping
         assert suggestions["real"] is DoubleType
@@ -322,10 +329,7 @@ class TestSuggestedDataTypes:
             dialect.format_data_type(RealType(dialect))
         message = str(excinfo.value)
         assert "DoubleType" in message
-        assert "FloatType" in message
-        assert "REAL_AS_FLOAT" in message
-        assert "synonym" in message
-        assert "cannot round-trip" in message
+        assert "which is what this backend uses" in message
 
     def test_every_suggested_substitute_is_rendered(self, dialect):
         """A suggestion a dialect cannot render is worse than no suggestion."""
