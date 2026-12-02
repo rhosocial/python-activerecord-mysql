@@ -56,4 +56,8 @@
 10. **[Worker Isolation Experiment](../examples/chapter_05_worker_isolation/README.md)**
     *   **[Worker Connection Isolation](../examples/chapter_05_worker_isolation/README.md)**: worker process isolation experiment
 
+11. **[Command Line](cli.md)**
+    *   **[CLI usage](cli/README.md)**: connection flags, backend commands and the shared named-* commands
+    *   **[Inspecting Dialect Support](cli.md)**: the capability surface and where it differs
+
 > 📖 **Core Library Documentation**: To learn about the complete functionality of the ActiveRecord framework, please refer to [rhosocial-activerecord documentation](https://github.com/Rhosocial/python-activerecord/tree/main/docs/en_US).

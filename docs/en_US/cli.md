@@ -167,6 +167,7 @@ detailed = describe_dialect(MySQLDialect(), include_member_detail=True)  # diagn
 
 ## See also
 
+- **[CLI usage](cli/README.md)** — connection flags and the other subcommands
 - **[Dialect](mysql_specific_features/dialect.md)** — this backend's own implementation
 - **[Introspection](mysql_specific_features/introspection.md)** — the capabilities it exposes
 - **[The Generic and Specific Layers](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/backend/capability-surface.md)** — groups,

@@ -152,6 +152,7 @@ detailed = describe_dialect(MySQLDialect(), include_member_detail=True)  # 诊�
 
 ## 相关文档
 
+- **[CLI 用法](cli/README.md)** —— 连接参数与其余子命令
 - **[方言](mysql_specific_features/dialect.md)** —— MySQL 方言自身的实现与差异
 - **[内省](mysql_specific_features/introspection.md)** —— 后端提供的内省能力
 - **[通用层与具体层](https://github.com/Rhosocial/python-activerecord/blob/main/docs/zh_CN/backend/capability-surface.md)** —— 能力组、来由状态与组合策略
