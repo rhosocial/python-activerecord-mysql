@@ -16,6 +16,11 @@ import pytest
 
 from rhosocial.activerecord.backend.impl.mysql.cli import introspect as introspect_cli
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
+from support.cli_marks import no_rich
+
+
+#: The surface is judged by what the command offers and says: no-rich side.
+pytestmark = no_rich
 
 
 class _Args:

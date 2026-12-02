@@ -20,6 +20,11 @@ from rhosocial.activerecord.backend.impl.mysql.introspection.types import (
     MySQLRoutineInfo,
     MySQLRoutineParameter,
 )
+from support.cli_marks import no_rich
+
+
+#: The answer the CLI prints is the subject here: no-rich side.
+pytestmark = no_rich
 
 MYSQL_80_15 = (8, 0, 15)
 MYSQL_80_16 = (8, 0, 16)

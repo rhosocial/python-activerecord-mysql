@@ -31,6 +31,7 @@ from rhosocial.activerecord.backend.introspection.types import (
     DDLStatement,
     JoinCoverage,
 )
+from support.cli_marks import no_rich
 
 #: The nine families this change wires, and the switch that gates each. The
 #: dialect declares them, so a run against a real server passes the gate; the
@@ -48,6 +49,9 @@ NEW_FAMILIES = {
     "value-samples": "supports_column_value_sample",
     "join-coverage": "supports_join_coverage",
 }
+
+#: The command answers here, so what it prints is the subject: the no-rich side.
+pytestmark = no_rich
 
 #: The four families that answer for the whole database and take no NAME.
 WHOLE_DATABASE_FAMILIES = (

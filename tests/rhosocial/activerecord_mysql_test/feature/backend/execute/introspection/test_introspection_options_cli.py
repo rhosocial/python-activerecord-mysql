@@ -15,11 +15,16 @@ from rhosocial.activerecord.backend.impl.mysql.__main__ import main
 from rhosocial.activerecord.backend.impl.mysql.cli.introspect import INTROSPECT_TYPES
 
 from mysql_live_server import mysql_server_available
+from support.cli_marks import no_rich
 
-pytestmark = pytest.mark.skipif(
-    not mysql_server_available(),
-    reason="No MySQL server reachable from the configured scenarios",
-)
+pytestmark = [
+    pytest.mark.skipif(
+        not mysql_server_available(),
+        reason="No MySQL server reachable from the configured scenarios",
+    ),
+    # The JSON the command prints is what is parsed here: no-rich side.
+    no_rich,
+]
 
 PARTITIONED_TABLE = "partitioned_events"
 

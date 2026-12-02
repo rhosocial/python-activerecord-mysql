@@ -29,11 +29,16 @@ import pytest
 from rhosocial.activerecord.backend.impl.mysql.__main__ import main
 
 from mysql_live_server import mysql_server_available
+from support.cli_marks import no_rich
 
-pytestmark = pytest.mark.skipif(
-    not mysql_server_available(),
-    reason="No MySQL server reachable from the configured scenarios",
-)
+pytestmark = [
+    pytest.mark.skipif(
+        not mysql_server_available(),
+        reason="No MySQL server reachable from the configured scenarios",
+    ),
+    # The JSON the command prints is what is parsed here: no-rich side.
+    no_rich,
+]
 
 #: The ``sys`` schema -- and with it ``sys.schema_unused_indexes`` -- arrived
 #: with MySQL 5.7. A probe answering ``True`` below that floor would be a

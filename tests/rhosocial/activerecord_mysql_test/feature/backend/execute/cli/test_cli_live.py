@@ -23,8 +23,13 @@ import json
 import pytest
 
 from rhosocial.activerecord.backend.impl.mysql.__main__ import main
+from support.cli_marks import no_rich
 
 PROBE_TABLE = "cli_live_probe"
+
+
+#: The CLI's JSON is what is parsed here, and JSON is the no-rich deliverable.
+pytestmark = no_rich
 
 
 def _cli_args(backend, *rest) -> list:
