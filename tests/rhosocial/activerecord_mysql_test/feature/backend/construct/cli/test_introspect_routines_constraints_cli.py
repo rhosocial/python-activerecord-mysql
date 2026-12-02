@@ -20,7 +20,7 @@ from rhosocial.activerecord.backend.impl.mysql.introspection.types import (
     MySQLRoutineInfo,
     MySQLRoutineParameter,
 )
-from support.cli_marks import no_rich
+from support.rich_env import no_rich
 
 
 #: The answer the CLI prints is the subject here: no-rich side.

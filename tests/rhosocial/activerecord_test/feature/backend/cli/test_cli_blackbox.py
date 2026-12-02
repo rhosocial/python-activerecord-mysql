@@ -15,7 +15,7 @@ import pytest
 from rhosocial.activerecord.backend.impl.mysql.backend import MySQLBackend
 from rhosocial.activerecord.backend.impl.mysql.__main__ import main
 from support.mysql import get_scenario_raw
-from support.cli_marks import no_rich
+from support.rich_env import no_rich
 
 #: This black box asserts what the command printed, so it is a no-rich test.
 pytestmark = no_rich

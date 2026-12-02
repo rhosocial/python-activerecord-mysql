@@ -23,7 +23,7 @@ from rhosocial.activerecord.backend.introspection.status import (
     StorageInfo,
     UserInfo,
 )
-from support.cli_marks import no_rich
+from support.rich_env import no_rich
 
 
 #: Parser shape plus what the report says: both are no-rich content.

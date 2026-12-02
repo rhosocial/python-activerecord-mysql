@@ -31,7 +31,7 @@ from rhosocial.activerecord.backend.introspection.types import (
     DDLStatement,
     JoinCoverage,
 )
-from support.cli_marks import no_rich
+from support.rich_env import no_rich
 
 #: The nine families this change wires, and the switch that gates each. The
 #: dialect declares them, so a run against a real server passes the gate; the

@@ -18,7 +18,7 @@ import pytest
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.mysql.cli import query as mod
 from rhosocial.activerecord.backend.impl.mysql.cli.output import OUTPUT_CHOICES
-from support.cli_marks import no_rich
+from support.rich_env import no_rich
 
 
 #: Every assertion here reads stdout/stderr, so these belong to the no-rich run.

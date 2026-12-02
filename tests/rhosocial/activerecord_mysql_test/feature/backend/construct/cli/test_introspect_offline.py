@@ -18,7 +18,7 @@ import pytest
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.mysql.cli import introspect as mod
 from rhosocial.activerecord.backend.impl.mysql.cli.output import OUTPUT_CHOICES
-from support.cli_marks import no_rich
+from support.rich_env import no_rich
 
 
 #: These pin what the command prints and which provider it calls: no-rich side.

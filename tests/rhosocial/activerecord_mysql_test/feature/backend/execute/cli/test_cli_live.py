@@ -23,7 +23,7 @@ import json
 import pytest
 
 from rhosocial.activerecord.backend.impl.mysql.__main__ import main
-from support.cli_marks import no_rich
+from support.rich_env import no_rich
 
 PROBE_TABLE = "cli_live_probe"
 

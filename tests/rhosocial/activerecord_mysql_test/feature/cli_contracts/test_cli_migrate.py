@@ -2,7 +2,7 @@
 """Bridge to the shared ``feature/cli`` migrate contract."""
 from rhosocial.activerecord.testsuite.feature.cli.test_cli_migrate import *  # noqa: F401,F403
 
-from support.cli_marks import no_rich
+from support.rich_env import no_rich
 
 #: The shared contract reads the CLI's own output, so its content is judged
 #: here; the rich run only smokes the rendering.

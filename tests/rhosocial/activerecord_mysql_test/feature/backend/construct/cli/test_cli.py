@@ -713,6 +713,49 @@ class TestCLIHandleInfoVerbose:
             for _protocol_name, stats in protocols.items():
                 assert "methods" in stats
 
+    def test_handle_info_summary_omits_member_detail(self, capsys):
+        """A casual run carries the group summary, not the per-member payload."""
+        from rhosocial.activerecord.backend.impl.mysql.cli.info import handle
+        from unittest.mock import MagicMock
+
+        args = MagicMock()
+        args.output = "json"
+        args.database = None
+        args.version = "8.0.0"
+        args.verbose = 1
+        args.rich_ascii = False
+        args.named_connection = None
+
+        handle(args)
+
+        import json
+
+        output = json.loads(capsys.readouterr().out)
+        groups = output["capability_surface"]["groups"]
+        assert groups
+        assert all("member_detail" not in group for group in groups.values())
+
+    def test_handle_info_verbose_2_includes_member_detail(self, capsys):
+        """``-vv`` asks for the diagnostic view, so member rows are present."""
+        from rhosocial.activerecord.backend.impl.mysql.cli.info import handle
+        from unittest.mock import MagicMock
+
+        args = MagicMock()
+        args.output = "json"
+        args.database = None
+        args.version = "8.0.0"
+        args.verbose = 2
+        args.rich_ascii = False
+        args.named_connection = None
+
+        handle(args)
+
+        import json
+
+        output = json.loads(capsys.readouterr().out)
+        groups = output["capability_surface"]["groups"]
+        assert any("member_detail" in group for group in groups.values())
+
 
 class TestCLINamedExpressionAdapters:
     """Tests for MySQL named-expression CLI adapters."""

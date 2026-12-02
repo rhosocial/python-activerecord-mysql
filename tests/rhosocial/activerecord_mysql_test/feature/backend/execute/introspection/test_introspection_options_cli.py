@@ -15,7 +15,7 @@ from rhosocial.activerecord.backend.impl.mysql.__main__ import main
 from rhosocial.activerecord.backend.impl.mysql.cli.introspect import INTROSPECT_TYPES
 
 from mysql_live_server import mysql_server_available
-from support.cli_marks import no_rich
+from support.rich_env import no_rich
 
 pytestmark = [
     pytest.mark.skipif(
