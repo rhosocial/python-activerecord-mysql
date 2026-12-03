@@ -13,7 +13,12 @@ through ``_change_projection.py``.
 
 from ._common import MySQLPartitionSuggestionBase
 from .column_reorder_suggestion import MySQLColumnReorderSuggestionMixin
+from .column_type_suggestion import MySQLColumnTypeSuggestionMixin
+from .data_adapter_suggestion import MySQLDataAdapterSuggestionMixin
 from .data_type_suggestions import MySQLDataTypeSuggestionsMixin
+from .extra_data_adapter_suggestion import (
+    MySQLExtraDataAdapterSuggestionMixin,
+)
 from .general_suggestions import (
     MySQLCreateTableLayoutSuggestionMixin,
     MySQLJSONSuggestionMixin,
@@ -29,6 +34,7 @@ from .partition_scheme_change_suggestion import MySQLPartitionSchemeChangeSugges
 from .partition_split_suggestion import MySQLPartitionSplitSuggestionMixin
 from .partition_table_alter_suggestion import MySQLPartitionTableAlterSuggestionMixin
 from .partition_table_drop_suggestion import MySQLPartitionTableDropSuggestionMixin
+from .substitute_type_suggestion import MySQLSubstituteTypeSuggestionMixin
 from .table_constraint_change_suggestion import MySQLTableConstraintChangeSuggestionMixin
 from .table_index_change_suggestion import MySQLTableIndexChangeSuggestionMixin
 from .table_options_suggestion import (
@@ -39,7 +45,10 @@ from .table_options_suggestion import (
 __all__ = [
     "MySQLPartitionSuggestionBase",
     "MySQLColumnReorderSuggestionMixin",
+    "MySQLColumnTypeSuggestionMixin",
+    "MySQLDataAdapterSuggestionMixin",
     "MySQLDataTypeSuggestionsMixin",
+    "MySQLExtraDataAdapterSuggestionMixin",
     "MySQLCreateTableLayoutSuggestionMixin",
     "MySQLJSONSuggestionMixin",
     "MySQLStringConcatenationSuggestionMixin",
@@ -53,6 +62,7 @@ __all__ = [
     "MySQLPartitionSplitSuggestionMixin",
     "MySQLPartitionTableAlterSuggestionMixin",
     "MySQLPartitionTableDropSuggestionMixin",
+    "MySQLSubstituteTypeSuggestionMixin",
     "MySQLTableConstraintChangeSuggestionMixin",
     "MySQLTableIndexChangeSuggestionMixin",
     "MySQLStorageEngineSuggestionMixin",

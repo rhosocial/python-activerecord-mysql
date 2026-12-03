@@ -13,9 +13,6 @@ the MySQL-specific protocol - isinstance checks for the generic protocol will st
 from typing import Protocol, runtime_checkable, Tuple, Any, Sequence, FrozenSet, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.suggestion.definitions import (
-        SubstituteTypeSuggestion,
-    )
     from rhosocial.activerecord.backend.impl.mysql.expression.statements import (
         MySQLAlterTableStatement,
     )
@@ -850,9 +847,10 @@ class MySQLTypeSupport(Protocol):
       :class:`MySQLJSONFunctionSupport`).
     """
 
-    def suggest_substitute_types(self) -> 'SubstituteTypeSuggestion':
-        """Concept-name -> class this backend stores for unsupported concepts."""
-        ...
+    # ``suggest_substitute_types`` is declared by core's
+    # ``DataTypeSuggestionSupport`` and is deliberately not repeated here: it is
+    # not a MySQL-exclusive family, and duplicating the stub would let the two
+    # declarations drift apart. This protocol states only the families MySQL owns.
 
     # --- integer widths with UNSIGNED / ZEROFILL ---
 

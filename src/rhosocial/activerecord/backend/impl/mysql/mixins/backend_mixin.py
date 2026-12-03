@@ -2,16 +2,18 @@
 import logging
 from typing import Dict, List, Tuple
 
-from rhosocial.activerecord.backend.adapters.portable import PORTABLE_TYPE_MAPPINGS
-from rhosocial.activerecord.backend.base.type_adaption import merge_adapter_suggestions
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    DataAdapterSuggestion,
-    ExtraDataAdapterSuggestion,
-)
 from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
+from ..suggestion.data_adapter_suggestion import MySQLDataAdapterSuggestionMixin
+from ..suggestion.extra_data_adapter_suggestion import (
+    MySQLExtraDataAdapterSuggestionMixin,
+)
 
-class MySQLBackendMixin:
+
+class MySQLBackendMixin(
+    MySQLDataAdapterSuggestionMixin,
+    MySQLExtraDataAdapterSuggestionMixin,
+):
     """MySQL backend common functionality.
 
     Logging is inherited from ``BackendLoggingMixin``: the mixin pins the
@@ -118,60 +120,6 @@ class MySQLBackendMixin:
                 "RETURNING clause",
                 "MySQL does not support RETURNING clause. Consider using LAST_INSERT_ID() or alternative approaches.",
             )
-
-    def suggest_data_adapters(self) -> DataAdapterSuggestion:
-        """Provides default type adapter suggestions for MySQL.
-
-        The framework's portable defaults are the base; MySQL merges its own
-        pairs on top, including the neutral families it carries as TEXT/BLOB.
-        """
-        from datetime import date, datetime, time
-        from decimal import Decimal
-        from enum import Enum
-        from uuid import UUID
-
-        from rhosocial.activerecord.backend.adapters.bitstring import BitString
-        from rhosocial.activerecord.backend.adapters.geometry import Geometry
-        from rhosocial.activerecord.backend.adapters.network import IPAddress, MacAddress
-        from rhosocial.activerecord.backend.adapters.range import Multirange, Range
-        from rhosocial.activerecord.backend.adapters.vector import Vector
-        base = merge_adapter_suggestions({}, PORTABLE_TYPE_MAPPINGS, self.adapter_registry)
-
-        type_mappings = [
-            (bool, int),
-            (datetime, str),
-            (date, str),
-            (time, str),
-            (Decimal, float),
-            (UUID, str),
-            (dict, str),
-            (list, str),
-            (Enum, str),
-            (set, str),
-            (frozenset, str),
-            # Neutral families: MySQL carries them as TEXT/BLOB text.
-            (Geometry, str),
-            (Vector, str),
-            (BitString, str),
-            (Range, str),
-            (Multirange, str),
-            (MacAddress, str),
-            (IPAddress, str),
-        ]
-
-        suggestions = merge_adapter_suggestions(base, type_mappings, self.adapter_registry)
-        for py_type, db_type in type_mappings:
-            if py_type not in suggestions:
-                self.log(
-                    logging.DEBUG,
-                    f"No adapter found for ({py_type.__name__}, {db_type.__name__}). "
-                    "Suggestion will not be provided for this type.",
-                )
-        return DataAdapterSuggestion(table=suggestions)
-
-    def suggest_extra_data_adapters(self) -> ExtraDataAdapterSuggestion:
-        """No backend-owned extra adapter types."""
-        return ExtraDataAdapterSuggestion(table={})
 
     def get_type_adapters(self) -> List["SQLTypeAdapter"]:
         """Return the adapter instances this backend provides.
