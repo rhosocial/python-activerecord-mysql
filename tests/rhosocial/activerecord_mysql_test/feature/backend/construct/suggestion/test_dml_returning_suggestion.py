@@ -2,16 +2,20 @@
 """MySQL's DML-returning suggestion, offline.
 
 MySQL has no DML ``RETURNING``, so the suggestion is a closed decision tree:
-views are refused; a single-column integer database-generated primary key
-reports ``LAST_INSERT_ID``; otherwise a follow-up read is only possible when a
-natural or caller-supplied key exists. Every branch is asserted here without a
-server.
+views are refused; an INSERT with a single-column integer database-generated
+primary key reports ``LAST_INSERT_ID``; an INSERT otherwise reads back by a
+caller or natural key. UPDATE reads after the write, by the caller key or the
+write predicate; DELETE reads before the write, because the row disappears
+afterwards. Every branch is asserted here without a server.
 """
 
 import pytest
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
+    FollowUpKeySource,
+    FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
@@ -27,9 +31,7 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
 
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 
-SUGGESTION_MODULE = (
-    "rhosocial.activerecord.backend.impl.mysql.suggestion.dml_returning_suggestion"
-)
+SUGGESTION_MODULE = "rhosocial.activerecord.backend.impl.mysql.suggestion.dml_returning_suggestion"
 
 INT_GENERATED_PK = PrimaryKeyShape(columns=("id",), integer=True, database_generated=True)
 INT_CALLER_PK = PrimaryKeyShape(columns=("id",), integer=True, database_generated=False)
@@ -51,6 +53,7 @@ def _request(
     natural_key=False,
     caller_key=False,
     bulk=False,
+    operation=DMLOperation.INSERT,
 ):
     return DMLReturningRequest(
         object_kind=object_kind,
@@ -58,11 +61,21 @@ def _request(
         natural_key=natural_key,
         caller_key=caller_key,
         bulk=bulk,
+        operation=operation,
     )
 
 
-def _assert_answer(answer, *, writable, mechanism, result, columns, value_type, scope,
-                   consistency):
+def _assert_answer(
+    answer,
+    *,
+    writable,
+    mechanism,
+    result,
+    columns,
+    value_type,
+    scope,
+    consistency,
+):
     assert isinstance(answer, DMLReturningSuggestion)
     assert answer.writable is writable
     assert answer.mechanism is mechanism
@@ -71,6 +84,27 @@ def _assert_answer(answer, *, writable, mechanism, result, columns, value_type, 
     assert answer.value_type is value_type
     assert answer.scope is scope
     assert answer.consistency is consistency
+    if mechanism is ReturningMechanism.FOLLOW_UP:
+        assert answer.follow_up is not None
+        assert answer.follow_up.scope is ReturningScope.SINGLE
+        assert answer.follow_up.consistency is consistency
+    else:
+        assert answer.follow_up is None
+
+
+def _assert_follow_up(answer, *, timing, key_source, consistency):
+    _assert_answer(
+        answer,
+        writable=True,
+        mechanism=ReturningMechanism.FOLLOW_UP,
+        result=ReturningResult.ROW,
+        columns=ReturningColumns.ANY,
+        value_type=ReturningValueType.ANY,
+        scope=ReturningScope.SINGLE,
+        consistency=consistency,
+    )
+    assert answer.follow_up.timing is timing
+    assert answer.follow_up.key_source is key_source
 
 
 def test_protocol_and_module(dialect):
@@ -79,9 +113,14 @@ def test_protocol_and_module(dialect):
     assert "impl/mysql/suggestion/" in SUGGESTION_MODULE.replace(".", "/")
 
 
-def test_view_is_not_writable(dialect):
+@pytest.mark.parametrize(
+    "operation",
+    [DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE],
+    ids=["insert", "update", "delete"],
+)
+def test_view_is_not_writable(dialect, operation):
     answer = dialect.suggest_dml_returning(
-        _request(object_kind=ObjectKind.VIEW, primary_key=INT_GENERATED_PK)
+        _request(object_kind=ObjectKind.VIEW, primary_key=INT_GENERATED_PK, operation=operation)
     )
     _assert_answer(
         answer,
@@ -95,24 +134,13 @@ def test_view_is_not_writable(dialect):
     )
 
 
-def test_table_without_key_is_writable_but_returns_nothing(dialect):
-    answer = dialect.suggest_dml_returning(
-        _request(primary_key=STRING_PK)
-    )
-    _assert_answer(
-        answer,
-        writable=True,
-        mechanism=ReturningMechanism.NONE,
-        result=ReturningResult.NONE,
-        columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
-        scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
-    )
-
-
-def test_keyless_table_without_keys_is_writable_but_returns_nothing(dialect):
-    answer = dialect.suggest_dml_returning(_request())
+@pytest.mark.parametrize(
+    "primary_key",
+    [STRING_PK, COMPOSITE_PK, None],
+    ids=["string", "composite", "keyless"],
+)
+def test_insert_without_a_key_is_writable_but_returns_nothing(dialect, primary_key):
+    answer = dialect.suggest_dml_returning(_request(primary_key=primary_key))
     _assert_answer(
         answer,
         writable=True,
@@ -132,10 +160,8 @@ def test_keyless_table_without_keys_is_writable_but_returns_nothing(dialect):
         (True, ReturningScope.FIRST_OF_BATCH),
     ],
 )
-def test_integer_generated_pk_uses_last_insert_id(dialect, bulk, scope):
-    answer = dialect.suggest_dml_returning(
-        _request(primary_key=INT_GENERATED_PK, bulk=bulk)
-    )
+def test_insert_integer_generated_pk_uses_last_insert_id(dialect, bulk, scope):
+    answer = dialect.suggest_dml_returning(_request(primary_key=INT_GENERATED_PK, bulk=bulk))
     _assert_answer(
         answer,
         writable=True,
@@ -148,85 +174,134 @@ def test_integer_generated_pk_uses_last_insert_id(dialect, bulk, scope):
     )
 
 
-def test_string_pk_with_natural_key_uses_follow_up(dialect):
-    answer = dialect.suggest_dml_returning(
-        _request(primary_key=STRING_PK, natural_key=True)
-    )
-    _assert_answer(
+def test_insert_string_pk_with_natural_key_reads_after_the_write(dialect):
+    answer = dialect.suggest_dml_returning(_request(primary_key=STRING_PK, natural_key=True))
+    _assert_follow_up(
         answer,
-        writable=True,
-        mechanism=ReturningMechanism.FOLLOW_UP,
-        result=ReturningResult.ROW,
-        columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
-        scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.NATURAL_KEY,
+        consistency=ReturningConsistency.SAME_SESSION,
     )
 
 
-def test_integer_pk_with_caller_key_uses_follow_up(dialect):
-    answer = dialect.suggest_dml_returning(
-        _request(primary_key=INT_CALLER_PK, caller_key=True)
-    )
-    _assert_answer(
+def test_insert_integer_pk_with_caller_key_reads_after_the_write(dialect):
+    answer = dialect.suggest_dml_returning(_request(primary_key=INT_CALLER_PK, caller_key=True))
+    _assert_follow_up(
         answer,
-        writable=True,
-        mechanism=ReturningMechanism.FOLLOW_UP,
-        result=ReturningResult.ROW,
-        columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
-        scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.PRIMARY_KEY,
+        consistency=ReturningConsistency.SAME_SESSION,
     )
 
 
-def test_composite_pk_without_key_returns_nothing(dialect):
-    answer = dialect.suggest_dml_returning(_request(primary_key=COMPOSITE_PK))
-    _assert_answer(
+def test_insert_composite_pk_with_caller_key_reads_after_the_write(dialect):
+    answer = dialect.suggest_dml_returning(_request(primary_key=COMPOSITE_PK, caller_key=True))
+    _assert_follow_up(
         answer,
-        writable=True,
-        mechanism=ReturningMechanism.NONE,
-        result=ReturningResult.NONE,
-        columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
-        scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.PRIMARY_KEY,
+        consistency=ReturningConsistency.SAME_SESSION,
     )
 
 
-def test_composite_pk_with_caller_key_uses_follow_up(dialect):
-    answer = dialect.suggest_dml_returning(
-        _request(primary_key=COMPOSITE_PK, caller_key=True)
-    )
-    _assert_answer(
-        answer,
-        writable=True,
-        mechanism=ReturningMechanism.FOLLOW_UP,
-        result=ReturningResult.ROW,
-        columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
-        scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
-    )
-
-
-def test_keyless_table_with_natural_key_uses_follow_up(dialect):
+def test_insert_keyless_table_with_natural_key_reads_after_the_write(dialect):
     answer = dialect.suggest_dml_returning(_request(natural_key=True))
-    _assert_answer(
+    _assert_follow_up(
         answer,
-        writable=True,
-        mechanism=ReturningMechanism.FOLLOW_UP,
-        result=ReturningResult.ROW,
-        columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
-        scope=ReturningScope.SINGLE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.NATURAL_KEY,
+        consistency=ReturningConsistency.SAME_SESSION,
     )
 
 
-def test_bulk_does_not_upgrade_follow_up_scope(dialect):
+def test_insert_prefers_the_caller_key_over_a_natural_key(dialect):
+    answer = dialect.suggest_dml_returning(
+        _request(primary_key=STRING_PK, natural_key=True, caller_key=True)
+    )
+    _assert_follow_up(
+        answer,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.PRIMARY_KEY,
+        consistency=ReturningConsistency.SAME_SESSION,
+    )
+
+
+def test_bulk_insert_does_not_upgrade_follow_up_scope(dialect):
     answer = dialect.suggest_dml_returning(
         _request(primary_key=STRING_PK, natural_key=True, bulk=True)
     )
     assert answer.mechanism is ReturningMechanism.FOLLOW_UP
     assert answer.scope is ReturningScope.SINGLE
+    assert answer.follow_up.scope is ReturningScope.SINGLE
+
+
+def test_update_with_caller_key_reads_after_the_write_by_primary_key(dialect):
+    answer = dialect.suggest_dml_returning(
+        _request(primary_key=INT_GENERATED_PK, caller_key=True, operation=DMLOperation.UPDATE)
+    )
+    _assert_follow_up(
+        answer,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.PRIMARY_KEY,
+        consistency=ReturningConsistency.SAME_SESSION,
+    )
+
+
+@pytest.mark.parametrize(
+    "primary_key",
+    [INT_GENERATED_PK, INT_CALLER_PK, STRING_PK, None],
+    ids=["generated", "caller", "string", "keyless"],
+)
+def test_update_without_caller_key_reuses_the_write_predicate(dialect, primary_key):
+    answer = dialect.suggest_dml_returning(
+        _request(primary_key=primary_key, natural_key=True, operation=DMLOperation.UPDATE)
+    )
+    _assert_follow_up(
+        answer,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.WRITE_PREDICATE,
+        consistency=ReturningConsistency.SAME_SESSION,
+    )
+
+
+def test_update_never_answers_last_insert_id(dialect):
+    answer = dialect.suggest_dml_returning(
+        _request(primary_key=INT_GENERATED_PK, operation=DMLOperation.UPDATE)
+    )
+    assert answer.mechanism is not ReturningMechanism.LAST_INSERT_ID
+
+
+def test_delete_with_caller_key_reads_before_the_write_by_primary_key(dialect):
+    answer = dialect.suggest_dml_returning(
+        _request(primary_key=INT_GENERATED_PK, caller_key=True, operation=DMLOperation.DELETE)
+    )
+    _assert_follow_up(
+        answer,
+        timing=FollowUpTiming.BEFORE_WRITE,
+        key_source=FollowUpKeySource.PRIMARY_KEY,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
+    )
+
+
+@pytest.mark.parametrize(
+    "primary_key",
+    [INT_GENERATED_PK, INT_CALLER_PK, STRING_PK, None],
+    ids=["generated", "caller", "string", "keyless"],
+)
+def test_delete_without_caller_key_reads_before_the_write_by_predicate(dialect, primary_key):
+    answer = dialect.suggest_dml_returning(
+        _request(primary_key=primary_key, natural_key=True, operation=DMLOperation.DELETE)
+    )
+    _assert_follow_up(
+        answer,
+        timing=FollowUpTiming.BEFORE_WRITE,
+        key_source=FollowUpKeySource.WRITE_PREDICATE,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
+    )
+
+
+def test_delete_never_answers_last_insert_id(dialect):
+    answer = dialect.suggest_dml_returning(
+        _request(primary_key=INT_GENERATED_PK, operation=DMLOperation.DELETE)
+    )
+    assert answer.mechanism is not ReturningMechanism.LAST_INSERT_ID
