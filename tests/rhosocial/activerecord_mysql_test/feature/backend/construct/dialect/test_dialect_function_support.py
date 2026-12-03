@@ -2,7 +2,8 @@
 """Test the MySQL function catalogue suggestion and version gating.
 
 ``suggest_functions()`` answers with core's frozen ``FunctionSuggestion``; the
-catalogue itself is read as ``.suggest_functions().functions``.
+catalogue itself is the supported set read as
+``.suggest_functions().functions``. A name is either in the set or not in it.
 """
 
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
@@ -18,28 +19,27 @@ class TestFunctionSuggestionBasic:
         result = dialect.suggest_functions()
         assert isinstance(result, FunctionSuggestion)
 
-    def test_the_catalogue_is_the_functions_mapping(self):
-        """Test that the catalogue is read from the suggestion's functions."""
+    def test_the_catalogue_is_a_supported_set(self):
+        """Test that the catalogue holds supported names, not per-name flags."""
         dialect = MySQLDialect((8, 0, 0))
         result = dialect.suggest_functions().functions
-        assert isinstance(result, dict)
+        assert isinstance(result, frozenset)
         assert len(result) > 0
 
-    def test_suggest_functions_all_values_are_bool(self):
-        """Test that all values in the returned catalogue are booleans."""
+    def test_suggest_functions_all_entries_are_names(self):
+        """Test that every entry in the supported set is a function name."""
         dialect = MySQLDialect((8, 0, 0))
         result = dialect.suggest_functions().functions
-        for func_name, supported in result.items():
-            assert isinstance(supported, bool), f"Value for {func_name} is not bool"
+        for func_name in result:
+            assert isinstance(func_name, str), f"Entry {func_name!r} is not a name"
 
     def test_core_functions_always_supported(self):
-        """Test that core functions are marked as supported."""
+        """Test that core functions are in the supported set."""
         dialect = MySQLDialect((8, 0, 0))
         result = dialect.suggest_functions().functions
         core_functions = ["count", "sum_", "avg", "min_", "max_", "coalesce", "nullif"]
         for func in core_functions:
-            assert func in result, f"Core function {func} not in result"
-            assert result[func] is True, f"Core function {func} should be supported"
+            assert func in result, f"Core function {func} not in the supported set"
 
     def test_sqlxml_constructors_are_not_plain_functions(self):
         """Test that standard SQL/XML constructors are not plain functions."""
@@ -85,12 +85,12 @@ class TestFunctionSuggestionVersionDependent:
         dialect_old = MySQLDialect(version=(5, 7, 7))
         result_old = dialect_old.suggest_functions().functions
         for func in json_functions:
-            assert result_old.get(func) is False
+            assert func not in result_old
 
         dialect_new = MySQLDialect(version=(5, 7, 8))
         result_new = dialect_new.suggest_functions().functions
         for func in json_functions:
-            assert result_new.get(func) is True
+            assert func in result_new
 
     def test_spatial_functions_require_mysql_5_7(self):
         """Test that spatial functions require MySQL 5.7+."""
@@ -107,22 +107,22 @@ class TestFunctionSuggestionVersionDependent:
         dialect_old = MySQLDialect(version=(5, 6, 99))
         result_old = dialect_old.suggest_functions().functions
         for func in spatial_functions:
-            assert result_old.get(func) is False
+            assert func not in result_old
 
         dialect_new = MySQLDialect(version=(5, 7, 0))
         result_new = dialect_new.suggest_functions().functions
         for func in spatial_functions:
-            assert result_new.get(func) is True
+            assert func in result_new
 
     def test_st_as_geojson_requires_mysql_5_7_5(self):
         """Test that st_as_geojson requires MySQL 5.7.5+."""
         dialect_old = MySQLDialect(version=(5, 7, 4))
         result_old = dialect_old.suggest_functions().functions
-        assert result_old.get("st_as_geojson") is False
+        assert "st_as_geojson" not in result_old
 
         dialect_new = MySQLDialect(version=(5, 7, 5))
         result_new = dialect_new.suggest_functions().functions
-        assert result_new.get("st_as_geojson") is True
+        assert "st_as_geojson" in result_new
 
     def test_always_available_functions(self):
         """Test functions that are available in all MySQL versions."""
@@ -151,21 +151,21 @@ class TestFunctionSuggestionVersionDependent:
             "bit_count",
         ]
         for func in always_available:
-            assert result.get(func) is True, f"{func} should be always available"
+            assert func in result, f"{func} should be always available"
 
     def test_bit_shift_functions_require_mysql_8_0(self):
         """Test that bit shift functions require MySQL 8.0+."""
         dialect_old = MySQLDialect(version=(7, 99, 99))
         result_old = dialect_old.suggest_functions().functions
-        assert result_old.get("bit_shift_left") is False
-        assert result_old.get("bit_shift_right") is False
-        assert result_old.get("bit_get_bit") is False
+        assert "bit_shift_left" not in result_old
+        assert "bit_shift_right" not in result_old
+        assert "bit_get_bit" not in result_old
 
         dialect_new = MySQLDialect(version=(8, 0, 0))
         result_new = dialect_new.suggest_functions().functions
-        assert result_new.get("bit_shift_left") is True
-        assert result_new.get("bit_shift_right") is True
-        assert result_new.get("bit_get_bit") is True
+        assert "bit_shift_left" in result_new
+        assert "bit_shift_right" in result_new
+        assert "bit_get_bit" in result_new
 
 
 class TestFunctionSupportPrivateMethod:
@@ -215,8 +215,8 @@ class TestFunctionSuggestionIntegration:
         old_result = old_dialect.suggest_functions().functions
         new_result = new_dialect.suggest_functions().functions
 
-        assert old_result.get("json_extract") is False
-        assert new_result.get("json_extract") is True
+        assert "json_extract" not in old_result
+        assert "json_extract" in new_result
 
-        assert old_result.get("st_geom_from_text") is False
-        assert new_result.get("st_geom_from_text") is True
+        assert "st_geom_from_text" not in old_result
+        assert "st_geom_from_text" in new_result

@@ -453,7 +453,7 @@ class MySQLUUIDType(UUIDType):
     ``VARBINARY(16)`` value" (§14.23).
 
     **Why this is its own class rather than ``MySQLBinaryType`` with a length.**
-    ``suggested_data_types()`` names a *class*, and the generic ``UUIDType``
+    ``suggest_data_types()`` names a *class*, and the generic ``UUIDType``
     carries no length for it to hand over. Naming the general byte-string class
     therefore yields a constructible substitute whose rendered SQL is ``BINARY``
     — which the manual defines as ``BINARY(1)``: "An optional length *M*

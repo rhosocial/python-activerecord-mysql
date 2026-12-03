@@ -35,17 +35,19 @@ class MySQLFunctionSuggestionMixin:
             "xmlserialize",
             "xmltable",
         }
-        result = {}
+        supported = set()
         for func_name in core_functions:
-            if func_name not in expression_constructors:
-                result[func_name] = self._is_mysql_function_supported(func_name)
+            if func_name in expression_constructors:
+                continue
+            if self._is_mysql_function_supported(func_name):
+                supported.add(func_name)
 
         mysql_funcs = getattr(mysql_functions, "__all__", [])
         for func_name in mysql_funcs:
-            if func_name not in result:
-                result[func_name] = self._is_mysql_function_supported(func_name)
+            if func_name not in supported and self._is_mysql_function_supported(func_name):
+                supported.add(func_name)
 
-        return FunctionSuggestion(result)
+        return FunctionSuggestion(frozenset(supported))
 
     def _is_mysql_function_supported(self, func_name: str) -> bool:
         """Check if a MySQL-specific function is supported based on version.

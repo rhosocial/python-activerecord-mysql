@@ -73,7 +73,11 @@ MYSQL_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
     bool: BooleanType(),
     int: MySQLIntType(),
     float: DoubleType(),
-    decimal.Decimal: DecimalType(),
+    # A bare DECIMAL is DECIMAL(10,0) on MySQL: no fractional digits, so a
+    # value like Decimal("12.34") would be rounded to 12 on the way in. Give
+    # the suggestion the server's widest scale so a bare ``Decimal`` field
+    # round-trips the fraction the writer supplied.
+    decimal.Decimal: DecimalType(precision=65, scale=30),
     str: MySQLTextType(),
     bytes: MySQLBlobType(),
     bytearray: MySQLBlobType(),

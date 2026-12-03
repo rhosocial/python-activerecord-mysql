@@ -2,7 +2,7 @@
 """MySQL's answer to "which column class does this Python type mean here".
 
 This is the **column** half of the column-type protocol (the storage half is
-:meth:`MySQLDialect.suggested_data_types`), and it answers a different question
+:meth:`MySQLDialect.suggest_data_types`), and it answers a different question
 from that one. A column class says what a value can *do*; how it is stored is
 the DDL layer's separate decision, and neither reads the other. Two of MySQL's
 best-known divergences from a textbook server are therefore **absent** from the
@@ -154,7 +154,7 @@ MYSQL_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
     # No native UUID type on any MySQL version (see the module docstring),
     # and the column answer is unchanged by that: equality and `IN` are
     # portable SQL. The `BINARY(16)` substitute and the `CHAR(36)` /
-    # `BINARY(16)` double convention belong to `suggested_data_types()`.
+    # `BINARY(16)` double convention belong to `suggest_data_types()`.
     uuid.UUID: UUIDColumn,
     # --- documents -----------------------------------------------------
     # Native `JSON` from 5.7.8, and the JSON function family from 5.7.0.

@@ -2,7 +2,7 @@
 """MySQL's answer to "which column class does this Python type mean here".
 
 This module owns the *operation* half of the column-type protocol; the storage
-half is :meth:`MySQLDialect.suggested_data_types`. The answer table itself stays
+half is :meth:`MySQLDialect.suggest_data_types`. The answer table itself stays
 in :mod:`..mixins.column_type` next to the prose that explains every entry, and
 the one version-gated refusal is answered here by reading the current dialect's
 JSON-function boundary. Keeping the method here, rather than in the mixins
