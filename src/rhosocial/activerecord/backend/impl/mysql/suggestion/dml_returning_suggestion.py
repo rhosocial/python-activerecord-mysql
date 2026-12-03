@@ -20,12 +20,9 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ReturningScope,
     ReturningValueType,
 )
-from rhosocial.activerecord.backend.suggestion.protocols import (
-    DMLReturningSuggestionSupport,
-)
 
 
-class MySQLDMLReturningSuggestionMixin(DMLReturningSuggestionSupport):
+class MySQLDMLReturningSuggestionMixin:
     """Suggest how an INSERT hands the new record or identity back."""
 
     def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
