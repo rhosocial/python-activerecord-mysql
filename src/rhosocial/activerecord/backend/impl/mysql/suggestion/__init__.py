@@ -15,10 +15,13 @@ from ._common import MySQLPartitionSuggestionBase
 from .column_reorder_suggestion import MySQLColumnReorderSuggestionMixin
 from .column_type_suggestion import MySQLColumnTypeSuggestionMixin
 from .data_adapter_suggestion import MySQLDataAdapterSuggestionMixin
+from .data_type_suggestion import MySQLDataTypeSuggestionMixin
 from .data_type_suggestions import MySQLDataTypeSuggestionsMixin
-from .extra_data_adapter_suggestion import (
-    MySQLExtraDataAdapterSuggestionMixin,
+from .specific_column_type_suggestion import MySQLSpecificColumnTypeSuggestionMixin
+from .specific_data_adapter_suggestion import (
+    MySQLSpecificDataAdapterSuggestionMixin,
 )
+from .specific_data_type_suggestion import MySQLSpecificDataTypeSuggestionMixin
 from .general_suggestions import (
     MySQLCreateTableLayoutSuggestionMixin,
     MySQLJSONSuggestionMixin,
@@ -47,8 +50,11 @@ __all__ = [
     "MySQLColumnReorderSuggestionMixin",
     "MySQLColumnTypeSuggestionMixin",
     "MySQLDataAdapterSuggestionMixin",
+    "MySQLDataTypeSuggestionMixin",
     "MySQLDataTypeSuggestionsMixin",
-    "MySQLExtraDataAdapterSuggestionMixin",
+    "MySQLSpecificColumnTypeSuggestionMixin",
+    "MySQLSpecificDataAdapterSuggestionMixin",
+    "MySQLSpecificDataTypeSuggestionMixin",
     "MySQLCreateTableLayoutSuggestionMixin",
     "MySQLJSONSuggestionMixin",
     "MySQLStringConcatenationSuggestionMixin",

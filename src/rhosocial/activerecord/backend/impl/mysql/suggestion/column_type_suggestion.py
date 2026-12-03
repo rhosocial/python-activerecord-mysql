@@ -12,11 +12,12 @@ expression: every suggestion method lives under ``suggestion/``.
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
 )
 
+from .specific_column_type_suggestion import MySQLSpecificColumnTypeSuggestionMixin
 
-class MySQLColumnTypeSuggestionMixin:
+
+class MySQLColumnTypeSuggestionMixin(MySQLSpecificColumnTypeSuggestionMixin):
     """MySQL's full framework-committed column-type table, and its narrowing.
 
     Composed into :class:`~...dialect.MySQLDialect` **ahead of** core's
@@ -79,9 +80,6 @@ class MySQLColumnTypeSuggestionMixin:
             table[dict] = None
 
         return ColumnTypeSuggestion(table=table)
-
-    def suggest_extra_column_types(self) -> ExtraColumnTypeSuggestion:
-        return ExtraColumnTypeSuggestion(table={})
 
 
 __all__ = ["MySQLColumnTypeSuggestionMixin"]

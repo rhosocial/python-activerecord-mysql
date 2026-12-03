@@ -1,7 +1,12 @@
 # src/rhosocial/activerecord/backend/impl/mysql/suggestion/data_type_suggestions.py
-"""MySQL's **suggested data types**: what a bare field is declared as here.
+"""MySQL's suggested-data-type table, kept here as the compatibility home.
 
-The DDL half of the type answer; :mod:`.column_type` is the operation half.
+The answer table is a module constant because it does not vary by version: a
+value is a read-only ``DataType`` template, and each suggestion call copies the
+dict before handing it out. The two methods that serve it now live in
+:mod:`.data_type_suggestion` and :mod:`.specific_data_type_suggestion`;
+:class:`MySQLDataTypeSuggestionsMixin` is the historical aggregate that still
+provides both, so ``dialect.py`` and existing imports keep working unchanged.
 
 Shapes this server forces:
 
@@ -21,17 +26,7 @@ The three parameter-carrying families (``Vector``, ``Range``, ``Multirange``)
 therefore name text carriers, and a field that wants the server's native type
 declares it with ``UseSqlType``. No key answers ``None``: a suggestion is what
 a bare field gets, and taking the table away from the caller is not an answer.
-
-Each call returns a fresh dict whose values are this module's read-only
-templates; the derivation binds a dialect on a copy of the single entry it uses.
 """
-
-from __future__ import annotations
-
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    DataTypeSuggestion,
-    ExtraDataTypeSuggestion,
-)
 
 import datetime
 import decimal
@@ -69,6 +64,9 @@ from rhosocial.activerecord.backend.impl.mysql.expression.types import (
     MySQLTextType,
     MySQLUUIDType,
 )
+
+from .data_type_suggestion import MySQLDataTypeSuggestionMixin
+from .specific_data_type_suggestion import MySQLSpecificDataTypeSuggestionMixin
 
 #: MySQL's suggested declaration per framework-modelled Python type.
 MYSQL_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
@@ -109,14 +107,20 @@ MYSQL_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
 }
 
 
-class MySQLDataTypeSuggestionsMixin:
-    """MySQL's answer to "what declaration does a bare field get here"."""
+class MySQLDataTypeSuggestionsMixin(
+    MySQLDataTypeSuggestionMixin,
+    MySQLSpecificDataTypeSuggestionMixin,
+):
+    """The historical aggregate: both data-type suggestions in one mixin.
 
-    def suggest_data_types(self) -> DataTypeSuggestion:
-        return DataTypeSuggestion(table=dict(MYSQL_DATA_TYPE_SUGGESTIONS))
-
-    def suggest_extra_data_types(self) -> ExtraDataTypeSuggestion:
-        return ExtraDataTypeSuggestion(table={})
+    ``dialect.py`` composes this class, so the two methods keep resolving from
+    the dedicated modules while the call site stays unchanged.
+    """
 
 
-__all__ = ["MYSQL_DATA_TYPE_SUGGESTIONS", "MySQLDataTypeSuggestionsMixin"]
+__all__ = [
+    "MYSQL_DATA_TYPE_SUGGESTIONS",
+    "MySQLDataTypeSuggestionMixin",
+    "MySQLSpecificDataTypeSuggestionMixin",
+    "MySQLDataTypeSuggestionsMixin",
+]

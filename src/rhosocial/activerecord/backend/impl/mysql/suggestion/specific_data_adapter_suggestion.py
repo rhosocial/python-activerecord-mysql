@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/mysql/suggestion/extra_data_adapter_suggestion.py
+# src/rhosocial/activerecord/backend/impl/mysql/suggestion/specific_data_adapter_suggestion.py
 """MySQL's extra adapter suggestions: none, stated as an empty answer.
 
 The answer is deliberately empty: every adapter this backend ships is a
@@ -7,16 +7,16 @@ whose adapter a caller would have to be told about separately.
 """
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
-    ExtraDataAdapterSuggestion,
+    SpecificDataAdapterSuggestion,
 )
 
 
-class MySQLExtraDataAdapterSuggestionMixin:
+class MySQLSpecificDataAdapterSuggestionMixin:
     """No backend-owned extra adapter types."""
 
-    def suggest_extra_data_adapters(self) -> ExtraDataAdapterSuggestion:
+    def suggest_specific_data_adapters(self) -> SpecificDataAdapterSuggestion:
         """No backend-owned extra adapter types."""
-        return ExtraDataAdapterSuggestion(table={})
+        return SpecificDataAdapterSuggestion(table={})
 
 
-__all__ = ["MySQLExtraDataAdapterSuggestionMixin"]
+__all__ = ["MySQLSpecificDataAdapterSuggestionMixin"]

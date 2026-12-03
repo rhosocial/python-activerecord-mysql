@@ -140,7 +140,7 @@ class TestTableCompleteness:
 
     def test_the_class_attribute_is_never_mutated(self):
         """The version gate works on a copy, so a 5.6 dialect cannot poison 8.0."""
-        MySQLDialect(version=MYSQL_56).suggest_column_types().table
+        _ = MySQLDialect(version=MYSQL_56).suggest_column_types().table
         assert MYSQL_COLUMN_TYPES[dict] is JSONColumn
 
     def test_the_class_attribute_carries_no_refusal(self):
@@ -415,7 +415,7 @@ class TestTableStaysUsableWithoutAVersion:
         )
 
         assert callable(MySQLColumnTypeMixin.suggest_column_types)
-        assert callable(MySQLColumnTypeMixin.suggest_extra_column_types)
+        assert callable(MySQLColumnTypeMixin.suggest_specific_column_types)
 
 
 class TestTwoDialectVersionsDoNotLeak:
@@ -423,7 +423,7 @@ class TestTwoDialectVersionsDoNotLeak:
 
     def test_a_56_dialect_between_two_80_ones_changes_nothing(self):
         before = MySQLDialect(version=MYSQL_80).suggest_column_types().table
-        MySQLDialect(version=MYSQL_56).suggest_column_types().table
+        _ = MySQLDialect(version=MYSQL_56).suggest_column_types().table
         after = MySQLDialect(version=MYSQL_80).suggest_column_types().table
         assert before[dict] is after[dict] is JSONColumn
 

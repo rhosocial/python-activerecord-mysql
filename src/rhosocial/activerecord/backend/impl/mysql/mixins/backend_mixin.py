@@ -5,14 +5,14 @@ from typing import Dict, List, Tuple
 from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
 from ..suggestion.data_adapter_suggestion import MySQLDataAdapterSuggestionMixin
-from ..suggestion.extra_data_adapter_suggestion import (
-    MySQLExtraDataAdapterSuggestionMixin,
+from ..suggestion.specific_data_adapter_suggestion import (
+    MySQLSpecificDataAdapterSuggestionMixin,
 )
 
 
 class MySQLBackendMixin(
     MySQLDataAdapterSuggestionMixin,
-    MySQLExtraDataAdapterSuggestionMixin,
+    MySQLSpecificDataAdapterSuggestionMixin,
 ):
     """MySQL backend common functionality.
 
