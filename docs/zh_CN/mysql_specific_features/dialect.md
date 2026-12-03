@@ -127,6 +127,20 @@ ColumnConstraint(dialect, branch=ColumnDefaultConstraint(dialect, 'CURRENT_TIMES
 
 > **核心规则**：SQL:2003 零元函数（`CURRENT_TIMESTAMP`、`CURRENT_DATE`、`CURRENT_TIME`、`CURRENT_USER` 等）使用专用工厂函数，自动生成不带括号的标准形式。其他 SQL 中的关键字、函数、常量（不需要引号包裹的），使用 `FunctionCall`；需要引号包裹的字面量值，使用 Python 原生类型（字符串、数字、布尔值）。
 
+## 生成键与插入读回
+
+MySQL 的 `INSERT` 没有 `RETURNING`。方言的 `suggest_dml_returning` 回答：
+
+- 单列、整型、数据库生成的主键 → `LAST_INSERT_ID`；写路径读取
+  `QueryResult.last_insert_id`（由 `LAST_INSERT_ID()` 支撑）。
+- 存在自然键或调用方提供的键 → `FOLLOW_UP`，在同一事务中据此回查该行。
+- 其他情况 → `NONE`：行可写，但生成键读不回来。
+
+批量 `bulk_create` 时，`LAST_INSERT_ID` 的 scope 是 `FIRST_OF_BATCH`：只有批量的
+第一个 id 可靠，写路径仅在模型接受连续 ID 时按 `first + j` 回填。需要每一行 id 的
+批量插入应提供调用方键，或改为逐行插入。完整决策流程见核心文档
+[DML 写回](https://github.com/rhosocial/python-activerecord/blob/main/docs/zh_CN/backend/dml_returning.md)。
+
 ## 特有的运算符
 
 ### LIKE 表达式

@@ -127,6 +127,25 @@ ColumnConstraint(dialect, branch=ColumnDefaultConstraint(dialect, 'CURRENT_TIMES
 
 > **Core rule**: For SQL:2003 niladic functions (`CURRENT_TIMESTAMP`, `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_USER`, etc.), use the dedicated factory functions which generate the standard form without parentheses. For other SQL functions and constants (i.e., should NOT be quoted in the generated SQL), use `FunctionCall`. Literal values that need quoting should use Python native types (strings, numbers, booleans).
 
+## Generated keys and insert read-back
+
+MySQL has no `RETURNING` on `INSERT`. The dialect's `suggest_dml_returning`
+answers:
+
+- `LAST_INSERT_ID` for a single, integer, database-generated primary key; the
+  write path reads `QueryResult.last_insert_id`, backed by `LAST_INSERT_ID()`.
+- `FOLLOW_UP` when a natural key or caller-supplied key can identify the row for
+  a later read in the same transaction.
+- `NONE` otherwise — the row is writable, but its generated key cannot be read
+  back.
+
+For `bulk_create`, `LAST_INSERT_ID` is `FIRST_OF_BATCH`: only the first id of
+the batch is reliable, and the write path assigns `first + j` only under the
+model's contiguous-id policy. A bulk insert that needs every id should supply
+caller keys or run per-row inserts. See the core
+[DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
+chapter for the full decision flow.
+
 ## Specific Operators
 
 ### LIKE Expression
