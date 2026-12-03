@@ -17,6 +17,7 @@ from .column_type_suggestion import MySQLColumnTypeSuggestionMixin
 from .data_adapter_suggestion import MySQLDataAdapterSuggestionMixin
 from .data_type_suggestion import MySQLDataTypeSuggestionMixin
 from .data_type_suggestions import MySQLDataTypeSuggestionsMixin
+from .dml_returning_suggestion import MySQLDMLReturningSuggestionMixin
 from .specific_column_type_suggestion import MySQLSpecificColumnTypeSuggestionMixin
 from .specific_data_adapter_suggestion import (
     MySQLSpecificDataAdapterSuggestionMixin,
@@ -52,6 +53,7 @@ __all__ = [
     "MySQLDataAdapterSuggestionMixin",
     "MySQLDataTypeSuggestionMixin",
     "MySQLDataTypeSuggestionsMixin",
+    "MySQLDMLReturningSuggestionMixin",
     "MySQLSpecificColumnTypeSuggestionMixin",
     "MySQLSpecificDataAdapterSuggestionMixin",
     "MySQLSpecificDataTypeSuggestionMixin",
