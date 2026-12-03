@@ -18,11 +18,7 @@ from .data_adapter_suggestion import MySQLDataAdapterSuggestionMixin
 from .data_type_suggestion import MySQLDataTypeSuggestionMixin
 from .data_type_suggestions import MySQLDataTypeSuggestionsMixin
 from .dml_returning_suggestion import MySQLDMLReturningSuggestionMixin
-from .specific_column_type_suggestion import MySQLSpecificColumnTypeSuggestionMixin
-from .specific_data_adapter_suggestion import (
-    MySQLSpecificDataAdapterSuggestionMixin,
-)
-from .specific_data_type_suggestion import MySQLSpecificDataTypeSuggestionMixin
+from .function_suggestion import MySQLFunctionSuggestionMixin
 from .general_suggestions import (
     MySQLCreateTableLayoutSuggestionMixin,
     MySQLJSONSuggestionMixin,
@@ -38,6 +34,11 @@ from .partition_scheme_change_suggestion import MySQLPartitionSchemeChangeSugges
 from .partition_split_suggestion import MySQLPartitionSplitSuggestionMixin
 from .partition_table_alter_suggestion import MySQLPartitionTableAlterSuggestionMixin
 from .partition_table_drop_suggestion import MySQLPartitionTableDropSuggestionMixin
+from .specific_column_type_suggestion import MySQLSpecificColumnTypeSuggestionMixin
+from .specific_data_adapter_suggestion import (
+    MySQLSpecificDataAdapterSuggestionMixin,
+)
+from .specific_data_type_suggestion import MySQLSpecificDataTypeSuggestionMixin
 from .substitute_type_suggestion import MySQLSubstituteTypeSuggestionMixin
 from .table_constraint_change_suggestion import MySQLTableConstraintChangeSuggestionMixin
 from .table_index_change_suggestion import MySQLTableIndexChangeSuggestionMixin
@@ -57,6 +58,7 @@ __all__ = [
     "MySQLSpecificColumnTypeSuggestionMixin",
     "MySQLSpecificDataAdapterSuggestionMixin",
     "MySQLSpecificDataTypeSuggestionMixin",
+    "MySQLFunctionSuggestionMixin",
     "MySQLCreateTableLayoutSuggestionMixin",
     "MySQLJSONSuggestionMixin",
     "MySQLStringConcatenationSuggestionMixin",

@@ -2,7 +2,8 @@
 from typing import Tuple
 
 from rhosocial.activerecord.backend.expression import bases
-from rhosocial.activerecord.backend.suggestion.definitions import FunctionSuggestion
+
+from ..suggestion.function_suggestion import MySQLFunctionSuggestionMixin
 
 # MySQL function version support: function_name -> (min_version, max_version)
 # min_version: minimum supported version (inclusive), None = all versions
@@ -56,7 +57,7 @@ MYSQL_FUNCTION_VERSIONS = {
 }
 
 
-class MySQLFunctionMixin:
+class MySQLFunctionMixin(MySQLFunctionSuggestionMixin):
     """MySQL SQL function version support."""
 
     #: A function catalogue driven by per-function version windows, not by a
@@ -68,67 +69,6 @@ class MySQLFunctionMixin:
     #: MySQL reads ``||`` as logical OR unless the server runs with
     #: ``PIPES_AS_CONCAT``, so ``CONCAT`` is the only unconditional spelling.
     STRING_CONCATENATION = "CONCAT"
-
-
-    def suggest_functions(self) -> "FunctionSuggestion":
-        """Return the SQL function catalogue this dialect renders."""
-        from rhosocial.activerecord.backend.expression.functions import (
-            __all__ as core_functions,
-        )
-        from rhosocial.activerecord.backend.impl.mysql import functions as mysql_functions
-
-        expression_constructors = {
-            "xmlagg",
-            "xmlattributes",
-            "xmlcomment",
-            "xmlconcat",
-            "xmlelement",
-            "xmlexists",
-            "xmlforest",
-            "xmlparse",
-            "xmlpi",
-            "xmlquery",
-            "xmlroot",
-            "xmlserialize",
-            "xmltable",
-        }
-        result = {}
-        for func_name in core_functions:
-            if func_name not in expression_constructors:
-                result[func_name] = self._is_mysql_function_supported(func_name)
-
-        mysql_funcs = getattr(mysql_functions, "__all__", [])
-        for func_name in mysql_funcs:
-            if func_name not in result:
-                result[func_name] = self._is_mysql_function_supported(func_name)
-
-        return FunctionSuggestion(result)
-
-    def _is_mysql_function_supported(self, func_name: str) -> bool:
-        """Check if a MySQL-specific function is supported based on version.
-
-        This is a capability check, so it answers before adaptation rather
-        than raising: a name with no version bound is available on every
-        server, and a version-bounded one is not claimed until a version is
-        known. ``suggest_functions()`` reports the result as-is.
-        """
-        version_range = self._MYSQL_FUNCTION_VERSIONS.get(func_name)
-        if version_range is None:
-            return True
-
-        version = self.version_or_none
-        if version is None:
-            return False
-
-        min_version, max_version = version_range
-
-        if min_version is not None and version < min_version:
-            return False
-
-        if max_version is not None and version > max_version:
-            return False
-
-        return True
 
     def format_char_length_function(self, expr: "bases.BaseExpression") -> Tuple[str, tuple]:
         """MySQL's character-length spelling: ``CHAR_LENGTH(operand)``.
