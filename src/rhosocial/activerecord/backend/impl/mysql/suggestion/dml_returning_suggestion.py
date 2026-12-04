@@ -13,6 +13,7 @@ no ``supports_last_insert_id`` switch is introduced for it.
 from typing import Optional, Tuple
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    BatchKeyLayout,
     DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
@@ -105,6 +106,9 @@ def _last_insert_id_plan(request: DMLReturningRequest) -> DMLReturningSuggestion
         value_type=ReturningValueType.INTEGER,
         scope=ReturningScope.FIRST_OF_BATCH if request.bulk else ReturningScope.SINGLE,
         consistency=ReturningConsistency.NONE,
+        # LAST_INSERT_ID() reports the first generated value of a multi-row
+        # insert, and MySQL assigns consecutive values within that statement.
+        batch_keys=BatchKeyLayout.FROM_FIRST if request.bulk else BatchKeyLayout.NONE,
         property_reports=_reports(honoured, reasons),
     )
 

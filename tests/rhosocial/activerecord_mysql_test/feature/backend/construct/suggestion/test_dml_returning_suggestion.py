@@ -11,6 +11,7 @@ afterwards. Every branch is asserted here without a server.
 
 import pytest
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    BatchKeyLayout,
     DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
@@ -171,6 +172,9 @@ def test_insert_integer_generated_pk_uses_last_insert_id(dialect, bulk, scope):
         value_type=ReturningValueType.INTEGER,
         scope=scope,
         consistency=ReturningConsistency.NONE,
+    )
+    assert answer.batch_keys is (
+        BatchKeyLayout.FROM_FIRST if bulk else BatchKeyLayout.NONE
     )
 
 
