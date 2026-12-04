@@ -74,6 +74,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     SetOperationMixin,
 )
 from .suggestion import (
+    MySQLBatchLimitsSuggestionMixin,
     MySQLColumnReorderSuggestionMixin,
     MySQLCreateTableLayoutSuggestionMixin,
     MySQLPartitionBuildSuggestionMixin,
@@ -170,6 +171,10 @@ class MySQLDialect(
     MySQLCreateTableLayoutSuggestionMixin,
     MySQLStorageEngineSuggestionMixin,
     MySQLTextEncodingSuggestionMixin,
+    # Batch limits only add a method (nothing in core or the bases defines
+    # ``suggest_batch_limits``), so their position is free; they stay with the
+    # backend's other suggestions.
+    MySQLBatchLimitsSuggestionMixin,
     # The four migration change points: column reorder, constraint/index
     # change and partition-scheme change. Their answers are backend-owned
     # suggestion mixins too, so they stay ahead of every core/base mixin; the

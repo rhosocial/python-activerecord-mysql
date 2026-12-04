@@ -12,6 +12,7 @@ through ``_change_projection.py``.
 """
 
 from ._common import MySQLPartitionSuggestionBase
+from .batch_limits_suggestion import MySQLBatchLimitsSuggestionMixin
 from .column_reorder_suggestion import MySQLColumnReorderSuggestionMixin
 from .column_type_suggestion import MySQLColumnTypeSuggestionMixin
 from .data_adapter_suggestion import MySQLDataAdapterSuggestionMixin
@@ -49,6 +50,7 @@ from .table_options_suggestion import (
 
 __all__ = [
     "MySQLPartitionSuggestionBase",
+    "MySQLBatchLimitsSuggestionMixin",
     "MySQLColumnReorderSuggestionMixin",
     "MySQLColumnTypeSuggestionMixin",
     "MySQLDataAdapterSuggestionMixin",
