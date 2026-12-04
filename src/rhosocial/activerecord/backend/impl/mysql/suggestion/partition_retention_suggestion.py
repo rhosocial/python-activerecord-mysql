@@ -2,17 +2,17 @@
 """MySQL's partition retention suggestion.
 
 Suggests a DROP PARTITION chain for RANGE partitions whose upper bound is at or
-below the plan's inclusive ``cutoff``. The newest partition is always kept,
+below the request's inclusive ``cutoff``. The newest partition is always kept,
 because MySQL refuses to drop the last partition of a table. Tri-state: a real
-chain, ``False`` when the strategy/plan cannot be answered, or ``None`` when
+chain, ``False`` when the strategy/request cannot be answered, or ``None`` when
 nothing needs dropping.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List
+from typing import List
 
-from ....suggestion import PartitionRetentionSuggestion
+from ....suggestion import PartitionRequest, PartitionRetentionSuggestion
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import MySQLDropPartitionExpression
 from ._common import (
@@ -21,13 +21,9 @@ from ._common import (
     MySQLPartitionSuggestionBase,
     _comparable,
     _compare,
-    _get,
     _upper_bound_value,
     _word,
 )
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["MySQLPartitionRetentionSuggestionMixin"]
 
@@ -36,12 +32,12 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
     """Suggest DROP PARTITION for RANGE partitions older than a cutoff."""
 
     def suggest_partition_retention(
-        self, strategy: "PartitionByClause", plan: object
+        self,
+        request: PartitionRequest,
     ) -> PartitionRetentionSuggestion:
         """Suggest a DROP PARTITION chain for RANGE partitions older than the cutoff."""
-        requested = ("strategy", "cutoff", "definitions", "table")
-        table = self._suggestion_table(plan)
-        word = _word(strategy)
+        table = self._suggestion_table(request)
+        word = _word(request.strategy)
         if table is None or word not in _RANGE:
             reasons = {}
             honoured = []
@@ -60,10 +56,10 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
             return PartitionRetentionSuggestion(
                 False,
                 reason="; ".join(reasons.values()),
-                property_reports=partition_property_reports(requested, honoured, reasons),
+                property_reports=partition_property_reports(request.requested, honoured, reasons),
             )
-        definitions = self._suggestion_definitions(plan)
-        cutoff = _get(plan, "cutoff")
+        definitions = self._suggestion_definitions(request)
+        cutoff = request.cutoff
         if not definitions or cutoff is None:
             reasons = {}
             honoured = ["strategy", "table"]
@@ -78,14 +74,16 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
             return PartitionRetentionSuggestion(
                 False,
                 reason="; ".join(reasons.values()),
-                property_reports=partition_property_reports(requested, honoured, reasons),
+                property_reports=partition_property_reports(request.requested, honoured, reasons),
             )
         if not self.supports_drop_partition():
             # Every requested property is valid; only the server capability is missing.
             return PartitionRetentionSuggestion(
                 False,
                 reason="this server does not support DROP PARTITION",
-                property_reports=partition_property_reports(requested, requested),
+                property_reports=partition_property_reports(
+                    request.requested, ("strategy", "cutoff", "definitions", "table")
+                ),
             )
 
         try:
@@ -98,7 +96,7 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
                         False,
                         reason=reason,
                         property_reports=partition_property_reports(
-                            requested,
+                            request.requested,
                             ("strategy", "cutoff", "table"),
                             {"definitions": reason},
                         ),
@@ -114,7 +112,7 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    requested,
+                    request.requested,
                     ("strategy", "definitions", "table"),
                     {"cutoff": reason},
                 ),
@@ -123,7 +121,9 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
         if not candidates:
             return PartitionRetentionSuggestion(
                 None,
-                property_reports=partition_property_reports(requested, requested),
+                property_reports=partition_property_reports(
+                    request.requested, ("strategy", "cutoff", "definitions", "table")
+                ),
             )
         if len(candidates) == len(definitions):
             # MySQL refuses to drop the last partition of a table.
@@ -131,10 +131,14 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
             if not candidates:
                 return PartitionRetentionSuggestion(
                     None,
-                    property_reports=partition_property_reports(requested, requested),
+                    property_reports=partition_property_reports(
+                        request.requested, ("strategy", "cutoff", "definitions", "table")
+                    ),
                 )
         drop = MySQLDropPartitionExpression(self, table, candidates)
         return PartitionRetentionSuggestion(
             (drop,),
-            property_reports=partition_property_reports(requested, requested),
+            property_reports=partition_property_reports(
+                request.requested, ("strategy", "cutoff", "definitions", "table")
+            ),
         )

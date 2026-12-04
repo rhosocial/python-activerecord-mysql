@@ -2,27 +2,21 @@
 """MySQL's partition split suggestion.
 
 Suggests REORGANIZE PARTITION -- MySQL's way to split a RANGE/LIST partition
-into the replacement definitions named by the plan. Every other strategy, or a
-plan missing the partition or its replacements, answers explicit ``False``.
+into the replacement definitions named by the request. Every other strategy, or
+a request missing the partition or its replacements, answers explicit ``False``.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionSplitSuggestion
+from ....suggestion import PartitionRequest, PartitionSplitSuggestion
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import MySQLReorganizePartitionExpression
 from ._common import (
     _LIST,
     _RANGE,
     MySQLPartitionSuggestionBase,
-    _get,
     _word,
 )
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["MySQLPartitionSplitSuggestionMixin"]
 
@@ -30,19 +24,16 @@ __all__ = ["MySQLPartitionSplitSuggestionMixin"]
 class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
     """Suggest REORGANIZE PARTITION to split a RANGE/LIST partition."""
 
-    def suggest_partition_split(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionSplitSuggestion:
+    def suggest_partition_split(self, request: PartitionRequest) -> PartitionSplitSuggestion:
         """Suggest REORGANIZE PARTITION -- MySQL's way to split a partition."""
-        requested = ("table", "source", "target")
-        table = self._suggestion_table(plan)
+        table = self._suggestion_table(request)
         if table is None:
             reason = "no target table was named in the plan"
             return PartitionSplitSuggestion(
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    requested,
+                    request.requested,
                     (),
                     {
                         "table": reason,
@@ -51,7 +42,7 @@ class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
                     },
                 ),
             )
-        if _word(strategy) not in _RANGE | _LIST:
+        if _word(request.strategy) not in _RANGE | _LIST:
             reason = (
                 "only RANGE/LIST partitions can be split; MySQL does it with "
                 "REORGANIZE PARTITION"
@@ -60,13 +51,13 @@ class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    requested,
+                    request.requested,
                     ("table",),
                     {"source": reason, "target": reason},
                 ),
             )
-        partition = _get(plan, "partition")
-        into = self._suggestion_definitions(plan, "into")
+        partition = request.source
+        into = self._suggestion_definitions(request, "target")
         if not partition or not into or not self.supports_reorganize_partition():
             reasons = {}
             honoured = ["table"]
@@ -79,17 +70,19 @@ class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
             else:
                 reasons["target"] = "no replacement definitions were supplied in 'into'"
             if partition and into:
-                # The plan supplied both endpoints; only the capability can fail here.
+                # The request supplied both endpoints; only the capability can fail here.
                 reasons["source"] = "this server does not support REORGANIZE PARTITION"
                 reasons["target"] = "this server does not support REORGANIZE PARTITION"
                 honoured = ["table"]
             return PartitionSplitSuggestion(
                 False,
                 reason="; ".join(reasons.values()),
-                property_reports=partition_property_reports(requested, honoured, reasons),
+                property_reports=partition_property_reports(request.requested, honoured, reasons),
             )
         reorganize = MySQLReorganizePartitionExpression(self, table, str(partition), into)
         return PartitionSplitSuggestion(
             (reorganize,),
-            property_reports=partition_property_reports(requested, requested),
+            property_reports=partition_property_reports(
+                request.requested, ("table", "source", "target")
+            ),
         )

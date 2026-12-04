@@ -8,14 +8,9 @@ count (a table_alter), so the answer is the explicit unsupported state
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionMergeSuggestion
+from ....suggestion import PartitionMergeSuggestion, PartitionRequest
 from ....suggestion.definitions import partition_property_reports
 from ._common import MySQLPartitionSuggestionBase
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["MySQLPartitionMergeSuggestionMixin"]
 
@@ -23,9 +18,7 @@ __all__ = ["MySQLPartitionMergeSuggestionMixin"]
 class MySQLPartitionMergeSuggestionMixin(MySQLPartitionSuggestionBase):
     """Answer MySQL's lack of MERGE PARTITION explicitly."""
 
-    def suggest_partition_merge(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionMergeSuggestion:
+    def suggest_partition_merge(self, request: PartitionRequest) -> PartitionMergeSuggestion:
         """MySQL has no MERGE PARTITION; COALESCE only shrinks HASH/KEY by count."""
         reason = (
             "MySQL has no MERGE PARTITION statement; COALESCE PARTITION only shrinks "
@@ -35,5 +28,7 @@ class MySQLPartitionMergeSuggestionMixin(MySQLPartitionSuggestionBase):
             False,
             alternatives=("COALESCE PARTITION",),
             reason=reason,
-            property_reports=partition_property_reports(("strategy",), (), {"strategy": reason}),
+            property_reports=partition_property_reports(
+                request.requested, (), {"strategy": reason}
+            ),
         )

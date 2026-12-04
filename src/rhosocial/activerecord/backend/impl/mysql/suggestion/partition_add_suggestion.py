@@ -2,15 +2,13 @@
 """MySQL's partition add suggestion.
 
 Suggests ADD PARTITION above the maximum, or REORGANIZE PARTITION inside a
-RANGE/LIST partition when the plan names one and its replacements. HASH/KEY
+RANGE/LIST partition when the request names one and its replacements. HASH/KEY
 growth has no expression node here, so it answers explicit ``False``.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionAddSuggestion
+from ....suggestion import PartitionAddSuggestion, PartitionRequest
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import (
     MySQLAddPartitionExpression,
@@ -20,12 +18,8 @@ from ._common import (
     _LIST,
     _RANGE,
     MySQLPartitionSuggestionBase,
-    _get,
     _word,
 )
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["MySQLPartitionAddSuggestionMixin"]
 
@@ -33,19 +27,16 @@ __all__ = ["MySQLPartitionAddSuggestionMixin"]
 class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
     """Suggest ADD PARTITION or REORGANIZE PARTITION for a RANGE/LIST table."""
 
-    def suggest_partition_add(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionAddSuggestion:
+    def suggest_partition_add(self, request: PartitionRequest) -> PartitionAddSuggestion:
         """Suggest ADD PARTITION above the maximum, or REORGANIZE inside a range."""
-        requested = ("table", "definitions")
-        table = self._suggestion_table(plan)
+        table = self._suggestion_table(request)
         if table is None:
             reason = "no target table was named in the plan"
             return PartitionAddSuggestion(
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    requested,
+                    request.requested,
                     (),
                     {
                         "table": reason,
@@ -55,7 +46,7 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
                     },
                 ),
             )
-        word = _word(strategy)
+        word = _word(request.strategy)
         if word not in _RANGE | _LIST:
             # MySQL spells HASH/KEY growth as ``ADD PARTITION PARTITIONS n``, for
             # which this backend has no expression node; decline rather than fabricate SQL.
@@ -67,12 +58,12 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    requested, ("table",), {"definitions": reason}
+                    request.requested, ("table",), {"definitions": reason}
                 ),
             )
 
-        partition = _get(plan, "partition")
-        into = self._suggestion_definitions(plan, "into")
+        partition = request.source
+        into = self._suggestion_definitions(request, "target")
         if partition is not None and into:
             if not self.supports_reorganize_partition():
                 reason = "this server does not support REORGANIZE PARTITION"
@@ -80,20 +71,24 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
                     False,
                     reason=reason,
                     property_reports=partition_property_reports(
-                        requested, ("table",), {"definitions": reason}
+                        request.requested, ("table",), {"definitions": reason}
                     ),
                 )
             reorganize = MySQLReorganizePartitionExpression(self, table, str(partition), into)
             return PartitionAddSuggestion(
                 (reorganize,),
-                property_reports=partition_property_reports(requested, requested),
+                property_reports=partition_property_reports(
+                    request.requested, ("table", "definitions")
+                ),
             )
 
-        definitions = self._suggestion_definitions(plan)
+        definitions = self._suggestion_definitions(request)
         if definitions and self.supports_add_partition():
             return PartitionAddSuggestion(
                 (MySQLAddPartitionExpression(self, table, definitions),),
-                property_reports=partition_property_reports(requested, requested),
+                property_reports=partition_property_reports(
+                    request.requested, ("table", "definitions")
+                ),
             )
         if not definitions:
             reason = "no partition definitions were supplied"
@@ -103,6 +98,6 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
             False,
             reason=reason,
             property_reports=partition_property_reports(
-                requested, ("table",), {"definitions": reason}
+                request.requested, ("table",), {"definitions": reason}
             ),
         )

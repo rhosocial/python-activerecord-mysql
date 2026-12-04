@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from ....suggestion import PartitionSchemeChangeSuggestion
+from ....suggestion import PartitionRequest, PartitionSchemeChangeSuggestion
 from ._change_projection import partition_strategy
 
 __all__ = ["MySQLPartitionSchemeChangeSuggestionMixin"]
@@ -49,6 +49,10 @@ class MySQLPartitionSchemeChangeSuggestionMixin:
         if new is not None:
             return replace(point, operations=False)
         answer = self.suggest_partition_table_alter(
-            strategy, {"table": point.table_name, "mode": "remove"}
+            PartitionRequest.for_table_alter(
+                strategy,
+                table=point.table_name,
+                mode="remove",
+            )
         )
         return replace(point, operations=answer.operations)

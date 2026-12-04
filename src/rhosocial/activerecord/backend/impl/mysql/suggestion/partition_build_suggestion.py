@@ -4,15 +4,13 @@
 Suggests the inline ``PARTITION BY`` clause for CREATE TABLE as a real chain of
 this backend's clause nodes. RANGE/LIST need keys and definitions; HASH/KEY take
 a partition count (KEY may have no keys). An unknown strategy or an incomplete
-plan answers explicit ``False``.
+request answers explicit ``False``.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from ....expression.bases import BaseExpression
-from ....suggestion import PartitionBuildSuggestion
+from ....suggestion import PartitionBuildSuggestion, PartitionRequest
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import (
     MySQLPartitionByHash,
@@ -28,12 +26,8 @@ from ._common import (
     _LIST,
     _RANGE,
     MySQLPartitionSuggestionBase,
-    _get,
     _word,
 )
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
 
 __all__ = ["MySQLPartitionBuildSuggestionMixin"]
 
@@ -52,11 +46,9 @@ _SUPPORTED_STRATEGIES = (
 class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
     """Suggest the inline ``PARTITION BY`` clause for CREATE TABLE."""
 
-    def suggest_partition_build(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
         """Suggest the inline ``PARTITION BY`` clause for CREATE TABLE."""
-        word = _word(strategy)
+        word = _word(request.strategy)
         if word not in _ALL_STRATEGIES:
             reason = f"{word or 'the given'} is not a MySQL partition strategy"
             return PartitionBuildSuggestion(
@@ -64,15 +56,13 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
                 alternatives=_SUPPORTED_STRATEGIES,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    ("strategy",), (), {"strategy": reason}
+                    request.requested, (), {"strategy": reason}
                 ),
             )
-        subpartition_by = _get(plan, "subpartition_by")
 
         if word in _RANGE or word in _LIST:
-            keys = self._suggestion_keys(plan)
-            definitions = self._suggestion_definitions(plan)
-            requested = ("strategy", "keys", "definitions")
+            keys = self._suggestion_keys(request)
+            definitions = self._suggestion_definitions(request)
             if not keys or not definitions:
                 reasons = {}
                 honoured = ["strategy"]
@@ -87,7 +77,9 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
                 return PartitionBuildSuggestion(
                     False,
                     reason="; ".join(reasons.values()),
-                    property_reports=partition_property_reports(requested, honoured, reasons),
+                    property_reports=partition_property_reports(
+                        request.requested, honoured, reasons
+                    ),
                 )
             clause_class = {
                 "RANGE": MySQLPartitionByRange,
@@ -99,22 +91,22 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
                 self,
                 keys,
                 partitions=definitions,
-                subpartition_by=subpartition_by,
             )
             return PartitionBuildSuggestion(
                 (clause,),
-                property_reports=partition_property_reports(requested, requested),
+                property_reports=partition_property_reports(
+                    request.requested, ("strategy", "keys", "definitions")
+                ),
             )
 
-        count = _get(plan, "partitions_count")
-        requested = ("strategy", "keys", "count")
+        count = request.count
         if count is not None and (not isinstance(count, int) or count <= 0):
             reason = f"partitions_count must be a positive integer, got {count!r}"
             return PartitionBuildSuggestion(
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    requested,
+                    request.requested,
                     ("strategy",),
                     {
                         "count": reason,
@@ -124,14 +116,14 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
             )
         linear = word in {"LINEAR HASH", "LINEAR KEY"}
         if word in _HASH:
-            keys = self._suggestion_keys(plan)
+            keys = self._suggestion_keys(request)
             if not keys:
                 reason = "HASH needs at least one key column"
                 return PartitionBuildSuggestion(
                     False,
                     reason=reason,
                     property_reports=partition_property_reports(
-                        requested,
+                        request.requested,
                         ("strategy", "count"),
                         {"keys": reason},
                     ),
@@ -146,11 +138,13 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
             # KEY / LINEAR KEY -- an empty key list is legal (KEY()).
             clause = MySQLPartitionByKey(
                 self,
-                self._suggestion_keys(plan),
+                self._suggestion_keys(request),
                 partitions_count=count,
                 linear=linear,
             )
         return PartitionBuildSuggestion(
             (clause,),
-            property_reports=partition_property_reports(requested, requested),
+            property_reports=partition_property_reports(
+                request.requested, ("strategy", "keys", "count")
+            ),
         )
