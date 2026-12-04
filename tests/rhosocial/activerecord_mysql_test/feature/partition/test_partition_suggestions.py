@@ -9,23 +9,12 @@ returned nodes are real MySQL statements/clauses rather than hand-built SQL.
 import dataclasses
 
 import pytest
-
-from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
-from rhosocial.activerecord.backend.suggestion.protocols import (
-    PartitionAddSuggestionSupport,
-    PartitionBuildSuggestionSupport,
-    PartitionDropSuggestionSupport,
-    PartitionMergeSuggestionSupport,
-    PartitionRetentionSuggestionSupport,
-    PartitionSplitSuggestionSupport,
-    PartitionTableAlterSuggestionSupport,
-    PartitionTableDropSuggestionSupport,
-)
 from rhosocial.activerecord.backend.expression import (
     Column,
     DropTableStatement,
     PartitionByRangeClause,
 )
+from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
 from rhosocial.activerecord.backend.suggestion import (
     PartitionAddSuggestion,
     PartitionBuildSuggestion,
@@ -36,6 +25,18 @@ from rhosocial.activerecord.backend.suggestion import (
     PartitionTableAlterSuggestion,
     PartitionTableDropSuggestion,
 )
+from rhosocial.activerecord.backend.suggestion.definitions import PartitionSuggestionOutcome
+from rhosocial.activerecord.backend.suggestion.protocols import (
+    PartitionAddSuggestionSupport,
+    PartitionBuildSuggestionSupport,
+    PartitionDropSuggestionSupport,
+    PartitionMergeSuggestionSupport,
+    PartitionRetentionSuggestionSupport,
+    PartitionSplitSuggestionSupport,
+    PartitionTableAlterSuggestionSupport,
+    PartitionTableDropSuggestionSupport,
+)
+
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import (
     MySQLAddPartitionExpression,
@@ -295,3 +296,181 @@ def test_retention_drops_old_partitions_and_keeps_last(dialect):
         dialect.suggest_partition_retention(_strategy(dialect, "RANGE"), nothing).operations is None
     )
     assert dialect.suggest_partition_retention(_strategy(dialect, "LIST"), plan).operations is False
+
+
+def _report_names(suggestion):
+    return {report.name for report in suggestion.property_reports}
+
+
+def _outcome(suggestion):
+    return PartitionSuggestionOutcome("unsupported", property_reports=suggestion.property_reports)
+
+
+def test_refusals_explain_themselves_and_cover_the_requested_properties(dialect):
+    """Every explicit refusal carries a reason and one report per property read."""
+    range_strategy = _strategy(dialect, "RANGE")
+    hash_strategy = _strategy(dialect, "HASH")
+    definitions = [_range(dialect, "p0", 100), _range(dialect, "p1", 200)]
+    cases = (
+        ("build", "SPATIAL", {"keys": [Column(dialect, "id")]}, {"strategy"}),
+        ("build", range_strategy, {}, {"strategy", "keys", "definitions"}),
+        (
+            "build",
+            hash_strategy,
+            {"keys": [Column(dialect, "id")], "partitions_count": 0},
+            {"strategy", "keys", "count"},
+        ),
+        ("build", hash_strategy, {"partitions_count": 4}, {"strategy", "keys", "count"}),
+        ("add", range_strategy, {}, {"table", "definitions"}),
+        (
+            "add",
+            hash_strategy,
+            {"table": "t", "definitions": definitions},
+            {"table", "definitions"},
+        ),
+        ("add", range_strategy, {"table": "t"}, {"table", "definitions"}),
+        ("drop", range_strategy, {}, {"table", "names"}),
+        ("drop", hash_strategy, {"table": "t", "names": ["p0"]}, {"table", "names"}),
+        ("split", range_strategy, {}, {"table", "source", "target"}),
+        ("split", hash_strategy, {"table": "t"}, {"table", "source", "target"}),
+        (
+            "split",
+            range_strategy,
+            {"table": "t", "partition": "p0"},
+            {"table", "source", "target"},
+        ),
+        (
+            "split",
+            range_strategy,
+            {"table": "t", "into": definitions},
+            {"table", "source", "target"},
+        ),
+        (
+            "retention",
+            _strategy(dialect, "LIST"),
+            {"table": "t", "definitions": definitions, "cutoff": 100},
+            {"strategy", "cutoff", "definitions", "table"},
+        ),
+        (
+            "retention",
+            range_strategy,
+            {"table": "t", "definitions": definitions},
+            {"strategy", "cutoff", "definitions", "table"},
+        ),
+        (
+            "retention",
+            range_strategy,
+            {"table": "t", "cutoff": 100},
+            {"strategy", "cutoff", "definitions", "table"},
+        ),
+        ("table_alter", range_strategy, {}, {"table", "strategy", "count"}),
+        (
+            "table_alter",
+            range_strategy,
+            {"table": "t", "mode": "coalesce", "count": 2},
+            {"table", "strategy", "count"},
+        ),
+        (
+            "table_alter",
+            hash_strategy,
+            {"table": "t", "mode": "coalesce"},
+            {"table", "strategy", "count"},
+        ),
+        (
+            "table_alter",
+            range_strategy,
+            {"table": "t", "mode": "bogus"},
+            {"table", "strategy", "count"},
+        ),
+        ("table_drop", range_strategy, {}, {"table"}),
+        ("merge", range_strategy, {}, {"strategy"}),
+    )
+    for name, strategy, plan, requested in cases:
+        suggestion = getattr(dialect, f"suggest_partition_{name}")(strategy, plan)
+        assert suggestion.operations is False, (name, plan)
+        assert suggestion.reason, (name, plan)
+        assert _outcome(suggestion).reports_cover(requested), (
+            name,
+            plan,
+            _report_names(suggestion),
+        )
+
+
+def test_answers_cover_the_properties_they_read(dialect):
+    """Successful and no-action answers report the same requested properties."""
+    range_strategy = _strategy(dialect, "RANGE")
+    hash_strategy = _strategy(dialect, "HASH")
+    definitions = [_range(dialect, "p0", 100), _range(dialect, "p1", 200)]
+    cases = (
+        (
+            "build",
+            range_strategy,
+            {"keys": [Column(dialect, "id")], "definitions": definitions},
+            {"strategy", "keys", "definitions"},
+        ),
+        (
+            "build",
+            hash_strategy,
+            {"keys": [Column(dialect, "id")], "partitions_count": 4},
+            {"strategy", "keys", "count"},
+        ),
+        (
+            "add",
+            range_strategy,
+            {"table": "t", "definitions": definitions},
+            {"table", "definitions"},
+        ),
+        (
+            "add",
+            range_strategy,
+            {"table": "t", "partition": "p0", "into": definitions},
+            {"table", "definitions"},
+        ),
+        ("drop", range_strategy, {"table": "t", "names": ["p0"]}, {"table", "names"}),
+        (
+            "split",
+            range_strategy,
+            {"table": "t", "partition": "p0", "into": definitions},
+            {"table", "source", "target"},
+        ),
+        (
+            "retention",
+            range_strategy,
+            {"table": "t", "definitions": definitions, "cutoff": 150},
+            {"strategy", "cutoff", "definitions", "table"},
+        ),
+        ("table_drop", range_strategy, {"table": "t"}, {"table"}),
+        ("table_alter", range_strategy, {"table": "t"}, {"table", "strategy", "count"}),
+        (
+            "table_alter",
+            hash_strategy,
+            {"table": "t", "mode": "coalesce", "count": 2},
+            {"table", "strategy", "count"},
+        ),
+    )
+    for name, strategy, plan, requested in cases:
+        suggestion = getattr(dialect, f"suggest_partition_{name}")(strategy, plan)
+        assert suggestion.operations, (name, plan)
+        assert _outcome(suggestion).reports_cover(requested), (
+            name,
+            plan,
+            _report_names(suggestion),
+        )
+
+    no_action = (
+        ("drop", range_strategy, {"table": "t"}, {"table", "names"}),
+        (
+            "retention",
+            range_strategy,
+            {"table": "t", "definitions": definitions, "cutoff": 50},
+            {"strategy", "cutoff", "definitions", "table"},
+        ),
+    )
+    for name, strategy, plan, requested in no_action:
+        suggestion = getattr(dialect, f"suggest_partition_{name}")(strategy, plan)
+        assert suggestion.operations is None, (name, plan)
+        assert _outcome(suggestion).reports_cover(requested), (
+            name,
+            plan,
+            _report_names(suggestion),
+        )

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from ....expression import DropTableStatement
 from ....suggestion import PartitionTableDropSuggestion
+from ....suggestion.definitions import partition_property_reports
 from ._common import MySQLPartitionSuggestionBase
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -29,5 +30,13 @@ class MySQLPartitionTableDropSuggestionMixin(MySQLPartitionSuggestionBase):
         """Suggest dropping the whole partitioned table (not REMOVE PARTITIONING)."""
         table = self._suggestion_table(plan)
         if table is None:
-            return PartitionTableDropSuggestion(False)
-        return PartitionTableDropSuggestion((DropTableStatement(self, table),))
+            reason = "no target table was named in the plan"
+            return PartitionTableDropSuggestion(
+                False,
+                reason=reason,
+                property_reports=partition_property_reports(("table",), (), {"table": reason}),
+            )
+        return PartitionTableDropSuggestion(
+            (DropTableStatement(self, table),),
+            property_reports=partition_property_reports(("table",), ("table",)),
+        )

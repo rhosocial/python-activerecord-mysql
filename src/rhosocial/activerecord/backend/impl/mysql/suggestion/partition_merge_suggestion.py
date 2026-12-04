@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ....suggestion import PartitionMergeSuggestion
+from ....suggestion.definitions import partition_property_reports
 from ._common import MySQLPartitionSuggestionBase
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -26,4 +27,13 @@ class MySQLPartitionMergeSuggestionMixin(MySQLPartitionSuggestionBase):
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionMergeSuggestion:
         """MySQL has no MERGE PARTITION; COALESCE only shrinks HASH/KEY by count."""
-        return PartitionMergeSuggestion(False)
+        reason = (
+            "MySQL has no MERGE PARTITION statement; COALESCE PARTITION only shrinks "
+            "HASH/KEY tables by count (see table_alter)"
+        )
+        return PartitionMergeSuggestion(
+            False,
+            alternatives=("COALESCE PARTITION",),
+            reason=reason,
+            property_reports=partition_property_reports(("strategy",), (), {"strategy": reason}),
+        )

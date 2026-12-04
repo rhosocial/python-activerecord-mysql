@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ....suggestion import PartitionSplitSuggestion
+from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import MySQLReorganizePartitionExpression
 from ._common import (
     _LIST,
@@ -33,14 +34,62 @@ class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionSplitSuggestion:
         """Suggest REORGANIZE PARTITION -- MySQL's way to split a partition."""
+        requested = ("table", "source", "target")
         table = self._suggestion_table(plan)
         if table is None:
-            return PartitionSplitSuggestion(False)
+            reason = "no target table was named in the plan"
+            return PartitionSplitSuggestion(
+                False,
+                reason=reason,
+                property_reports=partition_property_reports(
+                    requested,
+                    (),
+                    {
+                        "table": reason,
+                        "source": ("source was not evaluated because the target table is missing"),
+                        "target": ("target was not evaluated because the target table is missing"),
+                    },
+                ),
+            )
         if _word(strategy) not in _RANGE | _LIST:
-            return PartitionSplitSuggestion(False)
+            reason = (
+                "only RANGE/LIST partitions can be split; MySQL does it with "
+                "REORGANIZE PARTITION"
+            )
+            return PartitionSplitSuggestion(
+                False,
+                reason=reason,
+                property_reports=partition_property_reports(
+                    requested,
+                    ("table",),
+                    {"source": reason, "target": reason},
+                ),
+            )
         partition = _get(plan, "partition")
         into = self._suggestion_definitions(plan, "into")
         if not partition or not into or not self.supports_reorganize_partition():
-            return PartitionSplitSuggestion(False)
+            reasons = {}
+            honoured = ["table"]
+            if partition:
+                honoured.append("source")
+            else:
+                reasons["source"] = "no source partition was named in the plan"
+            if into:
+                honoured.append("target")
+            else:
+                reasons["target"] = "no replacement definitions were supplied in 'into'"
+            if partition and into:
+                # The plan supplied both endpoints; only the capability can fail here.
+                reasons["source"] = "this server does not support REORGANIZE PARTITION"
+                reasons["target"] = "this server does not support REORGANIZE PARTITION"
+                honoured = ["table"]
+            return PartitionSplitSuggestion(
+                False,
+                reason="; ".join(reasons.values()),
+                property_reports=partition_property_reports(requested, honoured, reasons),
+            )
         reorganize = MySQLReorganizePartitionExpression(self, table, str(partition), into)
-        return PartitionSplitSuggestion((reorganize,))
+        return PartitionSplitSuggestion(
+            (reorganize,),
+            property_reports=partition_property_reports(requested, requested),
+        )
