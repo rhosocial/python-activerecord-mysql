@@ -65,6 +65,18 @@ def test_lock_wait_timeout_maps_to_lock_error(backend):
     assert translated.retryable is True
 
 
+def test_nowait_refusal_maps_to_lock_error(backend):
+    error = mysql_errors.DatabaseError(
+        msg="Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+        errno=3572,
+    )
+    translated = _translated(backend, error)
+    assert isinstance(translated, LockError)
+    assert not isinstance(translated, DeadlockError)
+    assert translated.driver_code == 3572
+    assert translated.transient is True
+
+
 def test_lost_connection_is_transient(backend):
     error = mysql_errors.OperationalError(msg="Lost connection to MySQL server", errno=2013)
     translated = _translated(backend, error)

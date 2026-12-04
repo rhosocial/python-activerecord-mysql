@@ -207,8 +207,10 @@ class MySQLBackendMixin(
                 backend=backend,
                 transient=True,
             ) from error
-        if errno == 1205 or "Lock wait timeout exceeded" in error_msg:
-            self.log(logging.DEBUG, f"Lock timeout error: {error_msg}")
+        if errno in (1205, 3572) or "Lock wait timeout exceeded" in error_msg:
+            # 1205 is a lock-wait timeout; 3572 is NOWAIT refusing an
+            # immediately unavailable lock. Both are failed lock acquisitions.
+            self.log(logging.DEBUG, f"Lock acquisition error: {error_msg}")
             raise attach_diagnostics(
                 LockError(error_msg),
                 operation="execute",
