@@ -3,9 +3,9 @@
 
 The same migration intent -- "create a partitioned table" -- is rendered by the
 MySQL backend for every one of its eight partition strategies. Nothing here
-connects to a database: a dialect is constructed with a version, a plan is
-assembled from real expression nodes, and each suggestion's operations are
-printed straight from ``expr.to_sql()``.
+connects to a database: a dialect is constructed with a version, a
+``PartitionRequest`` is assembled from real expression nodes, and each
+suggestion's operations are printed straight from ``expr.to_sql()``.
 
 Run from the repository root with ``PYTHONPATH=src``:
 
@@ -15,7 +15,10 @@ Run from the repository root with ``PYTHONPATH=src``:
 from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
 from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
-from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import MySQLPartitionValue
+from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import (
+    MySQLPartitionValue,
+)
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 DIALECT = MySQLDialect(version=(8, 0, 0))
 
@@ -50,7 +53,7 @@ def _show(title: str, suggestion: object) -> None:
     print(f"\n== {title} ==")
     operations = suggestion.operations  # type: ignore[attr-defined]
     if operations is False:
-        print("   <declined: no such MySQL form for this plan/strategy>")
+        print("   <declined: no such MySQL form for this request/strategy>")
         return
     if operations is None:
         print("   <no-op>")
@@ -68,27 +71,37 @@ def main() -> None:
     _show(
         "RANGE",
         d.suggest_partition_build(
-            _strategy("RANGE"), {"keys": [Column(d, "id")], "definitions": ranges}
+            PartitionRequest.for_build(
+                _strategy("RANGE"), keys=[Column(d, "id")], definitions=ranges
+            )
         ),
     )
     _show(
         "RANGE COLUMNS",
         d.suggest_partition_build(
-            _strategy("RANGE COLUMNS", "created_at"),
-            {"keys": [Column(d, "created_at")], "definitions": ranges},
+            PartitionRequest.for_build(
+                _strategy("RANGE COLUMNS", "created_at"),
+                keys=[Column(d, "created_at")],
+                definitions=ranges,
+            )
         ),
     )
     _show(
         "LIST",
         d.suggest_partition_build(
-            _strategy("LIST", "region"), {"keys": [Column(d, "region")], "definitions": lists}
+            PartitionRequest.for_build(
+                _strategy("LIST", "region"), keys=[Column(d, "region")], definitions=lists
+            )
         ),
     )
     _show(
         "LIST COLUMNS",
         d.suggest_partition_build(
-            _strategy("LIST COLUMNS", "region"),
-            {"keys": [Column(d, "region")], "definitions": lists},
+            PartitionRequest.for_build(
+                _strategy("LIST COLUMNS", "region"),
+                keys=[Column(d, "region")],
+                definitions=lists,
+            )
         ),
     )
 
@@ -96,36 +109,38 @@ def main() -> None:
     _show(
         "HASH",
         d.suggest_partition_build(
-            _strategy("HASH"), {"keys": [Column(d, "id")], "partitions_count": 4}
+            PartitionRequest.for_build(_strategy("HASH"), keys=[Column(d, "id")], count=4)
         ),
     )
     _show(
         "LINEAR HASH",
         d.suggest_partition_build(
-            _strategy("LINEAR HASH"), {"keys": [Column(d, "id")], "partitions_count": 4}
+            PartitionRequest.for_build(_strategy("LINEAR HASH"), keys=[Column(d, "id")], count=4)
         ),
     )
     _show(
         "KEY",
         d.suggest_partition_build(
-            _strategy("KEY"), {"keys": [Column(d, "id")], "partitions_count": 4}
+            PartitionRequest.for_build(_strategy("KEY"), keys=[Column(d, "id")], count=4)
         ),
     )
     _show(
         "LINEAR KEY",
         d.suggest_partition_build(
-            _strategy("LINEAR KEY"), {"keys": [Column(d, "id")], "partitions_count": 4}
+            PartitionRequest.for_build(_strategy("LINEAR KEY"), keys=[Column(d, "id")], count=4)
         ),
     )
 
-    # Tri-state: an unknown strategy and a RANGE plan without definitions decline.
+    # Tri-state: an unknown strategy and a RANGE request without definitions decline.
     _show(
         "declined (unknown strategy)",
-        d.suggest_partition_build("SPATIAL", {"keys": [Column(d, "id")]}),
+        d.suggest_partition_build(PartitionRequest.for_build("SPATIAL", keys=[Column(d, "id")])),
     )
     _show(
         "declined (RANGE without definitions)",
-        d.suggest_partition_build(_strategy("RANGE"), {"keys": [Column(d, "id")]}),
+        d.suggest_partition_build(
+            PartitionRequest.for_build(_strategy("RANGE"), keys=[Column(d, "id")])
+        ),
     )
 
 

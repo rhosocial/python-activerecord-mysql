@@ -65,36 +65,42 @@ offered through the backend's **partition-suggestion** protocol, and the
 catalogue side through the engine's own **partition introspection** family.
 Together they are the single source for how this backend handles partitions.
 
-A caller describes the target layout as an opaque plan -- a mapping or an object
-with attributes such as `table`, `keys`, `definitions`, `partitions_count`,
-`partition`, `into`, `names` and `cutoff`.  The dialect turns that plan into real
-MySQL statement chains:
+A caller describes the target layout in one `PartitionRequest` -- a frozen value
+with named fields such as `table`, `keys`, `definitions`, `names`, `source`,
+`target`, `cutoff`, `count` and `mode`.  The `PartitionRequest.for_<verb>()`
+constructors fill the fields a lifecycle verb needs, and the dialect turns that
+request into real MySQL statement chains:
 
 ```python
 from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
 from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import MySQLPartitionValue
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 strategy = PartitionByRangeClause(dialect, [Column(dialect, "id")])
-plan = {
-    "table": "orders",
-    "definitions": [
-        PartitionDefinitionExpression(dialect, "p2026", less_than=[MySQLPartitionValue(dialect, "2027-01-01")]),
-        PartitionDefinitionExpression(dialect, "p2027", less_than=[MySQLPartitionValue(dialect, "2028-01-01")]),
-    ],
-}
+definitions = [
+    PartitionDefinitionExpression(dialect, "p2026", less_than=[MySQLPartitionValue(dialect, "2027-01-01")]),
+    PartitionDefinitionExpression(dialect, "p2027", less_than=[MySQLPartitionValue(dialect, "2028-01-01")]),
+]
 
-build = dialect.suggest_partition_build(strategy, plan)
-add = dialect.suggest_partition_add(strategy, plan)
+build = dialect.suggest_partition_build(
+    PartitionRequest.for_build(strategy, keys=[Column(dialect, "id")], definitions=definitions)
+)
+add = dialect.suggest_partition_add(
+    PartitionRequest.for_add(strategy, table="orders", definitions=definitions)
+)
 retention = dialect.suggest_partition_retention(
-    strategy, {**plan, "cutoff": "2027-01-01"}
+    PartitionRequest.for_retention(
+        strategy, table="orders", definitions=definitions, cutoff="2027-01-01"
+    )
 )
 ```
 
 Each suggestion is a frozen value whose `operations` is one of three things: a
 tuple of real MySQL expression nodes the dialect can render and the caller can
-execute, `False` when this backend has no such mechanism for the strategy/plan,
-or `None` when nothing needs doing.  The eight methods cover `build`, `add`,
+execute, `False` when this backend has no such mechanism for the
+strategy/request, or `None` when nothing needs doing.  The eight methods cover
+`build`, `add`,
 `drop`, `retention`, `split`, `merge`, `table_alter` and `table_drop`; the dialect
 formatter owns the exact SQL spelling.  For RANGE retention, a partition whose
 upper bound is less than or equal to the cutoff is considered old, and the last

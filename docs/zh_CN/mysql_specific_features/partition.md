@@ -111,33 +111,38 @@ for expr in helper:
 MySQL 不提供独立的分区维护辅助类。分区 DDL 通过后端的**分区建议**协议提供，
 目录侧由引擎自身的**分区内省**家族回答；二者共同构成本后端处理分区的唯一来源。
 
-调用方把目标布局描述为一个不透明的 plan —— 可以是映射，也可以是带 `table`、
-`keys`、`definitions`、`partitions_count`、`partition`、`into`、`names`、`cutoff`
-等属性的对象。dialect 把该 plan 转成真实的 MySQL 语句链：
+调用方把目标布局描述为一个 `PartitionRequest` —— 一个冻结值，带 `table`、
+`keys`、`definitions`、`names`、`source`、`target`、`cutoff`、`count`、
+`mode` 等具名字段。`PartitionRequest.for_<verb>()` 构造器按生命周期动词填充
+所需字段，dialect 把该请求转成真实的 MySQL 语句链：
 
 ```python
 from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
 from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import MySQLPartitionValue
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
 
 strategy = PartitionByRangeClause(dialect, [Column(dialect, "id")])
-plan = {
-    "table": "orders",
-    "definitions": [
-        PartitionDefinitionExpression(dialect, "p2026", less_than=[MySQLPartitionValue(dialect, "2027-01-01")]),
-        PartitionDefinitionExpression(dialect, "p2027", less_than=[MySQLPartitionValue(dialect, "2028-01-01")]),
-    ],
-}
+definitions = [
+    PartitionDefinitionExpression(dialect, "p2026", less_than=[MySQLPartitionValue(dialect, "2027-01-01")]),
+    PartitionDefinitionExpression(dialect, "p2027", less_than=[MySQLPartitionValue(dialect, "2028-01-01")]),
+]
 
-build = dialect.suggest_partition_build(strategy, plan)
-add = dialect.suggest_partition_add(strategy, plan)
+build = dialect.suggest_partition_build(
+    PartitionRequest.for_build(strategy, keys=[Column(dialect, "id")], definitions=definitions)
+)
+add = dialect.suggest_partition_add(
+    PartitionRequest.for_add(strategy, table="orders", definitions=definitions)
+)
 retention = dialect.suggest_partition_retention(
-    strategy, {**plan, "cutoff": "2027-01-01"}
+    PartitionRequest.for_retention(
+        strategy, table="orders", definitions=definitions, cutoff="2027-01-01"
+    )
 )
 ```
 
 每个建议都是冻结值，其 `operations` 有三种可能：可由 dialect 渲染、由调用方执行的
-真实 MySQL 表达式节点元组；本后端对该策略/plan 没有相应机制时的 `False`；
+真实 MySQL 表达式节点元组；本后端对该策略/请求没有相应机制时的 `False`；
 以及无需操作时返回的 `None`。八个方法覆盖 `build`、`add`、`drop`、`retention`、
 `split`、`merge`、`table_alter` 与 `table_drop`，SQL 的具体拼写由 方言格式化函数负责。
 对 RANGE 保留策略，上界小于等于截止时间的分区视为过期，且始终保留表的最后一个分区。
