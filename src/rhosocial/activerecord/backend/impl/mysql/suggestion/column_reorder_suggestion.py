@@ -24,8 +24,13 @@ from ....expression.objects import Table
 from ....expression.statements.ddl_alter import AlterTableStatement, ModifyColumnAction
 from ....expression.statements.ddl_table import ColumnDefinition
 from ....suggestion import ColumnReorderSuggestion
+from ._change_refusal import refuse
 
 __all__ = ["MySQLColumnReorderSuggestionMixin"]
+
+_REQUESTED = ("table_name", "old_fields", "new_fields")
+
+_REBUILD = ("rebuild the table", "manual migration")
 
 
 class MySQLColumnReorderSuggestionMixin:
@@ -52,12 +57,36 @@ class MySQLColumnReorderSuggestionMixin:
         if not point.reordered_columns:
             return replace(point, operations=None)
         if not self.supports_modify_column():
-            return replace(point, operations=False)
+            reason = (
+                "this server does not support MODIFY COLUMN, so a column cannot be moved in place"
+            )
+            return refuse(
+                point,
+                requested=_REQUESTED,
+                reasons={
+                    "table_name": "not read: the dialect has no MODIFY COLUMN form",
+                    "old_fields": "not read: the dialect has no MODIFY COLUMN form",
+                    "new_fields": "not read: the dialect has no MODIFY COLUMN form",
+                },
+                reason=reason,
+                alternatives=_REBUILD,
+            )
 
         new_order = point.new_order
         moved = set(point.reordered_columns)
         if not new_order or not moved <= set(new_order):
-            return replace(point, operations=False)
+            reason = "the point does not carry a complete target order for the moved columns"
+            return refuse(
+                point,
+                requested=_REQUESTED,
+                honoured=("table_name",),
+                reasons={
+                    "old_fields": "a move is restated from new_fields, not old_fields",
+                    "new_fields": "there is no complete new order to place new_fields in",
+                },
+                reason=reason,
+                alternatives=_REBUILD,
+            )
 
         table = Table(self, point.table_name)
         operations = []
@@ -68,17 +97,28 @@ class MySQLColumnReorderSuggestionMixin:
                 continue
             column = point.new_fields.get(name)
             if not isinstance(column, ColumnDefinition):
-                return replace(point, operations=False)
+                reason = f"the moved column {name!r} has no ColumnDefinition in new_fields"
+                return refuse(
+                    point,
+                    requested=_REQUESTED,
+                    honoured=("table_name",),
+                    reasons={
+                        "old_fields": "a move is restated from new_fields, not old_fields",
+                        "new_fields": reason,
+                    },
+                    reason=reason,
+                    alternatives=_REBUILD,
+                )
             operations.append(
                 AlterTableStatement(
                     self,
                     table,
                     ModifyColumnAction(
-                            self,
-                            column,
-                            first=previous is None,
-                            after_column=previous,
-                        ),
+                        self,
+                        column,
+                        first=previous is None,
+                        after_column=previous,
+                    ),
                 )
             )
             previous = name

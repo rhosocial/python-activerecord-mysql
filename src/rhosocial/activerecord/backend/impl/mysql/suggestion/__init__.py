@@ -25,7 +25,6 @@ from .general_suggestions import (
     MySQLStringConcatenationSuggestionMixin,
 )
 from .generated_key_suggestion import MySQLGeneratedKeySuggestionMixin
-from .generated_value_suggestion import MySQLGeneratedValueSuggestionMixin
 from .partition_add_suggestion import MySQLPartitionAddSuggestionMixin
 from .partition_build_suggestion import MySQLPartitionBuildSuggestionMixin
 from .partition_drop_suggestion import MySQLPartitionDropSuggestionMixin
@@ -64,7 +63,6 @@ __all__ = [
     "MySQLJSONSuggestionMixin",
     "MySQLStringConcatenationSuggestionMixin",
     "MySQLGeneratedKeySuggestionMixin",
-    "MySQLGeneratedValueSuggestionMixin",
     "MySQLPartitionAddSuggestionMixin",
     "MySQLPartitionBuildSuggestionMixin",
     "MySQLPartitionDropSuggestionMixin",

@@ -78,6 +78,40 @@ def _assert_frozen_answer(answer, point, state):
         answer.operations = False
 
 
+_REQUESTED = {
+    ColumnReorderSuggestion: ("table_name", "old_fields", "new_fields"),
+    TableConstraintChangeSuggestion: (
+        "table_name",
+        "old_constraint_declarations",
+        "new_constraint_declarations",
+    ),
+    TableIndexChangeSuggestion: (
+        "table_name",
+        "old_index_declarations",
+        "new_index_declarations",
+    ),
+    PartitionSchemeChangeSuggestion: (
+        "table_name",
+        "old_partition_declaration",
+        "new_partition_declaration",
+    ),
+}
+
+
+def _assert_refusal(answer, point):
+    """A ``False`` answer explains itself and reports every requested property."""
+    _assert_frozen_answer(answer, point, "unaddressable")
+    assert answer.operations is False
+    assert answer.reason
+    assert answer.alternatives
+    assert {report.name for report in answer.property_reports} == set(_REQUESTED[type(point)])
+    for report in answer.property_reports:
+        if report.honoured:
+            assert not report.reason
+        else:
+            assert report.reason
+
+
 def test_dialect_advertises_all_four_protocols(dialect):
     for protocol, method in PROTOCOLS:
         assert isinstance(dialect, protocol)
@@ -103,8 +137,7 @@ class TestColumnReorder:
             reordered_columns=("id", "created_at"),
         )
         answer = dialect.suggest_column_reorder(point)
-        assert answer.state == "unaddressable"
-        assert answer.operations is False
+        _assert_refusal(answer, point)
         assert answer.table_name == point.table_name
         assert answer.new_order == point.new_order
         # The incoming point is untouched: the answer is a new frozen value.
@@ -147,8 +180,7 @@ class TestTableConstraintChange:
             table_name="events", old_constraints=(_freeze(unique),), new_constraints=()
         )
         answer = dialect.suggest_table_constraint_change(point)
-        _assert_frozen_answer(answer, point, "unaddressable")
-        assert answer.operations is False
+        _assert_refusal(answer, point)
 
     def test_add_chain_from_live_node_renders(self, dialect):
         constraint = TableConstraint(
@@ -209,8 +241,7 @@ class TestTableConstraintChange:
         )
         for point in cases:
             answer = dialect.suggest_table_constraint_change(point)
-            _assert_frozen_answer(answer, point, "unaddressable")
-            assert answer.operations is False
+            _assert_refusal(answer, point)
 
     def test_unchanged_point_is_absent(self, dialect):
         point = TableConstraintChangeSuggestion(table_name="events")
@@ -273,8 +304,7 @@ class TestTableIndexChange:
             TableIndexChangeSuggestion(table_name="events", new_indexes=(partial,)),
         ):
             answer = dialect.suggest_table_index_change(point)
-            _assert_frozen_answer(answer, point, "unaddressable")
-            assert answer.operations is False
+            _assert_refusal(answer, point)
 
     def test_unchanged_point_is_absent(self, dialect):
         point = TableIndexChangeSuggestion(table_name="events")
@@ -309,8 +339,7 @@ class TestPartitionSchemeChange:
             ),
         ):
             answer = dialect.suggest_partition_scheme_change(point)
-            _assert_frozen_answer(answer, point, "unaddressable")
-            assert answer.operations is False
+            _assert_refusal(answer, point)
 
     def test_unchanged_scheme_is_absent(self, dialect):
         strategy = PartitionClause(dialect, "HASH", [Column(dialect, "id")])
@@ -402,8 +431,7 @@ class TestEnrichedColumnReorder:
             },
         )
         answer = dialect.suggest_column_reorder(point)
-        _assert_frozen_answer(answer, point, "unaddressable")
-        assert answer.operations is False
+        _assert_refusal(answer, point)
 
 
 class TestEnrichedConstraintChange:
@@ -464,8 +492,7 @@ class TestEnrichedConstraintChange:
             ),
         ):
             answer = dialect.suggest_table_constraint_change(point)
-            _assert_frozen_answer(answer, point, "unaddressable")
-            assert answer.operations is False
+            _assert_refusal(answer, point)
 
     def test_same_name_redefinition_is_drop_then_add(self, dialect):
         old = TableConstraint(dialect, branch=TableUniqueConstraint(dialect, ["a"]), name="uq_a")
@@ -537,8 +564,7 @@ class TestEnrichedIndexChange:
         ):
             point = TableIndexChangeSuggestion(table_name="events", new_index_declarations=(index,))
             answer = dialect.suggest_table_index_change(point)
-            _assert_frozen_answer(answer, point, "unaddressable")
-            assert answer.operations is False
+            _assert_refusal(answer, point)
 
     def test_unchanged_live_declarations_are_absent(self, dialect):
         point = TableIndexChangeSuggestion(
@@ -563,5 +589,4 @@ class TestEnrichedPartitionChange:
             new_partition_declaration=new,
         )
         answer = dialect.suggest_partition_scheme_change(point)
-        _assert_frozen_answer(answer, point, "unaddressable")
-        assert answer.operations is False
+        _assert_refusal(answer, point)

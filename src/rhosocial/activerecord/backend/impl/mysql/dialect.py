@@ -90,7 +90,6 @@ from .suggestion import (
     MySQLDataTypeSuggestionsMixin,
     MySQLDMLReturningSuggestionMixin,
     MySQLGeneratedKeySuggestionMixin,
-    MySQLGeneratedValueSuggestionMixin,
     MySQLTableConstraintChangeSuggestionMixin,
     MySQLTableIndexChangeSuggestionMixin,
     MySQLStorageEngineSuggestionMixin,
@@ -155,9 +154,9 @@ if TYPE_CHECKING:
 class MySQLDialect(
     # Backend suggestions first: no core mixin may shadow their answers. The
     # eight partition-lifecycle mixins (one per suggestion) and the generated-
-    # key/value mixins sit ahead of every core/base mixin for the C3 reason
-    # spelled out below; their shared plan-reading base is inherited by the
-    # partition mixins and needs no separate entry here.
+    # key mixin sit ahead of every core/base mixin for the C3 reason spelled
+    # out below; their shared plan-reading base is inherited by the partition
+    # mixins and needs no separate entry here.
     MySQLPartitionBuildSuggestionMixin,
     MySQLPartitionAddSuggestionMixin,
     MySQLPartitionDropSuggestionMixin,
@@ -168,7 +167,6 @@ class MySQLDialect(
     MySQLPartitionMergeSuggestionMixin,
     MySQLDMLReturningSuggestionMixin,
     MySQLGeneratedKeySuggestionMixin,
-    MySQLGeneratedValueSuggestionMixin,
     MySQLCreateTableLayoutSuggestionMixin,
     MySQLStorageEngineSuggestionMixin,
     MySQLTextEncodingSuggestionMixin,

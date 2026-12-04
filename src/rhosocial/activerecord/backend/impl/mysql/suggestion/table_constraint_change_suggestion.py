@@ -41,8 +41,17 @@ from ....expression.statements.ddl_table import (
 )
 from ....suggestion import TableConstraintChangeSuggestion
 from ._change_projection import constraint_info, fingerprint
+from ._change_refusal import refuse
 
 __all__ = ["MySQLTableConstraintChangeSuggestionMixin"]
+
+_REQUESTED = (
+    "table_name",
+    "old_constraint_declarations",
+    "new_constraint_declarations",
+)
+
+_REBUILD = ("rebuild the table", "manual migration")
 
 _ADDABLE = frozenset(
     {
@@ -116,12 +125,51 @@ class MySQLTableConstraintChangeSuggestionMixin:
         ):
             return replace(point, operations=None)
         if not self.supports_add_constraint() or not self.supports_drop_constraint():
-            return replace(point, operations=False)
+            reason = (
+                "this server does not accept both ADD CONSTRAINT and DROP CONSTRAINT, "
+                "so a constraint change has no ALTER spelling"
+            )
+            return refuse(
+                point,
+                requested=_REQUESTED,
+                reasons={
+                    "table_name": "not read: the dialect lacks the ADD/DROP CONSTRAINT grammar",
+                    "old_constraint_declarations": (
+                        "not read: the dialect lacks the ADD/DROP CONSTRAINT grammar"
+                    ),
+                    "new_constraint_declarations": (
+                        "not read: the dialect lacks the ADD/DROP CONSTRAINT grammar"
+                    ),
+                },
+                reason=reason,
+                alternatives=_REBUILD,
+            )
 
         old_entries = _entries(point.old_constraints, point.old_constraint_declarations)
         new_entries = _entries(point.new_constraints, point.new_constraint_declarations)
         if old_entries is None or new_entries is None:
-            return replace(point, operations=False)
+            reason = (
+                "a constraint name is missing or repeated, or a declaration cannot be "
+                "identified as a live TableConstraint"
+            )
+            honoured = ["table_name"]
+            reasons = {}
+            if old_entries is None:
+                reasons["old_constraint_declarations"] = reason
+            else:
+                honoured.append("old_constraint_declarations")
+            if new_entries is None:
+                reasons["new_constraint_declarations"] = reason
+            else:
+                honoured.append("new_constraint_declarations")
+            return refuse(
+                point,
+                requested=_REQUESTED,
+                honoured=honoured,
+                reasons=reasons,
+                reason=reason,
+                alternatives=("manual migration",),
+            )
         old_map: Dict[str, Tuple[Optional[type], Optional[TableConstraint], object, str]] = {
             entry[0]: entry[1:] for entry in old_entries
         }
@@ -135,18 +183,74 @@ class MySQLTableConstraintChangeSuggestionMixin:
             if name in new_map:
                 continue
             if kind not in _DROPPABLE_BY_NAME:
-                return replace(point, operations=False)
+                if kind is TablePrimaryKeyConstraint:
+                    reason = (
+                        f"constraint {name!r} is a primary key, which DROP CONSTRAINT "
+                        "does not address"
+                    )
+                    alternatives = ("manual migration using DROP PRIMARY KEY",)
+                else:
+                    reason = (
+                        f"constraint {name!r} cannot be identified as a kind DROP "
+                        "CONSTRAINT addresses"
+                    )
+                    alternatives = ("manual migration",)
+                return refuse(
+                    point,
+                    requested=_REQUESTED,
+                    honoured=_REQUESTED,
+                    reason=reason,
+                    alternatives=alternatives,
+                )
             drops.append(DropTableConstraintAction(self, name))
         for name, (kind, live, fp, source) in new_map.items():
             previous = old_map.get(name)
             if previous is not None and previous[3] == source and previous[2] == fp:
                 continue
-            if live is None or kind not in _ADDABLE:
-                return replace(point, operations=False)
+            if live is None:
+                reason = f"constraint {name!r} has no live TableConstraint declaration to add"
+                honoured = ["table_name"]
+                reasons = {"new_constraint_declarations": reason}
+                if point.old_constraint_declarations:
+                    honoured.append("old_constraint_declarations")
+                else:
+                    reasons["old_constraint_declarations"] = (
+                        "no live old constraint declaration was supplied"
+                    )
+                return refuse(
+                    point,
+                    requested=_REQUESTED,
+                    honoured=honoured,
+                    reasons=reasons,
+                    reason=reason,
+                    alternatives=_REBUILD,
+                )
+            if kind not in _ADDABLE:
+                reason = (
+                    f"constraint {name!r} is a {kind.__name__} that MySQL does not accept "
+                    "through ADD CONSTRAINT"
+                )
+                return refuse(
+                    point,
+                    requested=_REQUESTED,
+                    honoured=_REQUESTED,
+                    reason=reason,
+                    alternatives=("manual migration",),
+                )
             if previous is not None:
                 # Redefinition: only a name droppable by name can be recreated.
                 if previous[0] not in _DROPPABLE_BY_NAME:
-                    return replace(point, operations=False)
+                    reason = (
+                        f"constraint {name!r} is redefined, but its old form cannot be "
+                        "dropped by name"
+                    )
+                    return refuse(
+                        point,
+                        requested=_REQUESTED,
+                        honoured=_REQUESTED,
+                        reason=reason,
+                        alternatives=("manual migration",),
+                    )
                 drops.append(DropTableConstraintAction(self, name))
             adds.append(AddTableConstraintAction(self, live))
         return replace(point, operations=tuple(drops + adds) or None)

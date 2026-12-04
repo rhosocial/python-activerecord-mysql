@@ -21,8 +21,13 @@ from dataclasses import replace
 
 from ....suggestion import PartitionRequest, PartitionSchemeChangeSuggestion
 from ._change_projection import partition_strategy
+from ._change_refusal import refuse
 
 __all__ = ["MySQLPartitionSchemeChangeSuggestionMixin"]
+
+_REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
+
+_REBUILD = ("rebuild the table", "manual migration")
 
 
 class MySQLPartitionSchemeChangeSuggestionMixin:
@@ -42,12 +47,79 @@ class MySQLPartitionSchemeChangeSuggestionMixin:
         if old == new:
             return replace(point, operations=None)
         if old is None:
-            return replace(point, operations=False)
+            reason = (
+                "adding partitioning to an unpartitioned table needs a table rebuild, "
+                "not an ALTER action"
+            )
+            honoured = ["table_name"]
+            reasons = {}
+            if point.new_partition_declaration is not None:
+                honoured.append("new_partition_declaration")
+            else:
+                reasons["new_partition_declaration"] = (
+                    "only the frozen new-partition projection was supplied"
+                )
+            reasons["old_partition_declaration"] = "there is no old partitioning to change from"
+            return refuse(
+                point,
+                requested=_REQUESTED,
+                honoured=honoured,
+                reasons=reasons,
+                reason=reason,
+                alternatives=_REBUILD,
+            )
         strategy = partition_strategy(self, old)
         if strategy is None:
-            return replace(point, operations=False)
+            reason = "the old partitioning cannot be read as a strategy"
+            honoured = ["table_name"]
+            reasons = {
+                "old_partition_declaration": (
+                    "the scheme is read from the old partition projection, which "
+                    "cannot be rebuilt"
+                )
+            }
+            if point.new_partition_declaration is not None:
+                honoured.append("new_partition_declaration")
+            else:
+                reasons["new_partition_declaration"] = (
+                    "only the frozen new-partition projection was supplied"
+                )
+            return refuse(
+                point,
+                requested=_REQUESTED,
+                honoured=honoured,
+                reasons=reasons,
+                reason=reason,
+                alternatives=("manual migration",),
+            )
         if new is not None:
-            return replace(point, operations=False)
+            reason = (
+                "MySQL cannot change one partitioning scheme into another in place; "
+                "REORGANIZE PARTITION only redistributes partitions within the current "
+                "scheme"
+            )
+            honoured = ["table_name"]
+            reasons = {}
+            if point.old_partition_declaration is not None:
+                honoured.append("old_partition_declaration")
+            else:
+                reasons["old_partition_declaration"] = (
+                    "only the frozen old-partition projection was supplied"
+                )
+            if point.new_partition_declaration is not None:
+                honoured.append("new_partition_declaration")
+            else:
+                reasons["new_partition_declaration"] = (
+                    "only the frozen new-partition projection was supplied"
+                )
+            return refuse(
+                point,
+                requested=_REQUESTED,
+                honoured=honoured,
+                reasons=reasons,
+                reason=reason,
+                alternatives=_REBUILD,
+            )
         answer = self.suggest_partition_table_alter(
             PartitionRequest.for_table_alter(
                 strategy,
