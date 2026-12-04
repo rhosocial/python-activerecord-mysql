@@ -189,8 +189,7 @@ class MySQLBackend(
         answer. A server that cannot report them leaves them unrecorded, and
         the log line says so rather than a guessed value being stored.
         """
-        if self._dialect is None:
-            return
+        dialect = self.dialect
         try:
             rows = self.execute(_SERVER_PARAMETERS_QUERY, ()).data
         except Exception as error:  # noqa: BLE001 - reported, then left unrecorded
@@ -199,7 +198,7 @@ class MySQLBackend(
                 f"could not read the MySQL session variables: {error}",
             )
             return
-        self._dialect.set_server_parameters(
+        dialect.set_server_parameters(
             {
                 row["Variable_name"]: row["Value"]
                 for row in rows

@@ -4,9 +4,10 @@
 MySQL has no DML ``RETURNING`` clause at any version. A single-column,
 integer, database-generated primary key therefore falls back to
 ``LAST_INSERT_ID``; any other insert can only be read back with a follow-up
-``SELECT``. An UPDATE reads after the write, by the caller key or the write
-predicate; a DELETE must read before the write, because the row is gone
-afterwards. This is a suggestion over engine facts, not a capability probe, so
+``SELECT`` in the write's transaction. An UPDATE reads after the write, by the
+caller key or the write predicate; a DELETE must read before the write, because
+the row is gone afterwards, and that pre-read takes a row lock (``FOR UPDATE``
+on MySQL). This is a suggestion over engine facts, not a capability probe, so
 no ``supports_last_insert_id`` switch is introduced for it.
 """
 
@@ -18,6 +19,7 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
@@ -84,7 +86,9 @@ def _has_single_generated_integer_key(primary_key: Optional[PrimaryKeyShape]) ->
     return len(primary_key.columns) == 1 and primary_key.integer and primary_key.database_generated
 
 
-def _last_insert_id_plan(request: DMLReturningRequest) -> DMLReturningSuggestion:
+def _last_insert_id_plan(
+    request: DMLReturningRequest, key_step: Optional[int]
+) -> DMLReturningSuggestion:
     honoured = ["object_kind", "primary_key", "bulk", "operation"]
     reasons = {}
     if request.caller_key:
@@ -98,6 +102,10 @@ def _last_insert_id_plan(request: DMLReturningRequest) -> DMLReturningSuggestion
         if request.natural_key
         else "the request offers no natural key"
     )
+    # LAST_INSERT_ID() reports the first generated value of a multi-row insert.
+    # The rest follow from that value only at the session's known increment;
+    # an unread session is not assumed to increment by 1.
+    derivable = request.bulk and key_step is not None
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.LAST_INSERT_ID,
@@ -106,9 +114,8 @@ def _last_insert_id_plan(request: DMLReturningRequest) -> DMLReturningSuggestion
         value_type=ReturningValueType.INTEGER,
         scope=ReturningScope.FIRST_OF_BATCH if request.bulk else ReturningScope.SINGLE,
         consistency=ReturningConsistency.NONE,
-        # LAST_INSERT_ID() reports the first generated value of a multi-row
-        # insert, and MySQL assigns consecutive values within that statement.
-        batch_keys=BatchKeyLayout.FROM_FIRST if request.bulk else BatchKeyLayout.NONE,
+        batch_keys=BatchKeyLayout.FROM_FIRST if derivable else BatchKeyLayout.NONE,
+        batch_key_step=key_step if derivable else 1,
         property_reports=_reports(honoured, reasons),
     )
 
@@ -184,14 +191,12 @@ def _follow_up_plan(
 ) -> DMLReturningSuggestion:
     """Build a single-row follow-up recipe.
 
-    An after-write read only needs the same session to see the write, while a
-    before-write read must be pinned to the same transaction as the delete.
+    The read shares the write's transaction, so it observes the version the
+    write produced. A before-write read (the DELETE pre-read) also takes a row
+    lock, because another transaction can replace the row between the read and
+    the delete.
     """
-    consistency = (
-        ReturningConsistency.SAME_TRANSACTION
-        if timing is FollowUpTiming.BEFORE_WRITE
-        else ReturningConsistency.SAME_SESSION
-    )
+    lock = FollowUpLock.ROW if timing is FollowUpTiming.BEFORE_WRITE else FollowUpLock.NONE
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.FOLLOW_UP,
@@ -199,8 +204,13 @@ def _follow_up_plan(
         columns=ReturningColumns.ANY,
         value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=consistency,
-        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        consistency=ReturningConsistency.SAME_TRANSACTION,
+        follow_up=follow_up_read(
+            key_source,
+            timing=timing,
+            consistency=ReturningConsistency.SAME_TRANSACTION,
+            lock=lock,
+        ),
         property_reports=_follow_up_reports(request, key_source),
     )
 
@@ -228,7 +238,7 @@ class MySQLDMLReturningSuggestionMixin:
 
         if request.operation is DMLOperation.INSERT:
             if _has_single_generated_integer_key(request.primary_key):
-                return _last_insert_id_plan(request)
+                return _last_insert_id_plan(request, self.auto_increment_increment())
             key_source = _insert_follow_up_key(request)
             if key_source is not None:
                 return _follow_up_plan(request, key_source, timing=FollowUpTiming.AFTER_WRITE)

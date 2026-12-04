@@ -181,8 +181,7 @@ class AsyncMySQLBackend(
         session, so they are read once here rather than guessed from the
         version.
         """
-        if self._dialect is None:
-            return
+        dialect = self.dialect
         try:
             rows = (await self.execute(_SERVER_PARAMETERS_QUERY, ())).data
         except Exception as error:  # noqa: BLE001 - reported, then left unrecorded
@@ -191,7 +190,7 @@ class AsyncMySQLBackend(
                 f"could not read the MySQL session variables: {error}",
             )
             return
-        self._dialect.set_server_parameters(
+        dialect.set_server_parameters(
             {
                 row["Variable_name"]: row["Value"]
                 for row in rows

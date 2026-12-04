@@ -480,6 +480,24 @@ class MySQLDialect(
             return self._flag(recorded)
         return self.version_at_least((8, 0, 2))
 
+    def auto_increment_increment(self) -> Optional[int]:
+        """The session's ``auto_increment_increment``, or ``None`` when unread.
+
+        A generated key advances by this step, so a batch's keys follow from the
+        one ``LAST_INSERT_ID`` reports only when the step is known. Like the
+        other session parameters it is recorded by ``introspect_and_adapt``;
+        a session that never answered leaves it unknown, and an unknown step
+        is never assumed to be 1.
+        """
+        recorded = self._server_parameters.get("auto_increment_increment")
+        if recorded is None:
+            return None
+        try:
+            step = int(str(recorded).strip())
+        except (TypeError, ValueError):
+            return None
+        return step if step >= 1 else None
+
     def sql_mode(self) -> Optional[str]:
         """The session's ``sql_mode``, as MySQL spells it."""
         return self._server_parameters.get("sql_mode")

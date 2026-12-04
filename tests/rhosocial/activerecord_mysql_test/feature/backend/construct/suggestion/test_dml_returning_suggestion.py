@@ -6,7 +6,8 @@ views are refused; an INSERT with a single-column integer database-generated
 primary key reports ``LAST_INSERT_ID``; an INSERT otherwise reads back by a
 caller or natural key. UPDATE reads after the write, by the caller key or the
 write predicate; DELETE reads before the write, because the row disappears
-afterwards. Every branch is asserted here without a server.
+afterwards, and that pre-read takes a row lock. Every follow-up shares the
+write's transaction. Every branch is asserted here without a server.
 """
 
 import pytest
@@ -16,6 +17,7 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
@@ -29,6 +31,7 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
 from rhosocial.activerecord.backend.suggestion.protocols import (
     DMLReturningSuggestionSupport,
 )
+from rhosocial.activerecord.base.bulk_operations import _first_generated_key
 
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 
@@ -93,7 +96,7 @@ def _assert_answer(
         assert answer.follow_up is None
 
 
-def _assert_follow_up(answer, *, timing, key_source, consistency):
+def _assert_follow_up(answer, *, timing, key_source, consistency, lock=FollowUpLock.NONE):
     _assert_answer(
         answer,
         writable=True,
@@ -106,6 +109,7 @@ def _assert_follow_up(answer, *, timing, key_source, consistency):
     )
     assert answer.follow_up.timing is timing
     assert answer.follow_up.key_source is key_source
+    assert answer.follow_up.lock is lock
 
 
 def test_protocol_and_module(dialect):
@@ -173,9 +177,65 @@ def test_insert_integer_generated_pk_uses_last_insert_id(dialect, bulk, scope):
         scope=scope,
         consistency=ReturningConsistency.NONE,
     )
-    assert answer.batch_keys is (
-        BatchKeyLayout.FROM_FIRST if bulk else BatchKeyLayout.NONE
-    )
+    assert answer.batch_keys is BatchKeyLayout.NONE
+    assert answer.batch_key_step == 1
+
+
+@pytest.mark.parametrize("step", [1, 2, 5], ids=["one", "two", "five"])
+def test_a_bulk_insert_derives_the_rest_at_the_session_step(dialect, step):
+    dialect.set_server_parameters({"auto_increment_increment": str(step)})
+
+    answer = dialect.suggest_dml_returning(_request(primary_key=INT_GENERATED_PK, bulk=True))
+
+    assert answer.scope is ReturningScope.FIRST_OF_BATCH
+    assert answer.batch_keys is BatchKeyLayout.FROM_FIRST
+    assert answer.batch_key_step == step
+
+
+def test_a_bulk_insert_claims_no_layout_without_a_session_step(dialect):
+    """No session was read, so the increment is unknown -- it is not assumed."""
+    answer = dialect.suggest_dml_returning(_request(primary_key=INT_GENERATED_PK, bulk=True))
+
+    assert answer.batch_keys is BatchKeyLayout.NONE
+    assert answer.batch_key_step == 1
+
+
+def test_the_session_step_is_read_from_the_recorded_parameters(dialect):
+    assert dialect.auto_increment_increment() is None
+
+    dialect.set_server_parameters({"auto_increment_increment": "3"})
+
+    assert dialect.auto_increment_increment() == 3
+
+
+@pytest.mark.parametrize(
+    "recorded",
+    ["", "zero", "0", "-2"],
+    ids=["empty", "text", "zero", "negative"],
+)
+def test_an_unusable_session_step_is_not_a_step(dialect, recorded):
+    dialect.set_server_parameters({"auto_increment_increment": recorded})
+
+    assert dialect.auto_increment_increment() is None
+    answer = dialect.suggest_dml_returning(_request(primary_key=INT_GENERATED_PK, bulk=True))
+    assert answer.batch_keys is BatchKeyLayout.NONE
+
+
+class _Record:
+    def __init__(self, value=None):
+        self.id = value
+
+
+def test_a_mixed_explicit_key_breaks_the_consecutive_layout(dialect):
+    """One supplied id inside the batch means the reported first key implies nothing."""
+    dialect.set_server_parameters({"auto_increment_increment": "1"})
+    plan = dialect.suggest_dml_returning(_request(primary_key=INT_GENERATED_PK, bulk=True))
+    assert plan.batch_keys is BatchKeyLayout.FROM_FIRST
+
+    pure = [_Record(), _Record(), _Record()]
+    assert _first_generated_key(plan, 10, 3, pure, "id") == 10
+    mixed = [_Record(7), _Record(), _Record()]
+    assert _first_generated_key(plan, 10, 3, mixed, "id") is None
 
 
 def test_insert_string_pk_with_natural_key_reads_after_the_write(dialect):
@@ -184,7 +244,7 @@ def test_insert_string_pk_with_natural_key_reads_after_the_write(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.NATURAL_KEY,
-        consistency=ReturningConsistency.SAME_SESSION,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -194,7 +254,7 @@ def test_insert_integer_pk_with_caller_key_reads_after_the_write(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.PRIMARY_KEY,
-        consistency=ReturningConsistency.SAME_SESSION,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -204,7 +264,7 @@ def test_insert_composite_pk_with_caller_key_reads_after_the_write(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.PRIMARY_KEY,
-        consistency=ReturningConsistency.SAME_SESSION,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -214,7 +274,7 @@ def test_insert_keyless_table_with_natural_key_reads_after_the_write(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.NATURAL_KEY,
-        consistency=ReturningConsistency.SAME_SESSION,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -226,7 +286,7 @@ def test_insert_prefers_the_caller_key_over_a_natural_key(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.PRIMARY_KEY,
-        consistency=ReturningConsistency.SAME_SESSION,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -247,7 +307,7 @@ def test_update_with_caller_key_reads_after_the_write_by_primary_key(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.PRIMARY_KEY,
-        consistency=ReturningConsistency.SAME_SESSION,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -264,7 +324,7 @@ def test_update_without_caller_key_reuses_the_write_predicate(dialect, primary_k
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.WRITE_PREDICATE,
-        consistency=ReturningConsistency.SAME_SESSION,
+        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -284,6 +344,7 @@ def test_delete_with_caller_key_reads_before_the_write_by_primary_key(dialect):
         timing=FollowUpTiming.BEFORE_WRITE,
         key_source=FollowUpKeySource.PRIMARY_KEY,
         consistency=ReturningConsistency.SAME_TRANSACTION,
+        lock=FollowUpLock.ROW,
     )
 
 
@@ -301,6 +362,7 @@ def test_delete_without_caller_key_reads_before_the_write_by_predicate(dialect, 
         timing=FollowUpTiming.BEFORE_WRITE,
         key_source=FollowUpKeySource.WRITE_PREDICATE,
         consistency=ReturningConsistency.SAME_TRANSACTION,
+        lock=FollowUpLock.ROW,
     )
 
 
