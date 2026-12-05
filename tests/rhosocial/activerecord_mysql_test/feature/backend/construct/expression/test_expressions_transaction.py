@@ -211,26 +211,26 @@ class TestTransactionCapabilities:
         """Test MySQL does not support isolation level in BEGIN."""
         assert not mysql_dialect.supports_isolation_level_in_begin()
 
-    def test_supports_read_uncommitted_isolation_level(self, mysql_dialect):
-        assert mysql_dialect.supports_isolation_level(IsolationLevel.READ_UNCOMMITTED) is True
+    def test_supported_isolation_levels_include_read_uncommitted(self, mysql_dialect):
+        assert IsolationLevel.READ_UNCOMMITTED in mysql_dialect.supported_isolation_levels()
 
-    def test_supports_read_committed_isolation_level(self, mysql_dialect):
-        assert mysql_dialect.supports_isolation_level(IsolationLevel.READ_COMMITTED) is True
+    def test_supported_isolation_levels_include_read_committed(self, mysql_dialect):
+        assert IsolationLevel.READ_COMMITTED in mysql_dialect.supported_isolation_levels()
 
-    def test_supports_repeatable_read_isolation_level(self, mysql_dialect):
-        assert mysql_dialect.supports_isolation_level(IsolationLevel.REPEATABLE_READ) is True
+    def test_supported_isolation_levels_include_repeatable_read(self, mysql_dialect):
+        assert IsolationLevel.REPEATABLE_READ in mysql_dialect.supported_isolation_levels()
 
-    def test_supports_serializable_isolation_level(self, mysql_dialect):
-        assert mysql_dialect.supports_isolation_level(IsolationLevel.SERIALIZABLE) is True
+    def test_supported_isolation_levels_include_serializable(self, mysql_dialect):
+        assert IsolationLevel.SERIALIZABLE in mysql_dialect.supported_isolation_levels()
 
-    def test_supports_snapshot_isolation_level(self, mysql_dialect):
+    def test_supported_isolation_levels_exclude_snapshot(self, mysql_dialect):
         """MySQL has no SNAPSHOT spelling.
 
         ``SET TRANSACTION ISOLATION LEVEL SNAPSHOT`` is rejected as a syntax
         error (1064/42000) at every version measured (5.6.51, 5.7.44, 8.0.46,
         9.7.4), so the dialect must not claim it.
         """
-        assert mysql_dialect.supports_isolation_level(IsolationLevel.SNAPSHOT) is False
+        assert IsolationLevel.SNAPSHOT not in mysql_dialect.supported_isolation_levels()
 
     def test_supports_read_only_transaction(self, mysql_dialect):
         """Test MySQL supports READ ONLY transactions (5.6.5+)."""

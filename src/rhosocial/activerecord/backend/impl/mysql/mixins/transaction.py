@@ -72,8 +72,8 @@ class MySQLTransactionMixin:
         """MySQL supports READ ONLY transactions (5.6.5+)."""
         return self.version_at_least((5, 6, 5))
 
-    def supports_isolation_level(self, level: IsolationLevel) -> bool:
-        """Whether the server accepts *level* in ``SET TRANSACTION``.
+    def supported_isolation_levels(self) -> Tuple[IsolationLevel, ...]:
+        """The isolation levels the server accepts in ``SET TRANSACTION``.
 
         All four SQL levels are accepted at every version measured (5.6.51,
         5.7.44, 8.0.46, 9.7.4), so no version gate is needed. ``SNAPSHOT`` is
@@ -81,7 +81,7 @@ class MySQLTransactionMixin:
         rejected as a syntax error (1064/42000) on all four, so it is not
         claimed.
         """
-        return level in self._ISOLATION_LEVELS
+        return tuple(self._ISOLATION_LEVELS)
 
     def supports_isolation_level_in_begin(self) -> bool:
         """MySQL does not support isolation level in START TRANSACTION."""
