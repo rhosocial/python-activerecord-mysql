@@ -62,7 +62,7 @@ def test_valued_answers_carry_all_six_reports():
     dialect = MySQLDialect((8, 0, 0))
 
     identity = dialect.suggest_dml_returning(_request())
-    assert identity.mechanism is ReturningMechanism.LAST_INSERT_ID
+    assert identity.mechanism is ReturningMechanism.IMMEDIATE
     assert identity.state == "valued"
     _assert_reports(identity)
 

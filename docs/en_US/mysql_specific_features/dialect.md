@@ -133,7 +133,8 @@ MySQL has no `RETURNING` on any DML statement. The dialect's
 `suggest_dml_returning` answers per operation:
 
 - `INSERT`:
-  - `LAST_INSERT_ID` for a single, integer, database-generated primary key; the
+  - an immediate scalar identity for a single, integer, database-generated
+    primary key: `IMMEDIATE` with a `SCALAR` result and `KEY_ONLY` columns. The
     write path reads `QueryResult.last_insert_id`, backed by `LAST_INSERT_ID()`.
   - `FOLLOW_UP` when a caller-supplied key or a natural key can identify the row
     for a read after the write.
@@ -145,15 +146,15 @@ MySQL has no `RETURNING` on any DML statement. The dialect's
   longer exists afterwards.
 
 Every `FOLLOW_UP` answer carries a `FollowUpReadPlan` that states the timing
-(`AFTER_WRITE` / `BEFORE_WRITE`), key source (`PRIMARY_KEY` / `NATURAL_KEY` /
-`WRITE_PREDICATE`), column, batch and consistency scope. The consistency is
-`SAME_SESSION` for an after-write read and `SAME_TRANSACTION` for a
-before-write delete.
+(`AFTER_WRITE` / `BEFORE_WRITE`), the key source (`PRIMARY_KEY` /
+`NATURAL_KEY` / `WRITE_PREDICATE`) and the lock (`NONE` / `ROW`, taken by the
+before-write delete pre-read). The read always runs in the write's transaction,
+so there is no separate consistency field.
 
-For `bulk_create`, `LAST_INSERT_ID` is `FIRST_OF_BATCH`: only the first id of
-the batch is reliable, and the write path assigns `first + j` only under the
-model's contiguous-id policy. A bulk insert that needs every id should supply
-caller keys or run per-row inserts. See the core
+For `bulk_create`, the identity answer's scope is `BATCH_SCALAR`: only the
+first id of the batch is reliable, and the write path assigns `first + j` only
+under the model's contiguous-id policy. A bulk insert that needs every id
+should supply caller keys or run per-row inserts. See the core
 [DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
 chapter for the full decision flow.
 

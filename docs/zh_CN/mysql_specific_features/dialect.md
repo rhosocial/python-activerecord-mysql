@@ -132,8 +132,9 @@ ColumnConstraint(dialect, branch=ColumnDefaultConstraint(dialect, 'CURRENT_TIMES
 MySQL 的任何 DML 语句都没有 `RETURNING`。方言的 `suggest_dml_returning` 按操作回答：
 
 - `INSERT`：
-  - 单列、整型、数据库生成的主键 → `LAST_INSERT_ID`；写路径读取
-    `QueryResult.last_insert_id`（由 `LAST_INSERT_ID()` 支撑）。
+  - 单列、整型、数据库生成的主键 → 即时标量身份：机制 `IMMEDIATE`、结果
+    `SCALAR`、列 `KEY_ONLY`；写路径读取 `QueryResult.last_insert_id`
+    （由 `LAST_INSERT_ID()` 支撑）。
   - 存在调用方提供的键或自然键 → `FOLLOW_UP`，在写入之后据此回查该行。
   - 其他情况 → `NONE`：行可写，但生成键读不回来。
 - `UPDATE`：一律 `FOLLOW_UP`，在写入之后回查（可捕获触发器与默认值变化），
@@ -142,10 +143,10 @@ MySQL 的任何 DML 语句都没有 `RETURNING`。方言的 `suggest_dml_returni
 
 每个 `FOLLOW_UP` 结果都携带 `FollowUpReadPlan`，声明时机
 （`AFTER_WRITE` / `BEFORE_WRITE`）、键来源（`PRIMARY_KEY` / `NATURAL_KEY` /
-`WRITE_PREDICATE`）、列、批量与一致性范围。写入后回查的一致性为
-`SAME_SESSION`，删除前回查为 `SAME_TRANSACTION`。
+`WRITE_PREDICATE`）与锁（`NONE` / `ROW`，删除前回查会取行锁）。该回查始终与写入
+处于同一事务，因此没有单独的一致性字段。
 
-批量 `bulk_create` 时，`LAST_INSERT_ID` 的 scope 是 `FIRST_OF_BATCH`：只有批量的
+批量 `bulk_create` 时，身份回答的 scope 是 `BATCH_SCALAR`：只有批量的
 第一个 id 可靠，写路径仅在模型接受连续 ID 时按 `first + j` 回填。需要每一行 id 的
 批量插入应提供调用方键，或改为逐行插入。完整决策流程见核心文档
 [DML 写回](https://github.com/rhosocial/python-activerecord/blob/main/docs/zh_CN/backend/dml_returning.md)。

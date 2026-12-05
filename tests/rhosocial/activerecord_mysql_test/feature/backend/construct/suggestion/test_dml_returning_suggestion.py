@@ -3,7 +3,7 @@
 
 MySQL has no DML ``RETURNING``, so the suggestion is a closed decision tree:
 views are refused; an INSERT with a single-column integer database-generated
-primary key reports ``LAST_INSERT_ID``; an INSERT otherwise reads back by a
+primary key reports an immediate scalar identity; an INSERT otherwise reads back by a
 caller or natural key. UPDATE reads after the write, by the caller key or the
 write predicate; DELETE reads before the write, because the row disappears
 afterwards, and that pre-read takes a row lock. Every follow-up shares the
@@ -22,11 +22,9 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
     DMLReturningSuggestionSupport,
@@ -76,36 +74,28 @@ def _assert_answer(
     mechanism,
     result,
     columns,
-    value_type,
     scope,
-    consistency,
 ):
     assert isinstance(answer, DMLReturningSuggestion)
     assert answer.writable is writable
     assert answer.mechanism is mechanism
     assert answer.result is result
     assert answer.columns is columns
-    assert answer.value_type is value_type
     assert answer.scope is scope
-    assert answer.consistency is consistency
     if mechanism is ReturningMechanism.FOLLOW_UP:
         assert answer.follow_up is not None
-        assert answer.follow_up.scope is ReturningScope.SINGLE
-        assert answer.follow_up.consistency is consistency
     else:
         assert answer.follow_up is None
 
 
-def _assert_follow_up(answer, *, timing, key_source, consistency, lock=FollowUpLock.NONE):
+def _assert_follow_up(answer, *, timing, key_source, lock=FollowUpLock.NONE):
     _assert_answer(
         answer,
         writable=True,
         mechanism=ReturningMechanism.FOLLOW_UP,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=consistency,
     )
     assert answer.follow_up.timing is timing
     assert answer.follow_up.key_source is key_source
@@ -133,9 +123,7 @@ def test_view_is_not_writable(dialect, operation):
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
     )
 
 
@@ -152,9 +140,7 @@ def test_insert_without_a_key_is_writable_but_returns_nothing(dialect, primary_k
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
     )
 
 
@@ -162,7 +148,7 @@ def test_insert_without_a_key_is_writable_but_returns_nothing(dialect, primary_k
     "bulk, scope",
     [
         (False, ReturningScope.SINGLE),
-        (True, ReturningScope.FIRST_OF_BATCH),
+        (True, ReturningScope.BATCH_SCALAR),
     ],
 )
 def test_insert_integer_generated_pk_uses_last_insert_id(dialect, bulk, scope):
@@ -170,12 +156,10 @@ def test_insert_integer_generated_pk_uses_last_insert_id(dialect, bulk, scope):
     _assert_answer(
         answer,
         writable=True,
-        mechanism=ReturningMechanism.LAST_INSERT_ID,
+        mechanism=ReturningMechanism.IMMEDIATE,
         result=ReturningResult.SCALAR,
-        columns=ReturningColumns.PRIMARY_KEY_ONLY,
-        value_type=ReturningValueType.INTEGER,
+        columns=ReturningColumns.KEY_ONLY,
         scope=scope,
-        consistency=ReturningConsistency.NONE,
     )
     assert answer.batch_keys is BatchKeyLayout.NONE
     assert answer.batch_key_step == 1
@@ -187,7 +171,7 @@ def test_a_bulk_insert_derives_the_rest_at_the_session_step(dialect, step):
 
     answer = dialect.suggest_dml_returning(_request(primary_key=INT_GENERATED_PK, bulk=True))
 
-    assert answer.scope is ReturningScope.FIRST_OF_BATCH
+    assert answer.scope is ReturningScope.BATCH_SCALAR
     assert answer.batch_keys is BatchKeyLayout.FROM_FIRST
     assert answer.batch_key_step == step
 
@@ -244,7 +228,6 @@ def test_insert_string_pk_with_natural_key_reads_after_the_write(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.NATURAL_KEY,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -254,7 +237,6 @@ def test_insert_integer_pk_with_caller_key_reads_after_the_write(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.PRIMARY_KEY,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -264,7 +246,6 @@ def test_insert_composite_pk_with_caller_key_reads_after_the_write(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.PRIMARY_KEY,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -274,7 +255,6 @@ def test_insert_keyless_table_with_natural_key_reads_after_the_write(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.NATURAL_KEY,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -286,7 +266,6 @@ def test_insert_prefers_the_caller_key_over_a_natural_key(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.PRIMARY_KEY,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -296,7 +275,7 @@ def test_bulk_insert_does_not_upgrade_follow_up_scope(dialect):
     )
     assert answer.mechanism is ReturningMechanism.FOLLOW_UP
     assert answer.scope is ReturningScope.SINGLE
-    assert answer.follow_up.scope is ReturningScope.SINGLE
+    assert answer.follow_up is not None
 
 
 def test_update_with_caller_key_reads_after_the_write_by_primary_key(dialect):
@@ -307,7 +286,6 @@ def test_update_with_caller_key_reads_after_the_write_by_primary_key(dialect):
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.PRIMARY_KEY,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
@@ -324,15 +302,16 @@ def test_update_without_caller_key_reuses_the_write_predicate(dialect, primary_k
         answer,
         timing=FollowUpTiming.AFTER_WRITE,
         key_source=FollowUpKeySource.WRITE_PREDICATE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
     )
 
 
-def test_update_never_answers_last_insert_id(dialect):
+def test_update_never_answers_an_identity(dialect):
     answer = dialect.suggest_dml_returning(
         _request(primary_key=INT_GENERATED_PK, operation=DMLOperation.UPDATE)
     )
-    assert answer.mechanism is not ReturningMechanism.LAST_INSERT_ID
+    assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+    assert answer.result is ReturningResult.ROW
+    assert answer.columns is ReturningColumns.ANY
 
 
 def test_delete_with_caller_key_reads_before_the_write_by_primary_key(dialect):
@@ -343,7 +322,6 @@ def test_delete_with_caller_key_reads_before_the_write_by_primary_key(dialect):
         answer,
         timing=FollowUpTiming.BEFORE_WRITE,
         key_source=FollowUpKeySource.PRIMARY_KEY,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
         lock=FollowUpLock.ROW,
     )
 
@@ -361,13 +339,14 @@ def test_delete_without_caller_key_reads_before_the_write_by_predicate(dialect, 
         answer,
         timing=FollowUpTiming.BEFORE_WRITE,
         key_source=FollowUpKeySource.WRITE_PREDICATE,
-        consistency=ReturningConsistency.SAME_TRANSACTION,
         lock=FollowUpLock.ROW,
     )
 
 
-def test_delete_never_answers_last_insert_id(dialect):
+def test_delete_never_answers_an_identity(dialect):
     answer = dialect.suggest_dml_returning(
         _request(primary_key=INT_GENERATED_PK, operation=DMLOperation.DELETE)
     )
-    assert answer.mechanism is not ReturningMechanism.LAST_INSERT_ID
+    assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+    assert answer.result is ReturningResult.ROW
+    assert answer.columns is ReturningColumns.ANY
