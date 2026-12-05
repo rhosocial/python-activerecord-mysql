@@ -13,7 +13,7 @@ These live on ``MySQLCreateTableOptions`` (deriving the generic
 any other backend.
 """
 
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional, cast
 
 from rhosocial.activerecord.backend.expression.statements import CreateTableOptions
 
@@ -66,6 +66,31 @@ class MySQLCreateTableOptions(CreateTableOptions):
             )
         self.auto_increment = auto_increment
         self.row_format = self._normalize_row_format(row_format)
+
+    @classmethod
+    def recommended(cls, dialect: "SQLDialectBase") -> "MySQLCreateTableOptions":
+        """Options carrying what *dialect* recommends for an ordinary table.
+
+        ``engine`` / ``charset`` / ``collate`` are read from the dialect's own
+        storage-engine and text-encoding suggestions (InnoDB, plus ``utf8mb4``
+        with the collation the server version defaults to). This is opt-in
+        sugar: the default constructor still declares no table options at all,
+        so a caller who supplies nothing gets the server's own table defaults.
+
+        The values go through the same validators as explicit arguments, so a
+        recommendation the dialect would refuse fails here instead of rendering
+        SQL the server rejects. Every MySQL dialect implements the two
+        suggestion protocols this reads.
+        """
+        suggester = cast(Any, dialect)
+        engine = suggester.suggest_storage_engine()
+        encoding = suggester.suggest_text_encoding()
+        return cls(
+            dialect,
+            engine=engine.engine,
+            charset=encoding.charset,
+            collate=encoding.collation,
+        )
 
     @staticmethod
     def _normalize_row_format(value: Optional[object]) -> Optional[str]:
