@@ -240,6 +240,7 @@ class TestMySQLLockingExpressions:
 
     def test_for_update_of_columns(self):
         from rhosocial.activerecord.backend.expression.column_types.column import Column
+
         dialect = MySQLDialect(version=(8, 0, 0))
         expr = ForUpdateClause(
             dialect,
@@ -248,11 +249,12 @@ class TestMySQLLockingExpressions:
                 Column(dialect, "status", table="orders"),
             ],
         )
-        sql, params = expr.to_sql()
-        assert sql == "FOR UPDATE OF `orders`.`id`, `orders`.`status`"
+        with pytest.raises(UnsupportedFeatureError, match="OF"):
+            expr.to_sql()
 
     def test_for_share_of_columns_skip_locked(self):
         from rhosocial.activerecord.backend.expression.column_types.column import Column
+
         dialect = MySQLDialect(version=(8, 0, 0))
         expr = ForUpdateClause(
             dialect,
@@ -260,8 +262,8 @@ class TestMySQLLockingExpressions:
             of_columns=[Column(dialect, "id", table="orders")],
             skip_locked=True,
         )
-        sql, params = expr.to_sql()
-        assert sql == "FOR SHARE OF `orders`.`id` SKIP LOCKED"
+        with pytest.raises(UnsupportedFeatureError, match="FOR SHARE OF"):
+            expr.to_sql()
 
     def test_for_update_nowait_lower_version(self):
         dialect = MySQLDialect(version=(5, 7, 0))

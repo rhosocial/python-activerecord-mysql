@@ -45,16 +45,14 @@ class MySQLLockingMixin:
         sql_parts = [strength.phrase]
 
         if expr.of_columns:
-            of_parts = []
-            for col in expr.of_columns:
-                if isinstance(col, str):
-                    of_parts.append(self.format_identifier(col))
-                    continue
-                col_sql, col_params = col.to_sql()
-                of_parts.append(col_sql)
-                all_params.extend(col_params)
-            if of_parts:
-                sql_parts.append(f"OF {', '.join(of_parts)}")
+            # MySQL's ``OF`` names tables (``OF t1, t2``), while the framework
+            # API passes a column list. Rendering that list yields a statement
+            # the server rejects, so refuse the request instead.
+            raise UnsupportedFeatureError(
+                self.name,
+                f"{strength.phrase} OF",
+                "MySQL's OF takes table names, not the column list this API passes.",
+            )
 
         if expr.nowait:
             if not self.supports_for_update_nowait():
