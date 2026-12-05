@@ -12,7 +12,15 @@ if TYPE_CHECKING:
 
 
 class MySQLTransactionMixin:
-    """MySQL transaction common functionality."""
+    """MySQL transaction common functionality.
+
+    Isolation-level capability is not declared here: the generic switches in
+    ``TransactionControlMixin`` already answer the SQL-standard four True and
+    SNAPSHOT False, which is what the server does. Measured on 5.6.51, 5.7.44,
+    8.0.46 and 9.7.4: ``SET TRANSACTION ISOLATION LEVEL`` succeeds for READ
+    UNCOMMITTED / READ COMMITTED / REPEATABLE READ / SERIALIZABLE and fails for
+    SNAPSHOT as a syntax error (1064/42000).
+    """
 
     #: BEGIN options, isolation level placement, READ ONLY, savepoints and
     #: deferrable/wait semantics are independent members, each with its own
@@ -34,25 +42,14 @@ class MySQLTransactionMixin:
     @isolation_level.setter
     def isolation_level(self, level: Optional[IsolationLevel]):
         """Set transaction isolation level."""
-        from rhosocial.activerecord.backend.transaction import (
-            IsolationLevelError,
-            UnsupportedIsolationLevelError,
-        )
+        from rhosocial.activerecord.backend.transaction import IsolationLevelError
 
         self.log(logging.DEBUG, f"Setting isolation level to {level}")
         if self.is_active:
             self.log(logging.DEBUG, "Cannot change isolation level during active transaction")
             raise IsolationLevelError("Cannot change isolation level during active transaction")
 
-        if level is not None and level not in self._ISOLATION_LEVELS:
-            self.log(logging.DEBUG, f"Unsupported isolation level: {level}")
-            backend_name = getattr(getattr(self, "dialect", None), "name", None) or getattr(
-                self, "name", type(self).__name__
-            )
-            raise UnsupportedIsolationLevelError(
-                getattr(level, "name", str(level)),
-                backend_name,
-            )
+        self._validate_isolation_level(level)
 
         self._isolation_level = level
         self.log(logging.DEBUG, f"Isolation level set to {level}")
@@ -71,17 +68,6 @@ class MySQLTransactionMixin:
     def supports_transaction_mode(self) -> bool:
         """MySQL supports READ ONLY transactions (5.6.5+)."""
         return self.version_at_least((5, 6, 5))
-
-    def supported_isolation_levels(self) -> Tuple[IsolationLevel, ...]:
-        """The isolation levels the server accepts in ``SET TRANSACTION``.
-
-        All four SQL levels are accepted at every version measured (5.6.51,
-        5.7.44, 8.0.46, 9.7.4), so no version gate is needed. ``SNAPSHOT`` is
-        not a MySQL spelling: ``SET TRANSACTION ISOLATION LEVEL SNAPSHOT`` is
-        rejected as a syntax error (1064/42000) on all four, so it is not
-        claimed.
-        """
-        return tuple(self._ISOLATION_LEVELS)
 
     def supports_isolation_level_in_begin(self) -> bool:
         """MySQL does not support isolation level in START TRANSACTION."""
