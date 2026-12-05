@@ -28,7 +28,7 @@ import json
 from typing import Any, Dict, List, Optional, Tuple
 
 import pytest
-from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression import (
     AllColumnsWildcard,
     Column,
@@ -52,8 +52,8 @@ from rhosocial.activerecord.backend.expression.statements import (
     ExplainFormat,
     ExplainOptions,
     ExplainType,
+    PartitionDefinitionExpression,
 )
-from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.types import (
     BigIntType,
     DateTimeType,
@@ -114,6 +114,19 @@ def _plan_rows(plan: Any) -> List[Dict[str, Any]]:
 def _require_explain(dialect: MySQLDialect) -> None:
     if not dialect.supports_explain_plan():
         pytest.skip("this dialect does not support EXPLAIN")
+
+
+def _tabular_plan(query, dialect: MySQLDialect):
+    """Ask for the tabular plan explicitly; a bare EXPLAIN now recommends JSON.
+
+    ``FORMAT=TRADITIONAL`` is a named format from 8.0.16 on. Older servers
+    cannot name the classic output once JSON is the default, so the tabular
+    interpretation tests skip there rather than assert a format the renderer
+    refuses.
+    """
+    if not dialect.supports_explain_format_traditional():
+        pytest.skip("no named tabular EXPLAIN format on this server version")
+    return query.explain(format=ExplainFormat.TRADITIONAL)
 
 
 def _seed_users_stmt(dialect: MySQLDialect) -> InsertStatement:
@@ -373,7 +386,7 @@ class TestMySQLExplainDeep:
         User, _, _ = order_fixtures
         dialect = User.backend().dialect
         _require_explain(dialect)
-        plan = User.query().explain().aggregate()
+        plan = _tabular_plan(User.query(), dialect).aggregate()
         rows = _plan_rows(plan)
         assert rows, "EXPLAIN must return tabular rows with a select_type column"
         # The partitions column only exists from MySQL 5.7 onward; 5.6 plans
@@ -388,7 +401,7 @@ class TestMySQLExplainDeep:
         User, _, _ = order_fixtures
         dialect = User.backend().dialect
         _require_explain(dialect)
-        plan = User.query().where(User.c.age > 30).explain().aggregate()
+        plan = _tabular_plan(User.query().where(User.c.age > 30), dialect).aggregate()
         rows = [row for row in _plan_rows(plan) if row.get("table") == "users"]
         assert rows, "expected a plan row for the users table"
         assert any(row.get("type") == "ALL" for row in rows), "expected a full table scan"
@@ -401,7 +414,7 @@ class TestMySQLExplainDeep:
         dialect = backend.dialect
         _require_explain(dialect)
         _seed_users(backend)
-        plan = User.query().where(User.c.id == 1).explain().aggregate()
+        plan = _tabular_plan(User.query().where(User.c.id == 1), dialect).aggregate()
         rows = [row for row in _plan_rows(plan) if row.get("table") == "users"]
         assert rows, "expected a plan row for the users table"
         assert any(row.get("key") == "PRIMARY" for row in rows), "expected the PRIMARY index"
@@ -412,7 +425,9 @@ class TestMySQLExplainDeep:
         User, Order, _ = order_fixtures
         dialect = User.backend().dialect
         _require_explain(dialect)
-        plan = User.query().join(Order, on=(User.c.id == Order.c.user_id)).explain().aggregate()
+        plan = _tabular_plan(
+            User.query().join(Order, on=(User.c.id == Order.c.user_id)), dialect
+        ).aggregate()
         tables = {row.get("table") for row in _plan_rows(plan)}
         assert {"users", "orders"} <= tables, "JOIN plan must mention both tables"
 
@@ -431,6 +446,19 @@ class TestMySQLExplainDeep:
         assert isinstance(document, dict)
         assert "query_block" in document or "query" in document
 
+    def test_a_bare_explain_uses_the_recommended_json_format(self, order_fixtures):
+        """No format named: the dialect's recommendation renders FORMAT=JSON."""
+        User, _, _ = order_fixtures
+        dialect = User.backend().dialect
+        _require_explain(dialect)
+        if not dialect.supports_explain_format_json():
+            pytest.skip("server does not support EXPLAIN FORMAT=JSON")
+        plan = User.query().explain().aggregate()
+        assert plan and isinstance(plan[0], dict) and "EXPLAIN" in plan[0]
+        document = json.loads(plan[0]["EXPLAIN"])
+        assert isinstance(document, dict)
+        assert "query_block" in document or "query" in document
+
     def test_analyze_returns_plan_when_supported(self, order_fixtures):
         """EXPLAIN ANALYZE is accepted and returns a plan on modern servers."""
         User, _, _ = order_fixtures
@@ -438,10 +466,6 @@ class TestMySQLExplainDeep:
         _require_explain(dialect)
         if not dialect.supports_explain_analyze():
             pytest.skip("server does not support EXPLAIN ANALYZE")
-        if dialect.version >= (9, 0, 0):
-            pytest.skip(
-                "MySQL 9 rejects EXPLAIN ANALYZE with the renderer's " "FORMAT=TRADITIONAL fallback"
-            )
         plan = User.query().explain(analyze=True).aggregate()
         assert isinstance(plan, list) and plan, "ANALYZE must return a non-empty plan"
         assert all(isinstance(row, dict) for row in plan)
@@ -460,7 +484,7 @@ class TestAsyncMySQLExplainDeep:
         User, _, _ = async_order_fixtures
         dialect = User.backend().dialect
         _require_explain(dialect)
-        plan = await User.query().where(User.c.age > 30).explain().aggregate()
+        plan = await _tabular_plan(User.query().where(User.c.age > 30), dialect).aggregate()
         rows = [row for row in _plan_rows(plan) if row.get("table") == "users"]
         assert rows and any(row.get("type") == "ALL" for row in rows)
 
@@ -470,7 +494,7 @@ class TestAsyncMySQLExplainDeep:
         dialect = backend.dialect
         _require_explain(dialect)
         await _async_seed_users(backend)
-        plan = await User.query().where(User.c.id == 1).explain().aggregate()
+        plan = await _tabular_plan(User.query().where(User.c.id == 1), dialect).aggregate()
         rows = [row for row in _plan_rows(plan) if row.get("table") == "users"]
         assert rows and any(row.get("key") == "PRIMARY" for row in rows)
 
@@ -478,9 +502,9 @@ class TestAsyncMySQLExplainDeep:
         User, Order, _ = async_order_fixtures
         dialect = User.backend().dialect
         _require_explain(dialect)
-        plan = (
-            await User.query().join(Order, on=(User.c.id == Order.c.user_id)).explain().aggregate()
-        )
+        plan = await _tabular_plan(
+            User.query().join(Order, on=(User.c.id == Order.c.user_id)), dialect
+        ).aggregate()
         tables = {row.get("table") for row in _plan_rows(plan)}
         assert {"users", "orders"} <= tables
 

@@ -7,6 +7,7 @@ PostgreSQL option words the server does not parse. The per-format switches below
 answer which format words this server accepts; the formatter refuses an option
 whose switch says no instead of dropping it silently.
 """
+
 from enum import Enum
 from typing import TYPE_CHECKING
 
@@ -117,12 +118,21 @@ class MySQLExplainMixin:
                 # apart from anything else.
                 fmt = options.format
                 fmt_name = fmt.value if isinstance(fmt, Enum) else str(fmt)
-                probe = self._EXPLAIN_FORMAT_PROBES.get(fmt_name.upper())
-                if probe is None or not getattr(self, probe)():
-                    raise UnsupportedFeatureError(
-                        self.name, f"EXPLAIN FORMAT={fmt_name.upper()}"
-                    )
-                parts.append(f"FORMAT={fmt_name.upper()}")
+                if options.analyze and fmt_name.upper() == "JSON":
+                    # ANALYZE has its own TREE plan and MySQL refuses
+                    # FORMAT=JSON with it. A bare ``explain(analyze=True)``
+                    # reaches here with JSON because that is this dialect's
+                    # recommended default, not because the caller demanded
+                    # JSON, so the ANALYZE request wins and no FORMAT clause
+                    # is rendered.
+                    pass
+                else:
+                    probe = self._EXPLAIN_FORMAT_PROBES.get(fmt_name.upper())
+                    if probe is None or not getattr(self, probe)():
+                        raise UnsupportedFeatureError(
+                            self.name, f"EXPLAIN FORMAT={fmt_name.upper()}"
+                        )
+                    parts.append(f"FORMAT={fmt_name.upper()}")
             elif options.type is not None and options.type == ExplainType.QUERY_PLAN:
                 pass
             else:

@@ -16,6 +16,7 @@ from .locking import MySQLLockingMixin
 from .column import MySQLModifyColumnMixin
 from .concurrency import MySQLConcurrencyMixin, AsyncMySQLConcurrencyMixin
 from .json_duality_view import MySQLJsonDualityViewMixin
+from .index import MySQLIndexMixin
 from .optimizer_hint import MySQLOptimizerHintMixin
 from .types import MySQLTypeSupportMixin
 from .ddl_rename_table import MySQLRenameTableMixin
@@ -75,6 +76,7 @@ __all__ = [
     "MySQLConcurrencyMixin",
     "AsyncMySQLConcurrencyMixin",
     "MySQLJsonDualityViewMixin",
+    "MySQLIndexMixin",
     "MySQLOptimizerHintMixin",
     "MySQLTypeSupportMixin",
     "MySQLRenameTableMixin",

@@ -89,7 +89,9 @@ from .suggestion import (
     MySQLStringConcatenationSuggestionMixin,
     MySQLDataTypeSuggestionsMixin,
     MySQLDMLReturningSuggestionMixin,
+    MySQLExplainFormatSuggestionMixin,
     MySQLGeneratedKeySuggestionMixin,
+    MySQLIndexTypeSuggestionMixin,
     MySQLTableConstraintChangeSuggestionMixin,
     MySQLTableIndexChangeSuggestionMixin,
     MySQLStorageEngineSuggestionMixin,
@@ -111,6 +113,7 @@ from .mixins import (
     MySQLLockingMixin,
     MySQLModifyColumnMixin,
     MySQLJsonDualityViewMixin,
+    MySQLIndexMixin,
     MySQLOptimizerHintMixin,
     MySQLPartitionMixin,
     MySQLTypeSupportMixin,
@@ -167,6 +170,8 @@ class MySQLDialect(
     MySQLPartitionMergeSuggestionMixin,
     MySQLDMLReturningSuggestionMixin,
     MySQLGeneratedKeySuggestionMixin,
+    MySQLExplainFormatSuggestionMixin,
+    MySQLIndexTypeSuggestionMixin,
     MySQLCreateTableLayoutSuggestionMixin,
     MySQLStorageEngineSuggestionMixin,
     MySQLTextEncodingSuggestionMixin,
@@ -302,6 +307,10 @@ class MySQLDialect(
     LateralJoinMixin,
     JoinMixin,
     ViewMixin,
+    # MySQLIndexMixin must precede core's IndexMixin: it replaces the CREATE
+    # INDEX formatter to put ``USING <type>`` after the key parts, which is
+    # where MySQL's grammar reads it.
+    MySQLIndexMixin,
     IndexMixin,
     # No SequenceMixin here, and its absence is deliberate rather than an
     # oversight: MySQL has no sequence object. It numbers rows with AUTO_INCREMENT
