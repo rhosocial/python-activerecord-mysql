@@ -384,6 +384,44 @@ def test_partition_by_list_columns_multi_column_row_tuples(dialect):
     assert params == ()
 
 
+def test_columns_clauses_render_multi_column_key_lists(dialect):
+    """RANGE COLUMNS / LIST COLUMNS render their key list comma-separated."""
+    range_sql, range_params = MySQLPartitionByRangeColumns(
+        dialect=dialect,
+        keys=[Column(dialect, "created_year"), Column(dialect, "created_month")],
+        partitions=[
+            PartitionDefinitionExpression(
+                dialect,
+                name="p2026",
+                less_than=[
+                    _partition_value(dialect, 2026),
+                    _partition_value(dialect, 6),
+                ],
+            ),
+        ],
+    ).to_sql()
+    assert "PARTITION BY RANGE COLUMNS (`created_year`, `created_month`)" in range_sql
+    assert range_params == ()
+
+    list_sql, list_params = MySQLPartitionByListColumns(
+        dialect=dialect,
+        keys=[Column(dialect, "region"), Column(dialect, "status")],
+        partitions=[
+            PartitionDefinitionExpression(
+                dialect,
+                name="p_active",
+                in_values=[
+                    [_partition_value(dialect, "us"), _partition_value(dialect, "active")],
+                    [_partition_value(dialect, "eu"), _partition_value(dialect, "pending")],
+                ],
+            ),
+        ],
+    ).to_sql()
+    assert "PARTITION BY LIST COLUMNS (`region`, `status`)" in list_sql
+    assert "('us', 'active')" in list_sql or "('us','active')" in list_sql
+    assert list_params == ()
+
+
 def test_extended_partition_maintenance_rejects_invalid_arguments(dialect):
     """Maintenance expressions should reject invalid counts and empty lists."""
     with pytest.raises(ValueError, match="positive integer"):

@@ -9,6 +9,7 @@ count (a table_alter), so the answer is the explicit unsupported state
 from __future__ import annotations
 
 from ....suggestion import PartitionMergeSuggestion, PartitionRequest
+from ....suggestion.definitions import PartitionFallback, PartitionProperty
 from ....suggestion.definitions import partition_property_reports
 from ._common import MySQLPartitionSuggestionBase
 
@@ -26,9 +27,9 @@ class MySQLPartitionMergeSuggestionMixin(MySQLPartitionSuggestionBase):
         )
         return PartitionMergeSuggestion(
             False,
-            alternatives=("COALESCE PARTITION",),
+            alternatives=(PartitionFallback.COALESCE,),
             reason=reason,
             property_reports=partition_property_reports(
-                request.requested, (), {"strategy": reason}
+                request.requested, (), {PartitionProperty.STRATEGY: reason}
             ),
         )

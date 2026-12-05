@@ -1,15 +1,16 @@
 # src/rhosocial/activerecord/backend/impl/mysql/suggestion/partition_table_alter_suggestion.py
 """MySQL's partition table-alter suggestion.
 
-Suggests REMOVE PARTITIONING (the default ``"remove"`` mode), or COALESCE
-PARTITION for HASH/KEY when the request asks for ``"coalesce"`` with a positive
-count. Every mutating chain is gated by the dialect's capability probes; an
-unsupported mode or strategy answers explicit ``False``.
+Suggests REMOVE PARTITIONING (the default ``PartitionMode.REMOVE``), or COALESCE
+PARTITION for HASH/KEY when the request asks for ``PartitionMode.COALESCE`` with
+a positive count. Every mutating chain is gated by the dialect's capability
+probes; an unsupported mode or strategy answers explicit ``False``.
 """
 
 from __future__ import annotations
 
 from ....suggestion import PartitionRequest, PartitionTableAlterSuggestion
+from ....suggestion.definitions import PartitionMode, PartitionProperty
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import (
     MySQLCoalescePartitionExpression,
@@ -19,6 +20,7 @@ from ._common import (
     _HASH,
     _KEY,
     MySQLPartitionSuggestionBase,
+    _mode,
     _word,
 )
 
@@ -42,32 +44,46 @@ class MySQLPartitionTableAlterSuggestionMixin(MySQLPartitionSuggestionBase):
                     request.requested,
                     (),
                     {
-                        "table": reason,
-                        "strategy": (
+                        PartitionProperty.TABLE: reason,
+                        PartitionProperty.STRATEGY: (
                             "strategy was not evaluated because the target table is missing"
                         ),
-                        "count": ("count was not evaluated because the target table is missing"),
+                        PartitionProperty.COUNT: (
+                            "count was not evaluated because the target table is missing"
+                        ),
                     },
                 ),
             )
-        mode = str(request.mode or "remove").strip().lower()
-        if mode == "remove":
+        mode = _mode(request.mode)
+        if mode is PartitionMode.REMOVE:
             if not self.supports_remove_partitioning():
                 # The request's properties are valid; only the capability is missing.
                 return PartitionTableAlterSuggestion(
                     False,
                     reason="this server does not support REMOVE PARTITIONING",
                     property_reports=partition_property_reports(
-                        request.requested, ("table", "strategy", "count", "mode")
+                        request.requested,
+                        (
+                            PartitionProperty.TABLE,
+                            PartitionProperty.STRATEGY,
+                            PartitionProperty.COUNT,
+                            PartitionProperty.MODE,
+                        ),
                     ),
                 )
             return PartitionTableAlterSuggestion(
                 (MySQLRemovePartitioningExpression(self, table),),
                 property_reports=partition_property_reports(
-                    request.requested, ("table", "strategy", "count", "mode")
+                    request.requested,
+                    (
+                        PartitionProperty.TABLE,
+                        PartitionProperty.STRATEGY,
+                        PartitionProperty.COUNT,
+                        PartitionProperty.MODE,
+                    ),
                 ),
             )
-        if mode == "coalesce":
+        if mode is PartitionMode.COALESCE:
             word = _word(request.strategy)
             if word not in _HASH | _KEY:
                 reason = "COALESCE PARTITION shrinks HASH/KEY tables only"
@@ -76,10 +92,10 @@ class MySQLPartitionTableAlterSuggestionMixin(MySQLPartitionSuggestionBase):
                     reason=reason,
                     property_reports=partition_property_reports(
                         request.requested,
-                        ("table", "mode"),
+                        (PartitionProperty.TABLE, PartitionProperty.MODE),
                         {
-                            "strategy": f"{word} is not a HASH/KEY strategy",
-                            "count": (
+                            PartitionProperty.STRATEGY: f"{word} is not a HASH/KEY strategy",
+                            PartitionProperty.COUNT: (
                                 "count was not evaluated because the strategy is unsupported"
                             ),
                         },
@@ -92,8 +108,16 @@ class MySQLPartitionTableAlterSuggestionMixin(MySQLPartitionSuggestionBase):
                     reason=reason,
                     property_reports=partition_property_reports(
                         request.requested,
-                        ("table", "strategy", "mode"),
-                        {"count": "count was not evaluated because the capability is missing"},
+                        (
+                            PartitionProperty.TABLE,
+                            PartitionProperty.STRATEGY,
+                            PartitionProperty.MODE,
+                        ),
+                        {
+                            PartitionProperty.COUNT: (
+                                "count was not evaluated because the capability is missing"
+                            )
+                        },
                     ),
                 )
             count = request.count
@@ -104,23 +128,37 @@ class MySQLPartitionTableAlterSuggestionMixin(MySQLPartitionSuggestionBase):
                     reason=reason,
                     property_reports=partition_property_reports(
                         request.requested,
-                        ("table", "strategy", "mode"),
-                        {"count": reason},
+                        (
+                            PartitionProperty.TABLE,
+                            PartitionProperty.STRATEGY,
+                            PartitionProperty.MODE,
+                        ),
+                        {PartitionProperty.COUNT: reason},
                     ),
                 )
             return PartitionTableAlterSuggestion(
                 (MySQLCoalescePartitionExpression(self, table, count),),
                 property_reports=partition_property_reports(
-                    request.requested, ("table", "strategy", "count", "mode")
+                    request.requested,
+                    (
+                        PartitionProperty.TABLE,
+                        PartitionProperty.STRATEGY,
+                        PartitionProperty.COUNT,
+                        PartitionProperty.MODE,
+                    ),
                 ),
             )
-        reason = f"unknown table-alter mode {mode!r}; expected 'remove' or 'coalesce'"
+        reason = f"unknown table-alter mode {request.mode!r}; expected 'remove' or 'coalesce'"
         return PartitionTableAlterSuggestion(
             False,
             reason=reason,
             property_reports=partition_property_reports(
                 request.requested,
-                ("table", "strategy"),
-                {"count": "count was not evaluated because the mode is not recognised"},
+                (PartitionProperty.TABLE, PartitionProperty.STRATEGY),
+                {
+                    PartitionProperty.COUNT: (
+                        "count was not evaluated because the mode is not recognised"
+                    )
+                },
             ),
         )

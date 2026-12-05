@@ -36,6 +36,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.suggestion import (
     ColumnReorderSuggestion,
+    PartitionFallback,
     PartitionSchemeChangeSuggestion,
     TableConstraintChangeSuggestion,
     TableIndexChangeSuggestion,
@@ -340,6 +341,12 @@ class TestPartitionSchemeChange:
         ):
             answer = dialect.suggest_partition_scheme_change(point)
             _assert_refusal(answer, point)
+            # The mechanisms a refusal points to are the declared kinds.
+            assert all(isinstance(alt, PartitionFallback) for alt in answer.alternatives)
+            assert (
+                PartitionFallback.REBUILD in answer.alternatives
+                or PartitionFallback.MANUAL_MIGRATION in answer.alternatives
+            )
 
     def test_unchanged_scheme_is_absent(self, dialect):
         strategy = PartitionClause(dialect, "HASH", [Column(dialect, "id")])

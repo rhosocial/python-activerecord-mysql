@@ -4,6 +4,11 @@
 No server is needed: the dialect's own formatters render each suggestion's
 expression chain, so these tests verify both the tri-state shape and that the
 returned nodes are real MySQL statements/clauses rather than hand-built SQL.
+
+The vocabularies a request and an answer speak are core's enums
+(``PartitionStrategy``, ``PartitionMode``, ``PartitionProperty``,
+``PartitionFallback``): the tests state them as members, which are str-Enums so
+the historical words keep working underneath.
 """
 
 import dataclasses
@@ -14,19 +19,30 @@ from rhosocial.activerecord.backend.expression import (
     DropTableStatement,
     PartitionByRangeClause,
 )
-from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
+from rhosocial.activerecord.backend.expression.statements import (
+    PartitionDefinitionExpression,
+    SubpartitionDefinitionExpression,
+)
 from rhosocial.activerecord.backend.suggestion import (
     PartitionAddSuggestion,
     PartitionBuildSuggestion,
     PartitionDropSuggestion,
+    PartitionFallback,
     PartitionMergeSuggestion,
+    PartitionMode,
+    PartitionProperty,
     PartitionRequest,
     PartitionRetentionSuggestion,
     PartitionSplitSuggestion,
+    PartitionStrategy,
+    PartitionSubpartition,
     PartitionTableAlterSuggestion,
     PartitionTableDropSuggestion,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import PartitionSuggestionOutcome
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    PartitionSuggestionOutcome,
+    PartitionSuggestionState,
+)
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionAddSuggestionSupport,
     PartitionBuildSuggestionSupport,
@@ -39,6 +55,10 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
 )
 
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
+from rhosocial.activerecord.backend.impl.mysql.expression.query_parts import (
+    MySQLSubpartitionClause,
+    MySQLSubpartitionStrategy,
+)
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import (
     MySQLAddPartitionExpression,
     MySQLCoalescePartitionExpression,
@@ -71,15 +91,15 @@ def dialect():
     return MySQLDialect(version=(8, 0, 0))
 
 
-_STRATEGY_WORDS = (
-    "RANGE",
-    "RANGE COLUMNS",
-    "LIST",
-    "LIST COLUMNS",
-    "HASH",
-    "LINEAR HASH",
-    "KEY",
-    "LINEAR KEY",
+_STRATEGIES = (
+    PartitionStrategy.RANGE,
+    PartitionStrategy.RANGE_COLUMNS,
+    PartitionStrategy.LIST,
+    PartitionStrategy.LIST_COLUMNS,
+    PartitionStrategy.HASH,
+    PartitionStrategy.LINEAR_HASH,
+    PartitionStrategy.KEY,
+    PartitionStrategy.LINEAR_KEY,
 )
 
 _REQUEST_FACTORIES = {
@@ -97,9 +117,9 @@ _REQUEST_FACTORIES = {
 def _strategy(dialect, word):
     """A strategy clause carrying the given MySQL word.
 
-    Core offers only the three base RANGE/LIST/HASH clause classes; MySQL's
-    COLUMNS and LINEAR variants share the same shape, so the clause word is
-    overridden here. The suggestion methods read the word off the clause.
+    An artifact carries the word, so a request read back from one presents a
+    clause rather than a member: the suggestion methods read the word off it
+    through ``.word``. ``PartitionStrategy`` spells every word MySQL does.
     """
     clause = PartitionByRangeClause(dialect, [Column(dialect, "id")])
     clause.method = word
@@ -107,9 +127,9 @@ def _strategy(dialect, word):
     return clause
 
 
-def _request(intent, dialect, word, **fields):
+def _request(intent, dialect, strategy, **fields):
     """Build a PartitionRequest for one lifecycle verb."""
-    return _REQUEST_FACTORIES[intent](_strategy(dialect, word), **fields)
+    return _REQUEST_FACTORIES[intent](strategy, **fields)
 
 
 def _range(dialect, name, bound):
@@ -135,7 +155,9 @@ def test_dialect_satisfies_all_eight_protocols(dialect):
 
 def test_suggestion_values_are_frozen_dataclasses(dialect):
     for name, _protocol, cls in PROTOCOLS:
-        suggestion = getattr(dialect, f"suggest_partition_{name}")(_request(name, dialect, "RANGE"))
+        suggestion = getattr(dialect, f"suggest_partition_{name}")(
+            _request(name, dialect, PartitionStrategy.RANGE)
+        )
         assert isinstance(suggestion, cls)
         assert dataclasses.is_dataclass(suggestion)
         with pytest.raises(dataclasses.FrozenInstanceError):
@@ -146,37 +168,45 @@ def test_build_returns_real_partition_by_clauses(dialect):
     definitions = [_range(dialect, "p0", 100), _range(dialect, "p1", 200)]
     list_definitions = [_list(dialect, "p0", "a"), _list(dialect, "p1", "b")]
     cases = (
-        ("RANGE", definitions, MySQLPartitionByRange),
-        ("RANGE COLUMNS", definitions, MySQLPartitionByRangeColumns),
-        ("LIST", list_definitions, MySQLPartitionByList),
-        ("LIST COLUMNS", list_definitions, MySQLPartitionByListColumns),
+        (PartitionStrategy.RANGE, definitions, MySQLPartitionByRange),
+        (PartitionStrategy.RANGE_COLUMNS, definitions, MySQLPartitionByRangeColumns),
+        (PartitionStrategy.LIST, list_definitions, MySQLPartitionByList),
+        (PartitionStrategy.LIST_COLUMNS, list_definitions, MySQLPartitionByListColumns),
     )
-    for word, partition_definitions, clause_class in cases:
+    for strategy, partition_definitions, clause_class in cases:
         request = _request(
             "build",
             dialect,
-            word,
+            strategy,
             keys=[Column(dialect, "id")],
             definitions=partition_definitions,
-            requested=("strategy", "keys", "definitions"),
+            requested=(
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.DEFINITIONS,
+            ),
         )
         suggestion = dialect.suggest_partition_build(request)
         assert len(suggestion.operations) == 1
         assert isinstance(suggestion.operations[0], clause_class)
         assert "PARTITION BY" in _sql(suggestion.operations)
-    for word, clause_class in (
-        ("HASH", MySQLPartitionByHash),
-        ("LINEAR HASH", MySQLPartitionByHash),
-        ("KEY", MySQLPartitionByKey),
-        ("LINEAR KEY", MySQLPartitionByKey),
+    for strategy, clause_class in (
+        (PartitionStrategy.HASH, MySQLPartitionByHash),
+        (PartitionStrategy.LINEAR_HASH, MySQLPartitionByHash),
+        (PartitionStrategy.KEY, MySQLPartitionByKey),
+        (PartitionStrategy.LINEAR_KEY, MySQLPartitionByKey),
     ):
         request = _request(
             "build",
             dialect,
-            word,
+            strategy,
             keys=[Column(dialect, "id")],
             count=4,
-            requested=("strategy", "keys", "count"),
+            requested=(
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.COUNT,
+            ),
         )
         suggestion = dialect.suggest_partition_build(request)
         assert len(suggestion.operations) == 1
@@ -187,23 +217,59 @@ def test_build_returns_real_partition_by_clauses(dialect):
             _request(
                 "build",
                 dialect,
-                "LINEAR HASH",
+                PartitionStrategy.LINEAR_HASH,
                 keys=[Column(dialect, "id")],
                 count=4,
-                requested=("strategy", "keys", "count"),
+                requested=(
+                    PartitionProperty.STRATEGY,
+                    PartitionProperty.KEYS,
+                    PartitionProperty.COUNT,
+                ),
             )
         ).operations
     )
 
 
+def test_request_strategy_accepts_a_member_or_a_clause_node(dialect):
+    """The member or a clause carrying its word: both land on the same answer."""
+    definitions = [_range(dialect, "p0", 100), _range(dialect, "p1", 200)]
+    request = _request(
+        "build",
+        dialect,
+        _strategy(dialect, "RANGE"),
+        keys=[Column(dialect, "id")],
+        definitions=definitions,
+    )
+    suggestion = dialect.suggest_partition_build(request)
+    assert isinstance(suggestion.operations[0], MySQLPartitionByRange)
+
+
 def test_build_declines_unknown_strategy(dialect):
     suggestion = dialect.suggest_partition_build(
-        PartitionRequest.for_build("SPATIAL", keys=[Column(dialect, "id")], requested=("strategy",))
+        PartitionRequest.for_build(
+            PartitionStrategy.INTERVAL, keys=[Column(dialect, "id")],
+            requested=(PartitionProperty.STRATEGY,),
+        )
     )
     assert suggestion.operations is False
+    # The vocabulary a refusal used to carry in ``alternatives`` now lives in the
+    # reason: alternates are mechanism kinds, and "choose a supported strategy"
+    # is not one of them.
+    assert suggestion.alternatives == ()
+    for word in ("RANGE", "HASH", "LINEAR KEY"):
+        assert word in suggestion.reason
     assert (
         dialect.suggest_partition_build(
-            _request("build", dialect, "RANGE", requested=("strategy", "keys", "definitions"))
+            _request(
+                "build",
+                dialect,
+                PartitionStrategy.RANGE,
+                requested=(
+                    PartitionProperty.STRATEGY,
+                    PartitionProperty.KEYS,
+                    PartitionProperty.DEFINITIONS,
+                ),
+            )
         ).operations
         is False
     )
@@ -211,13 +277,15 @@ def test_build_declines_unknown_strategy(dialect):
 
 def test_table_drop_is_drop_table_statement(dialect):
     suggestion = dialect.suggest_partition_table_drop(
-        _request("table_drop", dialect, "RANGE", table="t")
+        _request("table_drop", dialect, PartitionStrategy.RANGE, table="t")
     )
     assert len(suggestion.operations) == 1
     assert isinstance(suggestion.operations[0], DropTableStatement)
     assert _sql(suggestion.operations).upper().startswith("DROP TABLE")
     assert (
-        dialect.suggest_partition_table_drop(_request("table_drop", dialect, "RANGE")).operations
+        dialect.suggest_partition_table_drop(
+            _request("table_drop", dialect, PartitionStrategy.RANGE)
+        ).operations
         is False
     )
 
@@ -225,7 +293,11 @@ def test_table_drop_is_drop_table_statement(dialect):
 def test_table_alter_remove_and_coalesce(dialect):
     remove = dialect.suggest_partition_table_alter(
         _request(
-            "table_alter", dialect, "RANGE", table="t", requested=("table", "strategy", "count")
+            "table_alter",
+            dialect,
+            PartitionStrategy.RANGE,
+            table="t",
+            requested=(PartitionProperty.TABLE, PartitionProperty.STRATEGY, PartitionProperty.COUNT),
         )
     )
     assert isinstance(remove.operations[0], MySQLRemovePartitioningExpression)
@@ -235,11 +307,11 @@ def test_table_alter_remove_and_coalesce(dialect):
         _request(
             "table_alter",
             dialect,
-            "HASH",
+            PartitionStrategy.HASH,
             table="t",
-            mode="coalesce",
+            mode=PartitionMode.COALESCE,
             count=2,
-            requested=("table", "strategy", "count"),
+            requested=(PartitionProperty.TABLE, PartitionProperty.STRATEGY, PartitionProperty.COUNT),
         )
     )
     assert isinstance(coalesce.operations[0], MySQLCoalescePartitionExpression)
@@ -251,11 +323,11 @@ def test_table_alter_remove_and_coalesce(dialect):
             _request(
                 "table_alter",
                 dialect,
-                "RANGE",
+                PartitionStrategy.RANGE,
                 table="t",
-                mode="coalesce",
+                mode=PartitionMode.COALESCE,
                 count=2,
-                requested=("table", "strategy", "count"),
+                requested=(PartitionProperty.TABLE, PartitionProperty.STRATEGY, PartitionProperty.COUNT),
             )
         ).operations
         is False
@@ -265,10 +337,10 @@ def test_table_alter_remove_and_coalesce(dialect):
             _request(
                 "table_alter",
                 dialect,
-                "HASH",
+                PartitionStrategy.HASH,
                 table="t",
-                mode="coalesce",
-                requested=("table", "strategy", "count"),
+                mode=PartitionMode.COALESCE,
+                requested=(PartitionProperty.TABLE, PartitionProperty.STRATEGY, PartitionProperty.COUNT),
             )
         ).operations
         is False
@@ -280,7 +352,7 @@ def test_add_append_and_reorganize(dialect):
         _request(
             "add",
             dialect,
-            "RANGE",
+            PartitionStrategy.RANGE,
             table="t",
             definitions=[_range(dialect, "p2", 300)],
         )
@@ -291,7 +363,7 @@ def test_add_append_and_reorganize(dialect):
     # for_add carries table/definitions; the reorganize inputs are set directly.
     reorg = dialect.suggest_partition_add(
         dataclasses.replace(
-            _request("add", dialect, "RANGE", table="t"),
+            _request("add", dialect, PartitionStrategy.RANGE, table="t"),
             source="p0",
             target=tuple([_range(dialect, "p0", 50), _range(dialect, "pX", 100)]),
         )
@@ -305,32 +377,52 @@ def test_add_append_and_reorganize(dialect):
             _request(
                 "add",
                 dialect,
-                "HASH",
+                PartitionStrategy.HASH,
                 table="t",
                 definitions=[_range(dialect, "p2", 300)],
             )
         ).operations
         is False
     )
-    assert dialect.suggest_partition_add(_request("add", dialect, "RANGE")).operations is False
+    assert dialect.suggest_partition_add(
+        _request("add", dialect, PartitionStrategy.RANGE),
+    ).operations is False
 
 
 def test_drop_returns_drop_partition_and_tri_state(dialect):
     dropped = dialect.suggest_partition_drop(
-        _request("drop", dialect, "RANGE", table="t", names=["p0", "p1"])
+        _request("drop", dialect, PartitionStrategy.RANGE, table="t", names=["p0", "p1"])
     )
     assert isinstance(dropped.operations[0], MySQLDropPartitionExpression)
     assert "DROP PARTITION" in _sql(dropped.operations)
     assert (
-        dialect.suggest_partition_drop(_request("drop", dialect, "RANGE", table="t")).operations
+        dialect.suggest_partition_drop(
+            _request("drop", dialect, PartitionStrategy.RANGE, table="t")
+        ).operations
         is None
     )
     assert (
         dialect.suggest_partition_drop(
-            _request("drop", dialect, "HASH", table="t", names=["p0"])
+            _request("drop", dialect, PartitionStrategy.HASH, table="t", names=["p0"])
         ).operations
         is False
     )
+
+
+def test_drop_and_merge_point_at_the_coalesce_kind(dialect):
+    """A refusal's ``alternatives`` names a mechanism kind, not SQL text."""
+    suggestion = dialect.suggest_partition_drop(
+        _request("drop", dialect, PartitionStrategy.HASH, table="t", names=["p0"])
+    )
+    assert suggestion.operations is False
+    assert suggestion.alternatives == (PartitionFallback.COALESCE,)
+
+    merge = dialect.suggest_partition_merge(_request("merge", dialect, PartitionStrategy.HASH))
+    assert merge.operations is False
+    assert merge.alternatives == (PartitionFallback.COALESCE,)
+
+    # The historical word keeps working underneath: the member is a str-Enum.
+    assert PartitionFallback.COALESCE == "coalesce"
 
 
 def test_split_uses_reorganize_partition(dialect):
@@ -338,7 +430,7 @@ def test_split_uses_reorganize_partition(dialect):
         _request(
             "split",
             dialect,
-            "RANGE",
+            PartitionStrategy.RANGE,
             table="t",
             source="p0",
             target=[_range(dialect, "p0", 50), _range(dialect, "pX", 100)],
@@ -347,16 +439,23 @@ def test_split_uses_reorganize_partition(dialect):
     assert isinstance(suggestion.operations[0], MySQLReorganizePartitionExpression)
     assert "REORGANIZE PARTITION" in _sql(suggestion.operations)
     assert (
-        dialect.suggest_partition_split(_request("split", dialect, "HASH", table="t")).operations
+        dialect.suggest_partition_split(
+            _request("split", dialect, PartitionStrategy.HASH, table="t")
+        ).operations
         is False
     )
 
 
 def test_merge_is_always_false(dialect):
-    for word in _STRATEGY_WORDS:
+    for strategy in _STRATEGIES:
         assert (
             dialect.suggest_partition_merge(
-                _request("merge", dialect, word, requested=("strategy",))
+                _request(
+                    "merge",
+                    dialect,
+                    strategy,
+                    requested=(PartitionProperty.STRATEGY,),
+                )
             ).operations
             is False
         )
@@ -371,7 +470,7 @@ def test_retention_drops_old_partitions_and_keeps_last(dialect):
     request = _request(
         "retention",
         dialect,
-        "RANGE",
+        PartitionStrategy.RANGE,
         table="t",
         definitions=definitions,
         cutoff=250,
@@ -392,7 +491,7 @@ def test_retention_drops_old_partitions_and_keeps_last(dialect):
             _request(
                 "retention",
                 dialect,
-                "LIST",
+                PartitionStrategy.LIST,
                 table="t",
                 definitions=definitions,
                 cutoff=250,
@@ -407,7 +506,9 @@ def _report_names(suggestion):
 
 
 def _outcome(suggestion):
-    return PartitionSuggestionOutcome("unsupported", property_reports=suggestion.property_reports)
+    return PartitionSuggestionOutcome(
+        PartitionSuggestionState.UNSUPPORTED, property_reports=suggestion.property_reports
+    )
 
 
 def test_refusals_explain_themselves_and_cover_the_requested_properties(dialect):
@@ -416,89 +517,197 @@ def test_refusals_explain_themselves_and_cover_the_requested_properties(dialect)
     cases = (
         (
             "build",
-            "SPATIAL",
+            PartitionStrategy.INTERVAL,
             {"keys": [Column(dialect, "id")]},
-            ("strategy",),
+            (PartitionProperty.STRATEGY,),
         ),
         (
             "build",
-            "RANGE",
+            PartitionStrategy.RANGE,
             {},
-            ("strategy", "keys", "definitions"),
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.DEFINITIONS,
+            ),
         ),
         (
             "build",
-            "HASH",
+            PartitionStrategy.HASH,
             {"keys": [Column(dialect, "id")], "count": 0},
-            ("strategy", "keys", "count"),
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.COUNT,
+            ),
         ),
-        ("build", "HASH", {"count": 4}, ("strategy", "keys", "count")),
-        ("add", "RANGE", {}, ("table", "definitions")),
+        (
+            "build",
+            PartitionStrategy.HASH,
+            {"count": 4},
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.COUNT,
+            ),
+        ),
         (
             "add",
-            "HASH",
-            {"table": "t", "definitions": definitions},
-            ("table", "definitions"),
+            PartitionStrategy.RANGE,
+            {},
+            (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
         ),
-        ("add", "RANGE", {"table": "t"}, ("table", "definitions")),
-        ("drop", "RANGE", {}, ("table", "names")),
-        ("drop", "HASH", {"table": "t", "names": ["p0"]}, ("table", "names")),
-        ("split", "RANGE", {}, ("table", "source", "target")),
-        ("split", "HASH", {"table": "t"}, ("table", "source", "target")),
+        (
+            "add",
+            PartitionStrategy.HASH,
+            {"table": "t", "definitions": definitions},
+            (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
+        ),
+        (
+            "add",
+            PartitionStrategy.RANGE,
+            {"table": "t"},
+            (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
+        ),
+        ("drop", PartitionStrategy.RANGE, {}, (PartitionProperty.TABLE, PartitionProperty.NAMES)),
+        (
+            "drop",
+            PartitionStrategy.HASH,
+            {"table": "t", "names": ["p0"]},
+            (PartitionProperty.TABLE, PartitionProperty.NAMES),
+        ),
         (
             "split",
-            "RANGE",
+            PartitionStrategy.RANGE,
+            {},
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.SOURCE,
+                PartitionProperty.TARGET,
+            ),
+        ),
+        (
+            "split",
+            PartitionStrategy.HASH,
+            {"table": "t"},
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.SOURCE,
+                PartitionProperty.TARGET,
+            ),
+        ),
+        (
+            "split",
+            PartitionStrategy.RANGE,
             {"table": "t", "source": "p0"},
-            ("table", "source", "target"),
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.SOURCE,
+                PartitionProperty.TARGET,
+            ),
         ),
         (
             "split",
-            "RANGE",
+            PartitionStrategy.RANGE,
             {"table": "t", "target": definitions},
-            ("table", "source", "target"),
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.SOURCE,
+                PartitionProperty.TARGET,
+            ),
         ),
         (
             "retention",
-            "LIST",
+            PartitionStrategy.LIST,
             {"table": "t", "definitions": definitions, "cutoff": 100},
-            ("strategy", "cutoff", "definitions", "table"),
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.CUTOFF,
+                PartitionProperty.DEFINITIONS,
+                PartitionProperty.TABLE,
+            ),
         ),
         (
             "retention",
-            "RANGE",
+            PartitionStrategy.RANGE,
             {"table": "t", "definitions": definitions},
-            ("strategy", "cutoff", "definitions", "table"),
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.CUTOFF,
+                PartitionProperty.DEFINITIONS,
+                PartitionProperty.TABLE,
+            ),
         ),
         (
             "retention",
-            "RANGE",
+            PartitionStrategy.RANGE,
             {"table": "t", "cutoff": 100},
-            ("strategy", "cutoff", "definitions", "table"),
-        ),
-        ("table_alter", "RANGE", {}, ("table", "strategy", "count")),
-        (
-            "table_alter",
-            "RANGE",
-            {"table": "t", "mode": "coalesce", "count": 2},
-            ("table", "strategy", "count"),
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.CUTOFF,
+                PartitionProperty.DEFINITIONS,
+                PartitionProperty.TABLE,
+            ),
         ),
         (
             "table_alter",
-            "HASH",
-            {"table": "t", "mode": "coalesce"},
-            ("table", "strategy", "count"),
+            PartitionStrategy.RANGE,
+            {},
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.STRATEGY,
+                PartitionProperty.COUNT,
+            ),
         ),
         (
             "table_alter",
-            "RANGE",
+            PartitionStrategy.RANGE,
+            {
+                "table": "t",
+                "mode": PartitionMode.COALESCE,
+                "count": 2,
+            },
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.STRATEGY,
+                PartitionProperty.COUNT,
+            ),
+        ),
+        (
+            "table_alter",
+            PartitionStrategy.HASH,
+            {"table": "t", "mode": PartitionMode.COALESCE},
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.STRATEGY,
+                PartitionProperty.COUNT,
+            ),
+        ),
+        (
+            "table_alter",
+            PartitionStrategy.RANGE,
             {"table": "t", "mode": "bogus"},
-            ("table", "strategy", "count"),
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.STRATEGY,
+                PartitionProperty.COUNT,
+            ),
         ),
-        ("table_drop", "RANGE", {}, ("table",)),
-        ("merge", "RANGE", {}, ("strategy",)),
+        (
+            "table_alter",
+            PartitionStrategy.RANGE,
+            {"table": "t", "mode": "COALESCE"},
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.STRATEGY,
+                PartitionProperty.COUNT,
+            ),
+        ),
+        ("table_drop", PartitionStrategy.RANGE, {}, (PartitionProperty.TABLE,)),
+        ("merge", PartitionStrategy.RANGE, {}, (PartitionProperty.STRATEGY,)),
     )
-    for name, word, fields, requested in cases:
-        request = _request(name, dialect, word, requested=requested, **fields)
+    for name, strategy, fields, requested in cases:
+        request = _request(name, dialect, strategy, requested=requested, **fields)
         suggestion = getattr(dialect, f"suggest_partition_{name}")(request)
         assert suggestion.operations is False, (name, fields)
         assert suggestion.reason, (name, fields)
@@ -515,51 +724,90 @@ def test_answers_cover_the_properties_they_read(dialect):
     cases = (
         (
             "build",
-            "RANGE",
+            PartitionStrategy.RANGE,
             {"keys": [Column(dialect, "id")], "definitions": definitions},
-            ("strategy", "keys", "definitions"),
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.DEFINITIONS,
+            ),
         ),
         (
             "build",
-            "HASH",
+            PartitionStrategy.HASH,
             {"keys": [Column(dialect, "id")], "count": 4},
-            ("strategy", "keys", "count"),
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.COUNT,
+            ),
         ),
         (
             "add",
-            "RANGE",
+            PartitionStrategy.RANGE,
             {"table": "t", "definitions": definitions},
-            ("table", "definitions"),
+            (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
         ),
-        ("drop", "RANGE", {"table": "t", "names": ["p0"]}, ("table", "names")),
+        (
+            "drop",
+            PartitionStrategy.RANGE,
+            {"table": "t", "names": ["p0"]},
+            (PartitionProperty.TABLE, PartitionProperty.NAMES),
+        ),
         (
             "split",
-            "RANGE",
+            PartitionStrategy.RANGE,
             {"table": "t", "source": "p0", "target": definitions},
-            ("table", "source", "target"),
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.SOURCE,
+                PartitionProperty.TARGET,
+            ),
         ),
         (
             "retention",
-            "RANGE",
+            PartitionStrategy.RANGE,
             {"table": "t", "definitions": definitions, "cutoff": 150},
-            ("strategy", "cutoff", "definitions", "table"),
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.CUTOFF,
+                PartitionProperty.DEFINITIONS,
+                PartitionProperty.TABLE,
+            ),
         ),
-        ("table_drop", "RANGE", {"table": "t"}, ("table",)),
         (
-            "table_alter",
-            "RANGE",
+            "table_drop",
+            PartitionStrategy.RANGE,
             {"table": "t"},
-            ("table", "strategy", "count"),
+            (PartitionProperty.TABLE,),
         ),
         (
             "table_alter",
-            "HASH",
-            {"table": "t", "mode": "coalesce", "count": 2},
-            ("table", "strategy", "count"),
+            PartitionStrategy.RANGE,
+            {"table": "t"},
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.STRATEGY,
+                PartitionProperty.COUNT,
+            ),
+        ),
+        (
+            "table_alter",
+            PartitionStrategy.HASH,
+            {
+                "table": "t",
+                "mode": PartitionMode.COALESCE,
+                "count": 2,
+            },
+            (
+                PartitionProperty.TABLE,
+                PartitionProperty.STRATEGY,
+                PartitionProperty.COUNT,
+            ),
         ),
     )
-    for name, word, fields, requested in cases:
-        request = _request(name, dialect, word, requested=requested, **fields)
+    for name, strategy, fields, requested in cases:
+        request = _request(name, dialect, strategy, requested=requested, **fields)
         suggestion = getattr(dialect, f"suggest_partition_{name}")(request)
         assert suggestion.operations, (name, fields)
         assert _outcome(suggestion).reports_cover(requested), (
@@ -571,25 +819,35 @@ def test_answers_cover_the_properties_they_read(dialect):
     # for_add carries table/definitions; the reorganize inputs are set directly.
     reorg_add = dialect.suggest_partition_add(
         dataclasses.replace(
-            _request("add", dialect, "RANGE", table="t"),
+            _request("add", dialect, PartitionStrategy.RANGE, table="t"),
             source="p0",
             target=tuple(definitions),
         )
     )
     assert reorg_add.operations
-    assert _outcome(reorg_add).reports_cover(("table", "definitions"))
+    assert _outcome(reorg_add).reports_cover((PartitionProperty.TABLE, PartitionProperty.DEFINITIONS))
 
     no_action = (
-        ("drop", "RANGE", {"table": "t"}, ("table", "names")),
+        (
+            "drop",
+            PartitionStrategy.RANGE,
+            {"table": "t"},
+            (PartitionProperty.TABLE, PartitionProperty.NAMES),
+        ),
         (
             "retention",
-            "RANGE",
+            PartitionStrategy.RANGE,
             {"table": "t", "definitions": definitions, "cutoff": 50},
-            ("strategy", "cutoff", "definitions", "table"),
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.CUTOFF,
+                PartitionProperty.DEFINITIONS,
+                PartitionProperty.TABLE,
+            ),
         ),
     )
-    for name, word, fields, requested in no_action:
-        request = _request(name, dialect, word, requested=requested, **fields)
+    for name, strategy, fields, requested in no_action:
+        request = _request(name, dialect, strategy, requested=requested, **fields)
         suggestion = getattr(dialect, f"suggest_partition_{name}")(request)
         assert suggestion.operations is None, (name, fields)
         assert _outcome(suggestion).reports_cover(requested), (
@@ -597,3 +855,306 @@ def test_answers_cover_the_properties_they_read(dialect):
             fields,
             _report_names(suggestion),
         )
+
+
+# --- subpartition requests (S3a) -------------------------------------------
+
+
+def _with_subpartition(request, subpartition):
+    """A frozen request carrying ``subpartition`` (the field an artifact carries)."""
+    return dataclasses.replace(request, subpartition=subpartition)
+
+
+def test_build_appends_a_subpartition_clause_for_range_and_list_parents(dialect):
+    """A declared subpartition renders through the existing clause nodes."""
+    definitions = [_range(dialect, "p0", 100), _range(dialect, "p1", 200)]
+    list_definitions = [_list(dialect, "p0", "a"), _list(dialect, "p1", "b")]
+    cases = (
+        (PartitionStrategy.RANGE, definitions, "PARTITION BY RANGE", MySQLPartitionByRange),
+        (
+            PartitionStrategy.RANGE_COLUMNS,
+            definitions,
+            "PARTITION BY RANGE COLUMNS",
+            MySQLPartitionByRangeColumns,
+        ),
+        (PartitionStrategy.LIST, list_definitions, "PARTITION BY LIST", MySQLPartitionByList),
+        (
+            PartitionStrategy.LIST_COLUMNS,
+            list_definitions,
+            "PARTITION BY LIST COLUMNS",
+            MySQLPartitionByListColumns,
+        ),
+    )
+    for strategy, partition_definitions, clause_word, clause_class in cases:
+        request = _with_subpartition(
+            _request(
+                "build",
+                dialect,
+                strategy,
+                keys=[Column(dialect, "created_at")],
+                definitions=partition_definitions,
+                requested=(
+                    PartitionProperty.STRATEGY,
+                    PartitionProperty.KEYS,
+                    PartitionProperty.DEFINITIONS,
+                    PartitionProperty.COUNT,
+                    PartitionProperty.SUBPARTITION,
+                ),
+            ),
+            PartitionSubpartition(
+                strategy=PartitionStrategy.HASH,
+                keys=("tenant_id",),
+                count=2,
+            ),
+        )
+        suggestion = dialect.suggest_partition_build(request)
+        assert suggestion.operations is not False, (clause_word, _report_names(suggestion))
+        clause = suggestion.operations[0]
+        assert isinstance(clause, clause_class)
+        assert isinstance(clause.subpartition_by, MySQLSubpartitionClause)
+        sql = _sql(suggestion.operations)
+        assert sql.index(clause_word) < sql.index("SUBPARTITION BY HASH")
+        assert "SUBPARTITION BY HASH (`tenant_id`)" in sql
+        assert "SUBPARTITIONS 2" in sql
+        # The subpartition appears between the parent clause and the definitions.
+        assert sql.index("SUBPARTITION BY HASH") < sql.index("PARTITION `p0`")
+        assert _outcome(suggestion).reports_cover(
+            (
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.DEFINITIONS,
+                PartitionProperty.COUNT,
+                PartitionProperty.SUBPARTITION,
+            )
+        )
+        reports = {report.name: report for report in suggestion.property_reports}
+        assert reports[PartitionProperty.SUBPARTITION].honoured
+
+
+def test_build_subpartition_by_key_without_count(dialect):
+    """``SUBPARTITION BY KEY (col)`` with no count leaves SUBPARTITIONS out."""
+    request = _with_subpartition(
+        _request(
+            "build",
+            dialect,
+            PartitionStrategy.LIST,
+            keys=[Column(dialect, "region")],
+            definitions=[_list(dialect, "p0", "a")],
+        ),
+        PartitionSubpartition(
+            strategy=PartitionStrategy.KEY,
+            keys=("tenant_id",),
+        ),
+    )
+    sql = _sql(dialect.suggest_partition_build(request).operations)
+    assert "SUBPARTITION BY KEY (`tenant_id`)" in sql
+    assert "SUBPARTITIONS" not in sql
+
+
+def test_build_subpartition_accepts_the_historic_word_and_case(dialect):
+    """A str-Enum entry: the word or the member, either spelling, same answer."""
+    definitions = [_range(dialect, "p0", 100)]
+    for strategy in ("hash", "HASH", PartitionStrategy.HASH):
+        request = _with_subpartition(
+            _request(
+                "build",
+                dialect,
+                PartitionStrategy.RANGE,
+                keys=[Column(dialect, "id")],
+                definitions=definitions,
+            ),
+            PartitionSubpartition(strategy=strategy, keys=(Column(dialect, "tenant_id"),), count=1),
+        )
+        clause = dialect.suggest_partition_build(request).operations[0]
+        assert clause.subpartition_by.strategy is MySQLSubpartitionStrategy.HASH
+
+
+def test_build_multi_column_parent_keys_render_joined(dialect):
+    """RANGE COLUMNS / LIST COLUMNS keys render as one comma-separated list."""
+    cases = (
+        (
+            PartitionStrategy.RANGE_COLUMNS,
+            [_range(dialect, "p0", 2026)],
+            ("created_year", "created_month"),
+            "PARTITION BY RANGE COLUMNS (`created_year`, `created_month`)",
+        ),
+        (
+            PartitionStrategy.LIST_COLUMNS,
+            [_list(dialect, "p0", "a")],
+            ("region", "status"),
+            "PARTITION BY LIST COLUMNS (`region`, `status`)",
+        ),
+    )
+    for strategy, partition_definitions, columns, clause_sql in cases:
+        keys = [Column(dialect, name) for name in columns]
+        sql = _sql(
+            dialect.suggest_partition_build(
+                _request(
+                    "build",
+                    dialect,
+                    strategy,
+                    keys=keys,
+                    definitions=partition_definitions,
+                )
+            ).operations
+        )
+        assert clause_sql in sql
+
+
+def test_build_subpartition_refusals_name_what_is_wrong(dialect):
+    """Only RANGE/LIST parents on a capable server spell SUBPARTITION BY."""
+    definitions = [_range(dialect, "p0", 100), _range(dialect, "p1", 200)]
+    build = _request(
+        "build",
+        dialect,
+        PartitionStrategy.RANGE,
+        keys=[Column(dialect, "id")],
+        definitions=definitions,
+        requested=(
+            PartitionProperty.STRATEGY,
+            PartitionProperty.KEYS,
+            PartitionProperty.DEFINITIONS,
+            PartitionProperty.SUBPARTITION,
+        ),
+    )
+
+    # A subpartition strategy MySQL does not offer.
+    range_sub = dataclasses.replace(
+        build, subpartition=PartitionSubpartition(strategy=PartitionStrategy.RANGE)
+    )
+    suggestion = dialect.suggest_partition_build(range_sub)
+    assert suggestion.operations is False
+    assert "HASH and KEY" in suggestion.reason
+    assert _outcome(suggestion).reports_cover(
+        (PartitionProperty.STRATEGY, PartitionProperty.SUBPARTITION)
+    )
+
+    # No usable key column (KEY has no default column either).
+    no_keys = dataclasses.replace(
+        build,
+        subpartition=PartitionSubpartition(strategy=PartitionStrategy.HASH),
+    )
+    suggestion = dialect.suggest_partition_build(no_keys)
+    assert suggestion.operations is False
+    assert "key column" in suggestion.reason
+
+    # A non-positive subpartition count.
+    bad_count = dataclasses.replace(
+        build,
+        subpartition=PartitionSubpartition(
+            strategy=PartitionStrategy.HASH, keys=("tenant_id",), count=0
+        ),
+    )
+    suggestion = dialect.suggest_partition_build(bad_count)
+    assert suggestion.operations is False
+    assert "positive integer" in suggestion.reason
+
+    # Explicit subpartition definitions: they ride on each parent partition
+    # definition, which the SUBPARTITION BY template cannot carry.
+    explicit = dataclasses.replace(
+        build,
+        subpartition=PartitionSubpartition(
+            strategy=PartitionStrategy.KEY,
+            keys=("tenant_id",),
+            count=2,
+            definitions=(
+                SubpartitionDefinitionExpression(dialect, "sp0"),
+                SubpartitionDefinitionExpression(dialect, "sp1"),
+            ),
+        ),
+    )
+    suggestion = dialect.suggest_partition_build(explicit)
+    assert suggestion.operations is False
+    assert "partition definition" in suggestion.reason
+
+    # A parent that is not RANGE/LIST: MySQL can only subpartition those.
+    hashed = dataclasses.replace(
+        _request(
+            "build",
+            dialect,
+            PartitionStrategy.HASH,
+            keys=[Column(dialect, "id")],
+            count=4,
+            requested=(
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.COUNT,
+                PartitionProperty.SUBPARTITION,
+            ),
+        ),
+        subpartition=PartitionSubpartition(
+            strategy=PartitionStrategy.HASH, keys=("tenant_id",), count=2
+        ),
+    )
+    suggestion = dialect.suggest_partition_build(hashed)
+    assert suggestion.operations is False
+    assert "RANGE/LIST" in suggestion.reason
+    assert _outcome(suggestion).reports_cover((PartitionProperty.SUBPARTITION,))
+
+    # A KEY parent is an algorithmic one too: no RANGE/LIST parent, no clause.
+    keyed = dataclasses.replace(
+        _request(
+            "build",
+            dialect,
+            PartitionStrategy.KEY,
+            keys=[Column(dialect, "id")],
+            count=4,
+        ),
+        subpartition=PartitionSubpartition(
+            strategy=PartitionStrategy.HASH, keys=("tenant_id",), count=2
+        ),
+    )
+    assert dialect.suggest_partition_build(keyed).operations is False
+
+
+def test_build_subpartition_is_refused_when_the_server_cannot(dialect, monkeypatch):
+    """The capability switch is honoured: no supported-subpartition server."""
+    definitions = [_range(dialect, "p0", 100), _range(dialect, "p1", 200)]
+    request = dataclasses.replace(
+        _request(
+            "build",
+            dialect,
+            PartitionStrategy.RANGE,
+            keys=[Column(dialect, "id")],
+            definitions=definitions,
+            requested=(
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.DEFINITIONS,
+                PartitionProperty.SUBPARTITION,
+            ),
+        ),
+        subpartition=PartitionSubpartition(
+            strategy=PartitionStrategy.HASH, keys=("tenant_id",), count=2
+        ),
+    )
+    monkeypatch.setattr(dialect, "supports_subpartitioning", lambda: False)
+    suggestion = dialect.suggest_partition_build(request)
+    assert suggestion.operations is False
+    assert "does not support subpartitioning" in suggestion.reason
+    # The parent chain stays intact: only the subpartition is refused.
+    reports = {report.name: report for report in suggestion.property_reports}
+    assert reports[PartitionProperty.DEFINITIONS].honoured
+    assert reports[PartitionProperty.SUBPARTITION].reason
+    assert not reports[PartitionProperty.SUBPARTITION].honoured
+
+
+def test_build_without_a_subpartition_is_unchanged(dialect):
+    """The new field is opt-in: requests that omit it answer as before."""
+    definitions = [_range(dialect, "p0", 100), _range(dialect, "p1", 200)]
+    clause = dialect.suggest_partition_build(
+        _request(
+            "build",
+            dialect,
+            PartitionStrategy.RANGE,
+            keys=[Column(dialect, "id")],
+            definitions=definitions,
+            requested=(
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.DEFINITIONS,
+            ),
+        )
+    ).operations[0]
+    assert clause.subpartition_by is None
+    assert "SUBPARTITION" not in _sql((clause,))

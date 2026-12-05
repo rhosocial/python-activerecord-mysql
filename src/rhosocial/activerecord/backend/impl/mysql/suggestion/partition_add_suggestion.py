@@ -9,6 +9,7 @@ growth has no expression node here, so it answers explicit ``False``.
 from __future__ import annotations
 
 from ....suggestion import PartitionAddSuggestion, PartitionRequest
+from ....suggestion.definitions import PartitionProperty
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import (
     MySQLAddPartitionExpression,
@@ -39,8 +40,8 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
                     request.requested,
                     (),
                     {
-                        "table": reason,
-                        "definitions": (
+                        PartitionProperty.TABLE: reason,
+                        PartitionProperty.DEFINITIONS: (
                             "definitions were not evaluated because the target table is missing"
                         ),
                     },
@@ -58,7 +59,9 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    request.requested, ("table",), {"definitions": reason}
+                    request.requested,
+                    (PartitionProperty.TABLE,),
+                    {PartitionProperty.DEFINITIONS: reason},
                 ),
             )
 
@@ -71,14 +74,16 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
                     False,
                     reason=reason,
                     property_reports=partition_property_reports(
-                        request.requested, ("table",), {"definitions": reason}
+                        request.requested,
+                        (PartitionProperty.TABLE,),
+                        {PartitionProperty.DEFINITIONS: reason},
                     ),
                 )
             reorganize = MySQLReorganizePartitionExpression(self, table, str(partition), into)
             return PartitionAddSuggestion(
                 (reorganize,),
                 property_reports=partition_property_reports(
-                    request.requested, ("table", "definitions")
+                    request.requested, (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS)
                 ),
             )
 
@@ -87,7 +92,7 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
             return PartitionAddSuggestion(
                 (MySQLAddPartitionExpression(self, table, definitions),),
                 property_reports=partition_property_reports(
-                    request.requested, ("table", "definitions")
+                    request.requested, (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS)
                 ),
             )
         if not definitions:
@@ -98,6 +103,8 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
             False,
             reason=reason,
             property_reports=partition_property_reports(
-                request.requested, ("table",), {"definitions": reason}
+                request.requested,
+                (PartitionProperty.TABLE,),
+                {PartitionProperty.DEFINITIONS: reason},
             ),
         )

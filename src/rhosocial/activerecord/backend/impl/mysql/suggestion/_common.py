@@ -8,10 +8,11 @@ here: the normalisation/boundary helpers, the supported-strategy words, and
 the plan-reading class methods carried by :class:`MySQLPartitionSuggestionBase`.
 
 The clause/statement nodes come from this backend's ``expression.query_parts.partition``
-module; the suggestion value objects and the generic ``DROP TABLE`` statement
-come from core. Each mixin keeps only its own ``suggest_partition_<x>()``
-method plus that method's dedicated imports. Behaviour is unchanged by the
-split.
+module; the suggestion value objects -- and the closed vocabularies a request and
+an answer speak: ``PartitionStrategy``, ``PartitionMode``, ``PartitionProperty``
+and ``PartitionFallback`` -- come from core. Each mixin keeps only its own
+``suggest_partition_<x>()`` method plus that method's dedicated imports.
+Behaviour is unchanged by the split.
 """
 
 from __future__ import annotations
@@ -25,7 +26,11 @@ from ....expression import Column
 from ....expression.bases import BaseExpression
 from ....expression.objects import Table
 from ....expression.statements import PartitionDefinitionExpression
-from ..expression.query_parts.partition import MySQLPartitionMaxValue
+from ....suggestion.definitions import PartitionMode, PartitionStrategy
+from ..expression.query_parts.partition import (
+    MySQLPartitionMaxValue,
+    MySQLSubpartitionStrategy,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import PartitionByClause
@@ -84,11 +89,21 @@ def _compare(left: Any, right: Any) -> int:
         ) from error
 
 
-_RANGE = frozenset({"RANGE", "RANGE COLUMNS"})
-_LIST = frozenset({"LIST", "LIST COLUMNS"})
-_HASH = frozenset({"HASH", "LINEAR HASH"})
-_KEY = frozenset({"KEY", "LINEAR KEY"})
+# The strategy words this backend spells, grouped by the request shape each
+# family takes. The members -- not free strings -- are the vocabulary: a
+# str-Enum member equals and hashes as the word it carries, so a clause or an
+# artifact still speaking the historical word lands in the same group.
+_RANGE = frozenset({PartitionStrategy.RANGE, PartitionStrategy.RANGE_COLUMNS})
+_LIST = frozenset({PartitionStrategy.LIST, PartitionStrategy.LIST_COLUMNS})
+_HASH = frozenset({PartitionStrategy.HASH, PartitionStrategy.LINEAR_HASH})
+_KEY = frozenset({PartitionStrategy.KEY, PartitionStrategy.LINEAR_KEY})
+_LINEAR = frozenset({PartitionStrategy.LINEAR_HASH, PartitionStrategy.LINEAR_KEY})
 _ALL_STRATEGIES = _RANGE | _LIST | _HASH | _KEY
+
+#: The subpartition words MySQL spells: HASH/KEY and their LINEAR variants.
+#: ``SUBPARTITION BY RANGE``/``LIST`` is not one of them, and a request that
+#: asks for one is refused by name rather than silently downgraded.
+_SUBPARTITION_STRATEGIES = frozenset(member.value for member in MySQLSubpartitionStrategy)
 
 
 def _get(plan: Any, name: str, default: Any = None) -> Any:
@@ -101,12 +116,12 @@ def _get(plan: Any, name: str, default: Any = None) -> Any:
 
 
 def _word(strategy: "PartitionByClause") -> str:
-    """Normalise a strategy clause (or a legacy str Enum) to an upper-case word.
+    """Normalise a strategy (clause node, ``PartitionStrategy`` member or word).
 
     A strategy clause carries its word on ``.word`` (the artifact form) and
-    ``.method`` (what the formatters read). A legacy str Enum instead carries
-    ``.value``; accepting it keeps older callers working while the annotation
-    moves to the expression node.
+    ``.method`` (what the formatters read). A ``PartitionStrategy`` member
+    instead carries ``.value``; accepting the member and the word it spells
+    keeps an artifact round-tripping without carrying an enum object.
     """
     value = getattr(strategy, "word", None)
     if value is None:
@@ -114,6 +129,28 @@ def _word(strategy: "PartitionByClause") -> str:
     if value is None:
         value = getattr(strategy, "value", strategy)
     return str(value).strip().upper()
+
+
+def _mode(mode: Any) -> Optional[PartitionMode]:
+    """The declared table-alter mode, or ``None`` when the value names none.
+
+    ``None`` means the request did not choose, which is the default ``REMOVE``.
+    The entry stays wide: the member, the word it spells, and a word with stray
+    case or padding all land on the same member -- a table-alter mode is a word
+    the enum already names, not a new one. A value the vocabulary does not name
+    is ``None``, which the caller reports as an unknown mode instead of
+    guessing one.
+    """
+    if mode is None:
+        return PartitionMode.REMOVE
+    if isinstance(mode, PartitionMode):
+        return mode
+    if isinstance(mode, str):
+        try:
+            return PartitionMode(mode.strip().lower())
+        except ValueError:
+            return None
+    return None
 
 
 class MySQLPartitionSuggestionBase:

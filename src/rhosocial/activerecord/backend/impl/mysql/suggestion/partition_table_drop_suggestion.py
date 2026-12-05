@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from ....expression import DropTableStatement
 from ....suggestion import PartitionRequest, PartitionTableDropSuggestion
+from ....suggestion.definitions import PartitionProperty
 from ....suggestion.definitions import partition_property_reports
 from ._common import MySQLPartitionSuggestionBase
 
@@ -30,10 +31,12 @@ class MySQLPartitionTableDropSuggestionMixin(MySQLPartitionSuggestionBase):
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    request.requested, (), {"table": reason}
+                    request.requested, (), {PartitionProperty.TABLE: reason}
                 ),
             )
         return PartitionTableDropSuggestion(
             (DropTableStatement(self, table),),
-            property_reports=partition_property_reports(request.requested, ("table",)),
+            property_reports=partition_property_reports(
+                request.requested, (PartitionProperty.TABLE,)
+            ),
         )

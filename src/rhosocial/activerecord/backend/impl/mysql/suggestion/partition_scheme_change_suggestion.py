@@ -19,7 +19,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from ....suggestion import PartitionRequest, PartitionSchemeChangeSuggestion
+from ....suggestion import PartitionMode, PartitionRequest, PartitionSchemeChangeSuggestion
+from ....suggestion.definitions import PartitionFallback
 from ._change_projection import partition_strategy
 from ._change_refusal import refuse
 
@@ -27,7 +28,10 @@ __all__ = ["MySQLPartitionSchemeChangeSuggestionMixin"]
 
 _REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
 
-_REBUILD = ("rebuild the table", "manual migration")
+#: The mechanisms a refusal can still point to. The kinds are the vocabulary;
+#: the spelling an operator reads stays in ``reason``.
+_REBUILD = (PartitionFallback.REBUILD, PartitionFallback.MANUAL_MIGRATION)
+_MANUAL = (PartitionFallback.MANUAL_MIGRATION,)
 
 
 class MySQLPartitionSchemeChangeSuggestionMixin:
@@ -40,8 +44,9 @@ class MySQLPartitionSchemeChangeSuggestionMixin:
 
         ``None`` means the old and new projections agree. A partitioned table
         becoming unpartitioned delegates to ``suggest_partition_table_alter``
-        with mode ``"remove"``. An unreadable old strategy, a table gaining
-        partitioning, or a scheme-to-scheme change answers explicit ``False``.
+        with mode ``PartitionMode.REMOVE``. An unreadable old strategy, a table
+        gaining partitioning, or a scheme-to-scheme change answers explicit
+        ``False``.
         """
         old, new = point.old_partition, point.new_partition
         if old == new:
@@ -90,7 +95,7 @@ class MySQLPartitionSchemeChangeSuggestionMixin:
                 honoured=honoured,
                 reasons=reasons,
                 reason=reason,
-                alternatives=("manual migration",),
+                alternatives=_MANUAL,
             )
         if new is not None:
             reason = (
@@ -124,7 +129,7 @@ class MySQLPartitionSchemeChangeSuggestionMixin:
             PartitionRequest.for_table_alter(
                 strategy,
                 table=point.table_name,
-                mode="remove",
+                mode=PartitionMode.REMOVE,
             )
         )
         return replace(point, operations=answer.operations)

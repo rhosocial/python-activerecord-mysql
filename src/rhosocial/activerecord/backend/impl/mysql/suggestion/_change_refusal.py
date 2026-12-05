@@ -33,6 +33,11 @@ def refuse(
     ``honoured`` lists the requested properties the decision could use; every
     other requested property is reported as not honoured with its entry from
     ``reasons``. The judgement itself is already decided by the caller.
+
+    ``alternatives`` names a mechanism that can still do the job. The change
+    points whose value object types it as ``Tuple[PartitionFallback, ...]`` (the
+    partition scheme change) pass enum members; the members are ``str``-Enums,
+    so the shared entry accepts them without knowing which point called.
     """
     return replace(
         point,

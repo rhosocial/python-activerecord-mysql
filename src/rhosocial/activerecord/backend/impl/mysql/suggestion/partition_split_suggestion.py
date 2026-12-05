@@ -8,7 +8,10 @@ a request missing the partition or its replacements, answers explicit ``False``.
 
 from __future__ import annotations
 
+from typing import Dict
+
 from ....suggestion import PartitionRequest, PartitionSplitSuggestion
+from ....suggestion.definitions import PartitionProperty
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import MySQLReorganizePartitionExpression
 from ._common import (
@@ -36,9 +39,13 @@ class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
                     request.requested,
                     (),
                     {
-                        "table": reason,
-                        "source": ("source was not evaluated because the target table is missing"),
-                        "target": ("target was not evaluated because the target table is missing"),
+                        PartitionProperty.TABLE: reason,
+                        PartitionProperty.SOURCE: (
+                            "source was not evaluated because the target table is missing"
+                        ),
+                        PartitionProperty.TARGET: (
+                            "target was not evaluated because the target table is missing"
+                        ),
                     },
                 ),
             )
@@ -52,28 +59,37 @@ class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
                 reason=reason,
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("table",),
-                    {"source": reason, "target": reason},
+                    (PartitionProperty.TABLE,),
+                    {
+                        PartitionProperty.SOURCE: reason,
+                        PartitionProperty.TARGET: reason,
+                    },
                 ),
             )
         partition = request.source
         into = self._suggestion_definitions(request, "target")
         if not partition or not into or not self.supports_reorganize_partition():
-            reasons = {}
-            honoured = ["table"]
+            reasons: Dict[str, str] = {}
+            honoured = [PartitionProperty.TABLE]
             if partition:
-                honoured.append("source")
+                honoured.append(PartitionProperty.SOURCE)
             else:
-                reasons["source"] = "no source partition was named in the plan"
+                reasons[PartitionProperty.SOURCE] = "no source partition was named in the plan"
             if into:
-                honoured.append("target")
+                honoured.append(PartitionProperty.TARGET)
             else:
-                reasons["target"] = "no replacement definitions were supplied in 'into'"
+                reasons[PartitionProperty.TARGET] = (
+                    "no replacement definitions were supplied in 'into'"
+                )
             if partition and into:
                 # The request supplied both endpoints; only the capability can fail here.
-                reasons["source"] = "this server does not support REORGANIZE PARTITION"
-                reasons["target"] = "this server does not support REORGANIZE PARTITION"
-                honoured = ["table"]
+                reasons[PartitionProperty.SOURCE] = (
+                    "this server does not support REORGANIZE PARTITION"
+                )
+                reasons[PartitionProperty.TARGET] = (
+                    "this server does not support REORGANIZE PARTITION"
+                )
+                honoured = [PartitionProperty.TABLE]
             return PartitionSplitSuggestion(
                 False,
                 reason="; ".join(reasons.values()),
@@ -83,6 +99,11 @@ class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
         return PartitionSplitSuggestion(
             (reorganize,),
             property_reports=partition_property_reports(
-                request.requested, ("table", "source", "target")
+                request.requested,
+                (
+                    PartitionProperty.TABLE,
+                    PartitionProperty.SOURCE,
+                    PartitionProperty.TARGET,
+                ),
             ),
         )

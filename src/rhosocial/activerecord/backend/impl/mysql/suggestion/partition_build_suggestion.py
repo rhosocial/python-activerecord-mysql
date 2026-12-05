@@ -2,16 +2,21 @@
 """MySQL's partition build suggestion.
 
 Suggests the inline ``PARTITION BY`` clause for CREATE TABLE as a real chain of
-this backend's clause nodes. RANGE/LIST need keys and definitions; HASH/KEY take
-a partition count (KEY may have no keys). An unknown strategy or an incomplete
-request answers explicit ``False``.
+this backend's clause nodes. RANGE/LIST need keys and definitions and may carry a
+``SUBPARTITION BY`` clause when the request declares one (``request.subpartition``,
+a ``PartitionSubpartition``); HASH/KEY take a partition count (KEY may have no
+keys). An unknown strategy, an incomplete request, or a subpartition this server
+cannot spell answers explicit ``False`` naming what is wrong.
 """
 
 from __future__ import annotations
 
+from typing import Dict, Union
+
 from ....expression.bases import BaseExpression
 from ....suggestion import PartitionBuildSuggestion, PartitionRequest
-from ....suggestion.definitions import partition_property_reports
+from ....suggestion.definitions import PartitionProperty, PartitionStrategy
+from ....suggestion.definitions import PartitionSubpartition, partition_property_reports
 from ..expression.query_parts.partition import (
     MySQLPartitionByHash,
     MySQLPartitionByKey,
@@ -19,28 +24,42 @@ from ..expression.query_parts.partition import (
     MySQLPartitionByListColumns,
     MySQLPartitionByRange,
     MySQLPartitionByRangeColumns,
+    MySQLSubpartitionClause,
+    MySQLSubpartitionStrategy,
 )
 from ._common import (
     _ALL_STRATEGIES,
     _HASH,
+    _LINEAR,
     _LIST,
     _RANGE,
+    _SUBPARTITION_STRATEGIES,
     MySQLPartitionSuggestionBase,
     _word,
 )
 
 __all__ = ["MySQLPartitionBuildSuggestionMixin"]
 
+#: The words this backend spells, in the order its DDL writes them. The
+#: vocabulary a refusal names, now that ``alternatives`` carries fallback kinds
+#: rather than strategy words.
 _SUPPORTED_STRATEGIES = (
-    "RANGE",
-    "RANGE COLUMNS",
-    "LIST",
-    "LIST COLUMNS",
-    "HASH",
-    "LINEAR HASH",
-    "KEY",
-    "LINEAR KEY",
+    PartitionStrategy.RANGE.value,
+    PartitionStrategy.RANGE_COLUMNS.value,
+    PartitionStrategy.LIST.value,
+    PartitionStrategy.LIST_COLUMNS.value,
+    PartitionStrategy.HASH.value,
+    PartitionStrategy.LINEAR_HASH.value,
+    PartitionStrategy.KEY.value,
+    PartitionStrategy.LINEAR_KEY.value,
 )
+
+_CLAUSE_CLASSES = {
+    PartitionStrategy.RANGE.value: MySQLPartitionByRange,
+    PartitionStrategy.RANGE_COLUMNS.value: MySQLPartitionByRangeColumns,
+    PartitionStrategy.LIST.value: MySQLPartitionByList,
+    PartitionStrategy.LIST_COLUMNS.value: MySQLPartitionByListColumns,
+}
 
 
 class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
@@ -50,13 +69,15 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
         """Suggest the inline ``PARTITION BY`` clause for CREATE TABLE."""
         word = _word(request.strategy)
         if word not in _ALL_STRATEGIES:
-            reason = f"{word or 'the given'} is not a MySQL partition strategy"
+            reason = (
+                f"{word or 'the given'} is not a MySQL partition strategy; this backend "
+                f"spells {', '.join(_SUPPORTED_STRATEGIES)}"
+            )
             return PartitionBuildSuggestion(
                 False,
-                alternatives=_SUPPORTED_STRATEGIES,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    request.requested, (), {"strategy": reason}
+                    request.requested, (), {PartitionProperty.STRATEGY: reason}
                 ),
             )
 
@@ -64,16 +85,18 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
             keys = self._suggestion_keys(request)
             definitions = self._suggestion_definitions(request)
             if not keys or not definitions:
-                reasons = {}
-                honoured = ["strategy"]
+                reasons: Dict[str, str] = {}
+                honoured = [PartitionProperty.STRATEGY]
                 if keys:
-                    honoured.append("keys")
+                    honoured.append(PartitionProperty.KEYS)
                 else:
-                    reasons["keys"] = "no partitioning keys were supplied"
+                    reasons[PartitionProperty.KEYS] = "no partitioning keys were supplied"
                 if definitions:
-                    honoured.append("definitions")
+                    honoured.append(PartitionProperty.DEFINITIONS)
                 else:
-                    reasons["definitions"] = "no partition definitions were supplied"
+                    reasons[PartitionProperty.DEFINITIONS] = (
+                        "no partition definitions were supplied"
+                    )
                 return PartitionBuildSuggestion(
                     False,
                     reason="; ".join(reasons.values()),
@@ -81,22 +104,35 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
                         request.requested, honoured, reasons
                     ),
                 )
-            clause_class = {
-                "RANGE": MySQLPartitionByRange,
-                "RANGE COLUMNS": MySQLPartitionByRangeColumns,
-                "LIST": MySQLPartitionByList,
-                "LIST COLUMNS": MySQLPartitionByListColumns,
-            }[word]
-            clause = clause_class(
+            honoured = [
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.DEFINITIONS,
+            ]
+            subpartition_by = None
+            if request.subpartition is not None:
+                built = self._subpartition_by(request.subpartition)
+                if isinstance(built, str):
+                    return PartitionBuildSuggestion(
+                        False,
+                        reason=built,
+                        property_reports=partition_property_reports(
+                            request.requested,
+                            honoured,
+                            {PartitionProperty.SUBPARTITION: built},
+                        ),
+                    )
+                subpartition_by = built
+                honoured.append(PartitionProperty.SUBPARTITION)
+            clause: BaseExpression = _CLAUSE_CLASSES[word](
                 self,
                 keys,
                 partitions=definitions,
+                subpartition_by=subpartition_by,
             )
             return PartitionBuildSuggestion(
                 (clause,),
-                property_reports=partition_property_reports(
-                    request.requested, ("strategy", "keys", "definitions")
-                ),
+                property_reports=partition_property_reports(request.requested, honoured),
             )
 
         count = request.count
@@ -107,14 +143,16 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
                 reason=reason,
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("strategy",),
+                    (PartitionProperty.STRATEGY,),
                     {
-                        "count": reason,
-                        "keys": "keys were not evaluated because the count is invalid",
+                        PartitionProperty.COUNT: reason,
+                        PartitionProperty.KEYS: (
+                            "keys were not evaluated because the count is invalid"
+                        ),
                     },
                 ),
             )
-        linear = word in {"LINEAR HASH", "LINEAR KEY"}
+        linear = word in _LINEAR
         if word in _HASH:
             keys = self._suggestion_keys(request)
             if not keys:
@@ -124,11 +162,11 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
                     reason=reason,
                     property_reports=partition_property_reports(
                         request.requested,
-                        ("strategy", "count"),
-                        {"keys": reason},
+                        (PartitionProperty.STRATEGY, PartitionProperty.COUNT),
+                        {PartitionProperty.KEYS: reason},
                     ),
                 )
-            clause: BaseExpression = MySQLPartitionByHash(
+            clause = MySQLPartitionByHash(
                 self,
                 keys,
                 partitions_count=count,
@@ -142,9 +180,73 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
                 partitions_count=count,
                 linear=linear,
             )
+        # HASH/KEY parents honour no definitions: a count names the layout.
+        algorithm_honoured = (
+            PartitionProperty.STRATEGY,
+            PartitionProperty.KEYS,
+            PartitionProperty.COUNT,
+        )
+        if request.subpartition is not None:
+            reason = (
+                f"MySQL can only subpartition RANGE/LIST parents; a {word} parent "
+                "cannot carry a SUBPARTITION BY clause"
+            )
+            return PartitionBuildSuggestion(
+                False,
+                reason=reason,
+                property_reports=partition_property_reports(
+                    request.requested,
+                    algorithm_honoured,
+                    {PartitionProperty.SUBPARTITION: reason},
+                ),
+            )
         return PartitionBuildSuggestion(
             (clause,),
-            property_reports=partition_property_reports(
-                request.requested, ("strategy", "keys", "count")
-            ),
+            property_reports=partition_property_reports(request.requested, algorithm_honoured),
+        )
+
+    def _subpartition_by(
+        self, subpartition: PartitionSubpartition
+    ) -> Union[MySQLSubpartitionClause, str]:
+        """Build the ``SUBPARTITION BY`` node, or the reason there is none.
+
+        MySQL subpartitions with HASH/KEY only, and ``SUBPARTITION BY KEY``
+        names its column explicitly -- unlike ``PARTITION BY KEY`` it has no
+        default -- so every unusable declaration is answered with a reason
+        naming its own cause, never a silently omitted clause.
+
+        Returns:
+            The clause node to append to the parent partition clause, or a
+            refusal reason when this server cannot spell the declaration.
+        """
+        if not self.supports_subpartitioning():
+            return "this server does not support subpartitioning"
+        word = _word(subpartition.strategy)
+        if word not in _SUBPARTITION_STRATEGIES:
+            return (
+                f"{word or 'the given'} is not a MySQL subpartition strategy; "
+                "MySQL and MariaDB support only HASH and KEY subpartitioning"
+            )
+        keys = self._suggestion_keys(subpartition)
+        if not keys:
+            return "SUBPARTITION BY HASH/KEY needs at least one usable key column"
+        if len(keys) > 1:
+            return (
+                "this backend's SUBPARTITION BY node spans a single expression; "
+                f"{len(keys)} keys were supplied"
+            )
+        count = subpartition.count
+        if count is not None and (not isinstance(count, int) or count <= 0):
+            return f"subpartitions count must be a positive integer, got {count!r}"
+        if subpartition.definitions:
+            return (
+                "explicit subpartition definitions ride on each partition definition "
+                "(its own subpartitions); the SUBPARTITION BY template cannot carry "
+                "them"
+            )
+        return MySQLSubpartitionClause(
+            self,
+            MySQLSubpartitionStrategy(word),
+            expression=keys[0],
+            count=count,
         )

@@ -9,7 +9,8 @@ MERGE PARTITION, so that suggestion is always declined.
 
 Nothing here connects to a database: each suggestion takes one
 ``PartitionRequest`` and its operations are printed straight from
-``expr.to_sql()``.
+``expr.to_sql()``. The request's closed vocabularies are core's enums
+(``PartitionStrategy``, ``PartitionMode``), whose members are str-Enums.
 
 Run from the repository root with ``PYTHONPATH=src``:
 
@@ -18,38 +19,34 @@ Run from the repository root with ``PYTHONPATH=src``:
 
 import dataclasses
 
-from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
 from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import (
     MySQLPartitionValue,
 )
-from rhosocial.activerecord.backend.suggestion import PartitionRequest
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionMode,
+    PartitionProperty,
+    PartitionRequest,
+    PartitionStrategy,
+)
 
 DIALECT = MySQLDialect(version=(8, 0, 0))
 TABLE = "orders"
 
 
-def _strategy(word: str) -> PartitionByRangeClause:
-    """A strategy clause carrying the given MySQL word."""
-    clause = PartitionByRangeClause(DIALECT, [Column(DIALECT, "id")])
-    clause.method = word
-    clause.word = word
-    return clause
-
-
-def _range(name: str, bound: int) -> PartitionDefinitionExpression:
+def _range(name, bound):
     return PartitionDefinitionExpression(
         DIALECT, name=name, less_than=[MySQLPartitionValue(DIALECT, bound)]
     )
 
 
-def _show(title: str, suggestion: object) -> None:
+def _show(title, suggestion):
     """Print a suggestion's operations; SQL text comes only from to_sql()."""
     print(f"\n== {title} ==")
     operations = suggestion.operations  # type: ignore[attr-defined]
     if operations is False:
-        print("   <declined: MySQL has no such mechanism for this request/strategy>")
+        print(f"   <declined: {suggestion.reason}>")  # type: ignore[attr-defined]
         return
     if operations is None:
         print("   <no-op: nothing needs doing>")
@@ -58,7 +55,7 @@ def _show(title: str, suggestion: object) -> None:
         print("  ", expr.to_sql()[0])
 
 
-def main() -> None:
+def main():
     d = DIALECT
     ranges = [_range("p0", 100), _range("p1", 200), _range("p2", 300)]
 
@@ -67,7 +64,7 @@ def main() -> None:
         "add (append above the maximum)",
         d.suggest_partition_add(
             PartitionRequest.for_add(
-                _strategy("RANGE"), table=TABLE, definitions=[_range("p3", 400)]
+                PartitionStrategy.RANGE, table=TABLE, definitions=[_range("p3", 400)]
             )
         ),
     )
@@ -78,8 +75,12 @@ def main() -> None:
         "add (reorganize inside a range)",
         d.suggest_partition_add(
             dataclasses.replace(
-                PartitionRequest.for_add(_strategy("RANGE"), table=TABLE),
-                requested=("table", "source", "target"),
+                PartitionRequest.for_add(PartitionStrategy.RANGE, table=TABLE),
+                requested=(
+                    PartitionProperty.TABLE,
+                    PartitionProperty.SOURCE,
+                    PartitionProperty.TARGET,
+                ),
                 source="p0",
                 target=(_range("p0", 50), _range("pX", 100)),
             )
@@ -90,7 +91,9 @@ def main() -> None:
     _show(
         "drop (named partitions)",
         d.suggest_partition_drop(
-            PartitionRequest.for_drop(_strategy("RANGE"), table=TABLE, names=["p0", "p1"])
+            PartitionRequest.for_drop(
+                PartitionStrategy.RANGE, table=TABLE, names=["p0", "p1"]
+            )
         ),
     )
 
@@ -99,7 +102,7 @@ def main() -> None:
         "retention (cutoff=250 keeps p2)",
         d.suggest_partition_retention(
             PartitionRequest.for_retention(
-                _strategy("RANGE"), table=TABLE, definitions=ranges, cutoff=250
+                PartitionStrategy.RANGE, table=TABLE, definitions=ranges, cutoff=250
             )
         ),
     )
@@ -107,7 +110,7 @@ def main() -> None:
         "retention (all old -> newest kept)",
         d.suggest_partition_retention(
             PartitionRequest.for_retention(
-                _strategy("RANGE"), table=TABLE, definitions=ranges, cutoff=300
+                PartitionStrategy.RANGE, table=TABLE, definitions=ranges, cutoff=300
             )
         ),
     )
@@ -115,7 +118,7 @@ def main() -> None:
         "retention (nothing old -> no-op)",
         d.suggest_partition_retention(
             PartitionRequest.for_retention(
-                _strategy("RANGE"), table=TABLE, definitions=ranges, cutoff=50
+                PartitionStrategy.RANGE, table=TABLE, definitions=ranges, cutoff=50
             )
         ),
     )
@@ -125,7 +128,7 @@ def main() -> None:
         "split (reorganize p0)",
         d.suggest_partition_split(
             PartitionRequest.for_split(
-                _strategy("RANGE"),
+                PartitionStrategy.RANGE,
                 table=TABLE,
                 source="p0",
                 target=[_range("p0", 50), _range("pX", 100)],
@@ -137,14 +140,17 @@ def main() -> None:
     _show(
         "table_alter (remove partitioning)",
         d.suggest_partition_table_alter(
-            PartitionRequest.for_table_alter(_strategy("RANGE"), table=TABLE)
+            PartitionRequest.for_table_alter(PartitionStrategy.RANGE, table=TABLE)
         ),
     )
     _show(
         "table_alter (coalesce HASH by 2)",
         d.suggest_partition_table_alter(
             PartitionRequest.for_table_alter(
-                _strategy("HASH"), table=TABLE, mode="coalesce", count=2
+                PartitionStrategy.HASH,
+                table=TABLE,
+                mode=PartitionMode.COALESCE,
+                count=2,
             )
         ),
     )
@@ -153,32 +159,36 @@ def main() -> None:
     _show(
         "table_drop",
         d.suggest_partition_table_drop(
-            PartitionRequest.for_table_drop(_strategy("RANGE"), table=TABLE)
+            PartitionRequest.for_table_drop(PartitionStrategy.RANGE, table=TABLE)
         ),
     )
 
     # MERGE: MySQL has no MERGE PARTITION -- always declined.
     _show(
         "merge (always declined)",
-        d.suggest_partition_merge(PartitionRequest.for_merge(_strategy("RANGE"))),
+        d.suggest_partition_merge(PartitionRequest.for_merge(PartitionStrategy.RANGE)),
     )
 
     # A few declined/no-op paths for completeness.
     _show(
         "drop without names (no-op)",
-        d.suggest_partition_drop(PartitionRequest.for_drop(_strategy("RANGE"), table=TABLE)),
+        d.suggest_partition_drop(
+            PartitionRequest.for_drop(PartitionStrategy.RANGE, table=TABLE)
+        ),
     )
     _show(
         "drop on HASH (declined)",
         d.suggest_partition_drop(
-            PartitionRequest.for_drop(_strategy("HASH"), table=TABLE, names=["p0"])
+            PartitionRequest.for_drop(
+                PartitionStrategy.HASH, table=TABLE, names=["p0"]
+            )
         ),
     )
     _show(
         "add on HASH (declined)",
         d.suggest_partition_add(
             PartitionRequest.for_add(
-                _strategy("HASH"), table=TABLE, definitions=[_range("p3", 400)]
+                PartitionStrategy.HASH, table=TABLE, definitions=[_range("p3", 400)]
             )
         ),
     )

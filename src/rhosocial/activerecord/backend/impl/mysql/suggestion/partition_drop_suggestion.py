@@ -9,6 +9,7 @@ explicit ``False``; a request naming no partitions answers ``None``.
 from __future__ import annotations
 
 from ....suggestion import PartitionDropSuggestion, PartitionRequest
+from ....suggestion.definitions import PartitionFallback, PartitionProperty
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import MySQLDropPartitionExpression
 from ._common import (
@@ -36,23 +37,27 @@ class MySQLPartitionDropSuggestionMixin(MySQLPartitionSuggestionBase):
                     request.requested,
                     (),
                     {
-                        "table": reason,
-                        "names": ("names were not evaluated because the target table is missing"),
+                        PartitionProperty.TABLE: reason,
+                        PartitionProperty.NAMES: (
+                            "names were not evaluated because the target table is missing"
+                        ),
                     },
                 ),
             )
         if _word(request.strategy) not in _RANGE | _LIST:
             # HASH/KEY shrink via COALESCE PARTITION (table_alter), not DROP PARTITION.
             reason = (
-                f"{_word(request.strategy)} partitions shrink via COALESCE PARTITION (table_alter), "
-                "not DROP PARTITION"
+                f"{_word(request.strategy)} partitions shrink via COALESCE PARTITION "
+                "(table_alter), not DROP PARTITION"
             )
             return PartitionDropSuggestion(
                 False,
-                alternatives=("COALESCE PARTITION",),
+                alternatives=(PartitionFallback.COALESCE,),
                 reason=reason,
                 property_reports=partition_property_reports(
-                    request.requested, ("table",), {"names": reason}
+                    request.requested,
+                    (PartitionProperty.TABLE,),
+                    {PartitionProperty.NAMES: reason},
                 ),
             )
         raw = request.names or None
@@ -63,8 +68,8 @@ class MySQLPartitionDropSuggestionMixin(MySQLPartitionSuggestionBase):
                 None,
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("table",),
-                    {"names": "no partition names were supplied"},
+                    (PartitionProperty.TABLE,),
+                    {PartitionProperty.NAMES: "no partition names were supplied"},
                 ),
             )
         if not self.supports_drop_partition():
@@ -73,11 +78,15 @@ class MySQLPartitionDropSuggestionMixin(MySQLPartitionSuggestionBase):
                 False,
                 reason=reason,
                 property_reports=partition_property_reports(
-                    request.requested, ("table",), {"names": reason}
+                    request.requested,
+                    (PartitionProperty.TABLE,),
+                    {PartitionProperty.NAMES: reason},
                 ),
             )
         names = [str(name) for name in raw]
         return PartitionDropSuggestion(
             (MySQLDropPartitionExpression(self, table, names),),
-            property_reports=partition_property_reports(request.requested, ("table", "names")),
+            property_reports=partition_property_reports(
+                request.requested, (PartitionProperty.TABLE, PartitionProperty.NAMES)
+            ),
         )

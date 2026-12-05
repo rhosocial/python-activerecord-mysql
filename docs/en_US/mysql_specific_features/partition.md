@@ -69,15 +69,20 @@ A caller describes the target layout in one `PartitionRequest` -- a frozen value
 with named fields such as `table`, `keys`, `definitions`, `names`, `source`,
 `target`, `cutoff`, `count` and `mode`.  The `PartitionRequest.for_<verb>()`
 constructors fill the fields a lifecycle verb needs, and the dialect turns that
-request into real MySQL statement chains:
+request into real MySQL statement chains.  Every closed vocabulary the request and
+the answers speak is a core enum: `strategy` is a `PartitionStrategy`, `mode` a
+`PartitionMode`, `requested` (the properties to be reported) a tuple of
+`PartitionProperty`, and a refusal's `alternatives` a tuple of
+`PartitionFallback` -- mechanism kinds, not SQL text.  The members are
+`str`-Enums, so a caller that still writes the historical word keeps working.
 
 ```python
-from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
+from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import MySQLPartitionValue
-from rhosocial.activerecord.backend.suggestion import PartitionRequest
+from rhosocial.activerecord.backend.suggestion import PartitionMode, PartitionRequest, PartitionStrategy
 
-strategy = PartitionByRangeClause(dialect, [Column(dialect, "id")])
+strategy = PartitionStrategy.RANGE
 definitions = [
     PartitionDefinitionExpression(dialect, "p2026", less_than=[MySQLPartitionValue(dialect, "2027-01-01")]),
     PartitionDefinitionExpression(dialect, "p2027", less_than=[MySQLPartitionValue(dialect, "2028-01-01")]),
@@ -129,6 +134,41 @@ see [Database Introspection](introspection.md) for the full probe table.
 MySQL supports subpartitioning only with `HASH` and `KEY` (and their `LINEAR`
 variants).  `SUBPARTITION BY RANGE` or `LIST` raises `UnsupportedFeatureError`
 instead of being silently downgraded.
+
+The `build` suggestion accepts the subpartition declaration as
+`request.subpartition` -- a `PartitionSubpartition` carrying `strategy`, `keys`,
+`count` and `definitions`.  When one is declared, `suggest_partition_build`
+appends a real `MySQLSubpartitionClause` to the parent RANGE/LIST clause, so the
+rendered CREATE TABLE carries `SUBPARTITION BY ...` between the parent clause and
+the partition definitions:
+
+```python
+from rhosocial.activerecord.backend.suggestion import PartitionRequest, PartitionStrategy, PartitionSubpartition
+
+build = dialect.suggest_partition_build(
+    PartitionRequest.for_build(
+        PartitionStrategy.RANGE,
+        keys=[Column(dialect, "created_at")],
+        definitions=ranges,
+        subpartition=PartitionSubpartition(
+            strategy=PartitionStrategy.HASH,
+            keys=("tenant_id",),
+            count=2,
+        ),
+    )
+)
+# PARTITION BY RANGE (`created_at`)
+#   SUBPARTITION BY HASH (`tenant_id`) SUBPARTITIONS 2
+#   (PARTITION p0 VALUES LESS THAN 100, PARTITION p1 VALUES LESS THAN 200)
+```
+
+The same contract as everywhere else applies: only a RANGE/LIST parent on a server
+where `supports_subpartitioning()` is `True` can carry the clause, and every
+other case is an explicit `False` whose `reason` names what is wrong -- a parent
+that is not RANGE/LIST, a subpartition strategy that is not HASH/KEY, a missing
+subpartition key, a non-positive count, or a declaration this server cannot spell.
+`PartitionSubpartition.definitions` (explicit subpartition names) is refused for
+the same reason: MySQL spells explicit subpartitions per parent partition.
 
 ```python
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import (

@@ -114,15 +114,19 @@ MySQL 不提供独立的分区维护辅助类。分区 DDL 通过后端的**分�
 调用方把目标布局描述为一个 `PartitionRequest` —— 一个冻结值，带 `table`、
 `keys`、`definitions`、`names`、`source`、`target`、`cutoff`、`count`、
 `mode` 等具名字段。`PartitionRequest.for_<verb>()` 构造器按生命周期动词填充
-所需字段，dialect 把该请求转成真实的 MySQL 语句链：
+所需字段，dialect 把该请求转成真实的 MySQL 语句链。请求与应答中的每一组封闭
+词汇都是核心库的枚举：`strategy` 是 `PartitionStrategy`，`mode` 是
+`PartitionMode`，`requested`（要报告的属性）是 `PartitionProperty` 元组，拒绝时的
+`alternatives` 是 `PartitionFallback` 元组 —— 机制种类，而非 SQL 文本。这些成员
+都是 `str` 枚举，因此仍写历史单词字面量的调用方不受影响。
 
 ```python
-from rhosocial.activerecord.backend.expression import Column, PartitionByRangeClause
+from rhosocial.activerecord.backend.expression import Column
 from rhosocial.activerecord.backend.expression.statements import PartitionDefinitionExpression
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import MySQLPartitionValue
-from rhosocial.activerecord.backend.suggestion import PartitionRequest
+from rhosocial.activerecord.backend.suggestion import PartitionMode, PartitionRequest, PartitionStrategy
 
-strategy = PartitionByRangeClause(dialect, [Column(dialect, "id")])
+strategy = PartitionStrategy.RANGE
 definitions = [
     PartitionDefinitionExpression(dialect, "p2026", less_than=[MySQLPartitionValue(dialect, "2027-01-01")]),
     PartitionDefinitionExpression(dialect, "p2027", less_than=[MySQLPartitionValue(dialect, "2028-01-01")]),
@@ -168,6 +172,38 @@ if dialect.supports_partition_metadata_introspection():
 
 MySQL 只支持 `HASH` 与 `KEY`（及其 `LINEAR` 变体）子分区。
 `SUBPARTITION BY RANGE` 或 `LIST` 会抛出 `UnsupportedFeatureError`，不会静默降级。
+
+`build` 建议通过 `request.subpartition`（一个带 `strategy`、`keys`、`count`、
+`definitions` 的 `PartitionSubpartition`）接收子分区声明。声明存在时，
+`suggest_partition_build` 会把一个真实的 `MySQLSubpartitionClause` 追加到父
+RANGE/LIST 子句上，渲染出的 CREATE TABLE 在父子句与分区定义之间携带
+`SUBPARTITION BY ...`：
+
+```python
+from rhosocial.activerecord.backend.suggestion import PartitionRequest, PartitionStrategy, PartitionSubpartition
+
+build = dialect.suggest_partition_build(
+    PartitionRequest.for_build(
+        PartitionStrategy.RANGE,
+        keys=[Column(dialect, "created_at")],
+        definitions=ranges,
+        subpartition=PartitionSubpartition(
+            strategy=PartitionStrategy.HASH,
+            keys=("tenant_id",),
+            count=2,
+        ),
+    )
+)
+# PARTITION BY RANGE (`created_at`)
+#   SUBPARTITION BY HASH (`tenant_id`) SUBPARTITIONS 2
+#   (PARTITION p0 VALUES LESS THAN 100, PARTITION p1 VALUES LESS THAN 200)
+```
+
+其它情形与其他拒答一致：只有 RANGE/LIST 父分区、且 `supports_subpartitioning()`
+为 `True` 时才能携带该子句，其余情况一律显式 `False`，其 `reason` 指出问题所在 ——
+父分区不是 RANGE/LIST、子分区策略不是 HASH/KEY、缺少子分区键、count 非正数，
+或服务端无法拼写该声明。`PartitionSubpartition.definitions`（显式子分区名称）同样
+被拒绝：MySQL 的显式子分区按父分区逐个声明。
 
 ```python
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition import (

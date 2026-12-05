@@ -10,9 +10,10 @@ nothing needs dropping.
 
 from __future__ import annotations
 
-from typing import List
+from typing import Dict, List
 
 from ....suggestion import PartitionRequest, PartitionRetentionSuggestion
+from ....suggestion.definitions import PartitionProperty
 from ....suggestion.definitions import partition_property_reports
 from ..expression.query_parts.partition import MySQLDropPartitionExpression
 from ._common import (
@@ -39,18 +40,22 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
         table = self._suggestion_table(request)
         word = _word(request.strategy)
         if table is None or word not in _RANGE:
-            reasons = {}
+            reasons: Dict[str, str] = {}
             honoured = []
             if word in _RANGE:
-                honoured.append("strategy")
+                honoured.append(PartitionProperty.STRATEGY)
             else:
-                reasons["strategy"] = f"retention applies to RANGE partitions only, not {word}"
+                reasons[PartitionProperty.STRATEGY] = (
+                    f"retention applies to RANGE partitions only, not {word}"
+                )
             if table is None:
-                reasons["table"] = "no target table was named in the plan"
+                reasons[PartitionProperty.TABLE] = "no target table was named in the plan"
             else:
-                honoured.append("table")
-            reasons["cutoff"] = "cutoff was not evaluated because the plan cannot be answered"
-            reasons["definitions"] = (
+                honoured.append(PartitionProperty.TABLE)
+            reasons[PartitionProperty.CUTOFF] = (
+                "cutoff was not evaluated because the plan cannot be answered"
+            )
+            reasons[PartitionProperty.DEFINITIONS] = (
                 "definitions were not evaluated because the plan cannot be answered"
             )
             return PartitionRetentionSuggestion(
@@ -62,15 +67,15 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
         cutoff = request.cutoff
         if not definitions or cutoff is None:
             reasons = {}
-            honoured = ["strategy", "table"]
+            honoured = [PartitionProperty.STRATEGY, PartitionProperty.TABLE]
             if cutoff is None:
-                reasons["cutoff"] = "no cutoff was supplied"
+                reasons[PartitionProperty.CUTOFF] = "no cutoff was supplied"
             else:
-                honoured.append("cutoff")
+                honoured.append(PartitionProperty.CUTOFF)
             if not definitions:
-                reasons["definitions"] = "no partition definitions were supplied"
+                reasons[PartitionProperty.DEFINITIONS] = "no partition definitions were supplied"
             else:
-                honoured.append("definitions")
+                honoured.append(PartitionProperty.DEFINITIONS)
             return PartitionRetentionSuggestion(
                 False,
                 reason="; ".join(reasons.values()),
@@ -82,7 +87,13 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
                 False,
                 reason="this server does not support DROP PARTITION",
                 property_reports=partition_property_reports(
-                    request.requested, ("strategy", "cutoff", "definitions", "table")
+                    request.requested,
+                    (
+                        PartitionProperty.STRATEGY,
+                        PartitionProperty.CUTOFF,
+                        PartitionProperty.DEFINITIONS,
+                        PartitionProperty.TABLE,
+                    ),
                 ),
             )
 
@@ -97,8 +108,12 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
                         reason=reason,
                         property_reports=partition_property_reports(
                             request.requested,
-                            ("strategy", "cutoff", "table"),
-                            {"definitions": reason},
+                            (
+                                PartitionProperty.STRATEGY,
+                                PartitionProperty.CUTOFF,
+                                PartitionProperty.TABLE,
+                            ),
+                            {PartitionProperty.DEFINITIONS: reason},
                         ),
                     )
                 bound = _upper_bound_value(definition)
@@ -113,8 +128,12 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
                 reason=reason,
                 property_reports=partition_property_reports(
                     request.requested,
-                    ("strategy", "definitions", "table"),
-                    {"cutoff": reason},
+                    (
+                        PartitionProperty.STRATEGY,
+                        PartitionProperty.DEFINITIONS,
+                        PartitionProperty.TABLE,
+                    ),
+                    {PartitionProperty.CUTOFF: reason},
                 ),
             )
 
@@ -122,7 +141,13 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
             return PartitionRetentionSuggestion(
                 None,
                 property_reports=partition_property_reports(
-                    request.requested, ("strategy", "cutoff", "definitions", "table")
+                    request.requested,
+                    (
+                        PartitionProperty.STRATEGY,
+                        PartitionProperty.CUTOFF,
+                        PartitionProperty.DEFINITIONS,
+                        PartitionProperty.TABLE,
+                    ),
                 ),
             )
         if len(candidates) == len(definitions):
@@ -132,13 +157,25 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
                 return PartitionRetentionSuggestion(
                     None,
                     property_reports=partition_property_reports(
-                        request.requested, ("strategy", "cutoff", "definitions", "table")
+                        request.requested,
+                        (
+                            PartitionProperty.STRATEGY,
+                            PartitionProperty.CUTOFF,
+                            PartitionProperty.DEFINITIONS,
+                            PartitionProperty.TABLE,
+                        ),
                     ),
                 )
         drop = MySQLDropPartitionExpression(self, table, candidates)
         return PartitionRetentionSuggestion(
             (drop,),
             property_reports=partition_property_reports(
-                request.requested, ("strategy", "cutoff", "definitions", "table")
+                request.requested,
+                (
+                    PartitionProperty.STRATEGY,
+                    PartitionProperty.CUTOFF,
+                    PartitionProperty.DEFINITIONS,
+                    PartitionProperty.TABLE,
+                ),
             ),
         )
