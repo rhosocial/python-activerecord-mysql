@@ -230,11 +230,6 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
         keys = self._suggestion_keys(subpartition)
         if not keys:
             return "SUBPARTITION BY HASH/KEY needs at least one usable key column"
-        if len(keys) > 1:
-            return (
-                "this backend's SUBPARTITION BY node spans a single expression; "
-                f"{len(keys)} keys were supplied"
-            )
         count = subpartition.count
         if count is not None and (not isinstance(count, int) or count <= 0):
             return f"subpartitions count must be a positive integer, got {count!r}"
@@ -247,6 +242,6 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
         return MySQLSubpartitionClause(
             self,
             MySQLSubpartitionStrategy(word),
-            expression=keys[0],
+            keys=keys,
             count=count,
         )

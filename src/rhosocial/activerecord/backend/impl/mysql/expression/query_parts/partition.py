@@ -88,8 +88,10 @@ class MySQLSubpartitionClause(BaseExpression):
     Raises:
         ValueError: if strategy is not a MySQLSubpartitionStrategy word.
         UnsupportedFeatureError: if strategy names RANGE or LIST subpartitioning.
-        ValueError: if ``expression`` is missing; MySQL requires a column list
-            for every SUBPARTITION BY HASH/KEY form, including LINEAR variants.
+        ValueError: if neither ``expression`` nor ``keys`` is supplied; MySQL
+            requires a column list for every SUBPARTITION BY HASH/KEY form,
+            including LINEAR variants.
+        TypeError: if a supplied key is not a ``BaseExpression``.
         ValueError: if count is provided but is not a positive integer.
     """
 
@@ -99,6 +101,7 @@ class MySQLSubpartitionClause(BaseExpression):
         strategy: MySQLSubpartitionStrategy,
         *,
         expression: Optional[BaseExpression] = None,
+        keys: Optional[Sequence[BaseExpression]] = None,
         count: Optional[int] = None,
         definitions: Optional[Sequence[SubpartitionDefinitionExpression]] = None,
     ):
@@ -109,14 +112,22 @@ class MySQLSubpartitionClause(BaseExpression):
         # name is refused here, where the caller can still see which
         # strategy was meant.
         self.strategy = _normalize_subpartition_strategy(dialect, strategy)
-        if expression is None:
+        collected = list(keys) if keys is not None else ([expression] if expression is not None else [])
+        if not collected:
             raise ValueError(
                 "SUBPARTITION BY %s requires an expression (column list)"
                 % self.strategy.value
             )
+        for item in collected:
+            if not isinstance(item, BaseExpression):
+                raise TypeError(
+                    "SUBPARTITION BY keys must be BaseExpression instances, "
+                    f"got {type(item).__name__}"
+                )
         if count is not None and (not isinstance(count, int) or count <= 0):
             raise ValueError("count must be a positive integer when provided")
-        self.expression = expression
+        self.keys = tuple(collected)
+        self.expression = self.keys[0]
         self.count = count
         self.definitions = list(definitions) if definitions else None
 

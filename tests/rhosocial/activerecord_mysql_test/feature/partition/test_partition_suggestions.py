@@ -931,6 +931,49 @@ def test_build_appends_a_subpartition_clause_for_range_and_list_parents(dialect)
         assert reports[PartitionProperty.SUBPARTITION].honoured
 
 
+def test_build_subpartition_renders_a_multi_key_column_list(dialect):
+    """``SUBPARTITION BY HASH (a, b)`` spells the whole column list."""
+    request = _with_subpartition(
+        _request(
+            "build",
+            dialect,
+            PartitionStrategy.RANGE,
+            keys=[Column(dialect, "created_at")],
+            definitions=[_range(dialect, "p0", 100)],
+            requested=(
+                PartitionProperty.STRATEGY,
+                PartitionProperty.KEYS,
+                PartitionProperty.DEFINITIONS,
+                PartitionProperty.SUBPARTITION,
+            ),
+        ),
+        PartitionSubpartition(
+            strategy=PartitionStrategy.HASH,
+            keys=("tenant_id", "region_id"),
+            count=4,
+        ),
+    )
+    suggestion = dialect.suggest_partition_build(request)
+    assert suggestion.operations is not False
+    clause = suggestion.operations[0]
+    rendered_keys = clause.subpartition_by.keys
+    assert len(rendered_keys) == 2
+    assert [key.name for key in rendered_keys] == ["tenant_id", "region_id"]
+    sql = _sql(suggestion.operations)
+    assert "SUBPARTITION BY HASH (`tenant_id`, `region_id`)" in sql
+    assert "SUBPARTITIONS 4" in sql
+
+
+def test_build_subpartition_rejects_a_non_expression_key(dialect):
+    """A key that is not an expression is refused at the node, not rendered."""
+    with pytest.raises(TypeError):
+        MySQLSubpartitionClause(
+            dialect,
+            MySQLSubpartitionStrategy.HASH,
+            keys=("tenant_id",),
+        )
+
+
 def test_build_subpartition_by_key_without_count(dialect):
     """``SUBPARTITION BY KEY (col)`` with no count leaves SUBPARTITIONS out."""
     request = _with_subpartition(

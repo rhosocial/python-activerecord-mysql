@@ -578,6 +578,8 @@ class MySQLPartitionMixin:
             UnsupportedFeatureError: if subpartitioning is not supported.
             TypeError: if strategy is not a supported subpartition strategy.
         """
+        # All declared keys are rendered as one column list: MySQL spells
+        # ``SUBPARTITION BY HASH (a, b)`` exactly like ``PARTITION BY KEY (a, b)``.
         if not self.supports_subpartitioning():
             raise UnsupportedFeatureError(self.name, "subpartitioning")
 
@@ -586,11 +588,12 @@ class MySQLPartitionMixin:
             raise TypeError(f"Unsupported subpartition strategy: {strategy}")
 
         params: List[Any] = []
-        key_str = ""
-        if expr.expression is not None:
-            key_sql, key_params = expr.expression.to_sql()
-            key_str = f" ({key_sql})"
+        key_parts: List[str] = []
+        for key in expr.keys:
+            key_sql, key_params = key.to_sql()
+            key_parts.append(key_sql)
             params.extend(key_params)
+        key_str = f" ({', '.join(key_parts)})" if key_parts else ""
 
         sql = f" SUBPARTITION BY {strategy}{key_str}"
         if expr.count is not None:
