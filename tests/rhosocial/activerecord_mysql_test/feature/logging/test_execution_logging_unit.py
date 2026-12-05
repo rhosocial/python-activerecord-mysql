@@ -98,6 +98,7 @@ from rhosocial.activerecord.backend.impl.mysql.mixins import (  # noqa: E402
 from rhosocial.activerecord.backend.transaction import (  # noqa: E402
     IsolationLevel,
     IsolationLevelError,
+    UnsupportedIsolationLevelError,
 )
 from rhosocial.activerecord.logging.redaction import SensitiveValue  # noqa: E402
 
@@ -417,6 +418,22 @@ class TestTransactionIsolationGuard:
 
         assert manager.isolation_level is IsolationLevel.READ_COMMITTED
         assert any("Isolation level set to" in message for message in caplog.messages)
+
+    def test_setter_accepts_a_claimed_level(self):
+        backend = make_backend()
+        backend.transaction_manager.isolation_level = IsolationLevel.SERIALIZABLE
+
+        assert backend.transaction_manager.isolation_level is IsolationLevel.SERIALIZABLE
+
+    def test_setter_refuses_snapshot_and_keeps_level(self):
+        backend = make_backend()
+        manager = backend.transaction_manager
+        manager.isolation_level = IsolationLevel.READ_COMMITTED
+
+        with pytest.raises(UnsupportedIsolationLevelError):
+            manager.isolation_level = IsolationLevel.SNAPSHOT
+
+        assert manager.isolation_level is IsolationLevel.READ_COMMITTED
 
     @pytest.mark.asyncio
     async def test_async_setter_rejects_change_while_active(self):

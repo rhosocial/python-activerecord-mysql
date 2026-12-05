@@ -34,7 +34,10 @@ class MySQLTransactionMixin:
     @isolation_level.setter
     def isolation_level(self, level: Optional[IsolationLevel]):
         """Set transaction isolation level."""
-        from rhosocial.activerecord.backend.transaction import IsolationLevelError
+        from rhosocial.activerecord.backend.transaction import (
+            IsolationLevelError,
+            UnsupportedIsolationLevelError,
+        )
 
         self.log(logging.DEBUG, f"Setting isolation level to {level}")
         if self.is_active:
@@ -42,9 +45,14 @@ class MySQLTransactionMixin:
             raise IsolationLevelError("Cannot change isolation level during active transaction")
 
         if level is not None and level not in self._ISOLATION_LEVELS:
-            error_msg = f"Unsupported isolation level: {level}"
-            self.log(logging.DEBUG, error_msg)
-            raise IsolationLevelError(error_msg)
+            self.log(logging.DEBUG, f"Unsupported isolation level: {level}")
+            backend_name = getattr(getattr(self, "dialect", None), "name", None) or getattr(
+                self, "name", type(self).__name__
+            )
+            raise UnsupportedIsolationLevelError(
+                getattr(level, "name", str(level)),
+                backend_name,
+            )
 
         self._isolation_level = level
         self.log(logging.DEBUG, f"Isolation level set to {level}")
@@ -63,6 +71,17 @@ class MySQLTransactionMixin:
     def supports_transaction_mode(self) -> bool:
         """MySQL supports READ ONLY transactions (5.6.5+)."""
         return self.version_at_least((5, 6, 5))
+
+    def supports_isolation_level(self, level: IsolationLevel) -> bool:
+        """Whether the server accepts *level* in ``SET TRANSACTION``.
+
+        All four SQL levels are accepted at every version measured (5.6.51,
+        5.7.44, 8.0.46, 9.7.4), so no version gate is needed. ``SNAPSHOT`` is
+        not a MySQL spelling: ``SET TRANSACTION ISOLATION LEVEL SNAPSHOT`` is
+        rejected as a syntax error (1064/42000) on all four, so it is not
+        claimed.
+        """
+        return level in self._ISOLATION_LEVELS
 
     def supports_isolation_level_in_begin(self) -> bool:
         """MySQL does not support isolation level in START TRANSACTION."""
