@@ -24,13 +24,16 @@ from ....expression.objects import Table
 from ....expression.statements.ddl_alter import AlterTableStatement, ModifyColumnAction
 from ....expression.statements.ddl_table import ColumnDefinition
 from ....suggestion import ColumnReorderSuggestion
+from ....suggestion.definitions import ChangePointFallback
 from ._change_refusal import refuse
 
 __all__ = ["MySQLColumnReorderSuggestionMixin"]
 
 _REQUESTED = ("table_name", "old_fields", "new_fields")
 
-_REBUILD = ("rebuild the table", "manual migration")
+#: The mechanisms a refusal can still point to. The kinds are the vocabulary;
+#: the spelling an operator reads stays in ``reason``.
+_REBUILD = (ChangePointFallback.REBUILD, ChangePointFallback.MIGRATION)
 
 
 class MySQLColumnReorderSuggestionMixin:

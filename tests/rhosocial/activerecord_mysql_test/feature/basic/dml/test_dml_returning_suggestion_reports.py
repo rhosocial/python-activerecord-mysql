@@ -3,6 +3,7 @@
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     FollowUpKeySource,
     ObjectKind,
@@ -44,7 +45,9 @@ def test_a_view_reports_only_the_kind_it_refused():
     _assert_reports(plan)
     assert plan.state == "absent"
     assert plan.reason
-    assert plan.alternatives
+    # The kind, not the words: the words survive in the reason.
+    assert plan.alternatives == (DMLReturningFallback.WRITABLE_OBJECT,)
+    assert "underlying table" in plan.reason
     assert [report.name for report in plan.property_reports if report.honoured] == ["object_kind"]
 
 
@@ -55,7 +58,13 @@ def test_a_keyless_insert_explains_why_nothing_comes_back():
     assert plan.mechanism is ReturningMechanism.NONE
     assert plan.state == "absent"
     assert plan.reason
-    assert plan.alternatives
+    assert plan.alternatives == (
+        DMLReturningFallback.SUPPLY_KEY,
+        DMLReturningFallback.FOLLOW_UP_READ,
+    )
+    # The routes the two kinds name keep their prose in the reason.
+    assert "LAST_INSERT_ID" in plan.reason
+    assert "follow-up SELECT" in plan.reason
 
 
 def test_valued_answers_carry_all_six_reports():

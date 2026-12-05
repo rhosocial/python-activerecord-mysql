@@ -35,6 +35,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
 from rhosocial.activerecord.backend.suggestion import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
     PartitionFallback,
     PartitionSchemeChangeSuggestion,
@@ -99,12 +100,23 @@ _REQUESTED = {
 }
 
 
+#: The closed vocabulary each point types its ``alternatives`` against.
+_FALLBACK = {
+    ColumnReorderSuggestion: ChangePointFallback,
+    TableConstraintChangeSuggestion: ChangePointFallback,
+    TableIndexChangeSuggestion: ChangePointFallback,
+    PartitionSchemeChangeSuggestion: PartitionFallback,
+}
+
+
 def _assert_refusal(answer, point):
     """A ``False`` answer explains itself and reports every requested property."""
     _assert_frozen_answer(answer, point, "unaddressable")
     assert answer.operations is False
     assert answer.reason
+    # A mechanism kind from the point family's closed vocabulary, never prose.
     assert answer.alternatives
+    assert all(isinstance(alt, _FALLBACK[type(point)]) for alt in answer.alternatives)
     assert {report.name for report in answer.property_reports} == set(_REQUESTED[type(point)])
     for report in answer.property_reports:
         if report.honoured:
@@ -141,6 +153,11 @@ class TestColumnReorder:
         _assert_refusal(answer, point)
         assert answer.table_name == point.table_name
         assert answer.new_order == point.new_order
+        # The kinds a refusal points at are the declared vocabulary, not prose.
+        assert answer.alternatives == (
+            ChangePointFallback.REBUILD,
+            ChangePointFallback.MIGRATION,
+        )
         # The incoming point is untouched: the answer is a new frozen value.
         assert point.operations is None
 
@@ -182,6 +199,7 @@ class TestTableConstraintChange:
         )
         answer = dialect.suggest_table_constraint_change(point)
         _assert_refusal(answer, point)
+        assert answer.alternatives == (ChangePointFallback.MIGRATION,)
 
     def test_add_chain_from_live_node_renders(self, dialect):
         constraint = TableConstraint(
@@ -306,6 +324,17 @@ class TestTableIndexChange:
         ):
             answer = dialect.suggest_table_index_change(point)
             _assert_refusal(answer, point)
+            assert answer.alternatives == (
+                ChangePointFallback.REBUILD,
+                ChangePointFallback.MIGRATION,
+            )
+
+    def test_an_unidentifiable_name_is_a_named_manual_migration(self, dialect):
+        """A projection the reader cannot name refuses without inventing a name."""
+        point = TableIndexChangeSuggestion(table_name="events", new_indexes=({"columns": ["b"]},))
+        answer = dialect.suggest_table_index_change(point)
+        _assert_refusal(answer, point)
+        assert answer.alternatives == (ChangePointFallback.MIGRATION,)
 
     def test_unchanged_point_is_absent(self, dialect):
         point = TableIndexChangeSuggestion(table_name="events")
@@ -500,6 +529,10 @@ class TestEnrichedConstraintChange:
         ):
             answer = dialect.suggest_table_constraint_change(point)
             _assert_refusal(answer, point)
+            assert answer.alternatives == (ChangePointFallback.MIGRATION,)
+            if point.old_constraint_declarations:
+                # A PRIMARY KEY drop: the spelling it needs stays in the words.
+                assert "DROP PRIMARY KEY" in answer.reason
 
     def test_same_name_redefinition_is_drop_then_add(self, dialect):
         old = TableConstraint(dialect, branch=TableUniqueConstraint(dialect, ["a"]), name="uq_a")
@@ -572,6 +605,10 @@ class TestEnrichedIndexChange:
             point = TableIndexChangeSuggestion(table_name="events", new_index_declarations=(index,))
             answer = dialect.suggest_table_index_change(point)
             _assert_refusal(answer, point)
+            assert answer.alternatives == (
+                ChangePointFallback.REBUILD,
+                ChangePointFallback.MIGRATION,
+            )
 
     def test_unchanged_live_declarations_are_absent(self, dialect):
         point = TableIndexChangeSuggestion(

@@ -40,6 +40,7 @@ from ....expression.statements.ddl_table import (
     TableUniqueConstraint,
 )
 from ....suggestion import TableConstraintChangeSuggestion
+from ....suggestion.definitions import ChangePointFallback
 from ._change_projection import constraint_info, fingerprint
 from ._change_refusal import refuse
 
@@ -51,7 +52,10 @@ _REQUESTED = (
     "new_constraint_declarations",
 )
 
-_REBUILD = ("rebuild the table", "manual migration")
+#: The mechanisms a refusal can still point to. The kinds are the vocabulary;
+#: the spelling an operator reads stays in ``reason``.
+_REBUILD = (ChangePointFallback.REBUILD, ChangePointFallback.MIGRATION)
+_MANUAL = (ChangePointFallback.MIGRATION,)
 
 _ADDABLE = frozenset(
     {
@@ -168,7 +172,7 @@ class MySQLTableConstraintChangeSuggestionMixin:
                 honoured=honoured,
                 reasons=reasons,
                 reason=reason,
-                alternatives=("manual migration",),
+                alternatives=_MANUAL,
             )
         old_map: Dict[str, Tuple[Optional[type], Optional[TableConstraint], object, str]] = {
             entry[0]: entry[1:] for entry in old_entries
@@ -186,21 +190,20 @@ class MySQLTableConstraintChangeSuggestionMixin:
                 if kind is TablePrimaryKeyConstraint:
                     reason = (
                         f"constraint {name!r} is a primary key, which DROP CONSTRAINT "
-                        "does not address"
+                        "does not address; drop it with DROP PRIMARY KEY in a manual "
+                        "migration"
                     )
-                    alternatives = ("manual migration using DROP PRIMARY KEY",)
                 else:
                     reason = (
                         f"constraint {name!r} cannot be identified as a kind DROP "
                         "CONSTRAINT addresses"
                     )
-                    alternatives = ("manual migration",)
                 return refuse(
                     point,
                     requested=_REQUESTED,
                     honoured=_REQUESTED,
                     reason=reason,
-                    alternatives=alternatives,
+                    alternatives=_MANUAL,
                 )
             drops.append(DropTableConstraintAction(self, name))
         for name, (kind, live, fp, source) in new_map.items():
@@ -235,7 +238,7 @@ class MySQLTableConstraintChangeSuggestionMixin:
                     requested=_REQUESTED,
                     honoured=_REQUESTED,
                     reason=reason,
-                    alternatives=("manual migration",),
+                    alternatives=_MANUAL,
                 )
             if previous is not None:
                 # Redefinition: only a name droppable by name can be recreated.
@@ -249,7 +252,7 @@ class MySQLTableConstraintChangeSuggestionMixin:
                         requested=_REQUESTED,
                         honoured=_REQUESTED,
                         reason=reason,
-                        alternatives=("manual migration",),
+                        alternatives=_MANUAL,
                     )
                 drops.append(DropTableConstraintAction(self, name))
             adds.append(AddTableConstraintAction(self, live))

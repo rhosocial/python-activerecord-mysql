@@ -34,10 +34,11 @@ def refuse(
     other requested property is reported as not honoured with its entry from
     ``reasons``. The judgement itself is already decided by the caller.
 
-    ``alternatives`` names a mechanism that can still do the job. The change
-    points whose value object types it as ``Tuple[PartitionFallback, ...]`` (the
-    partition scheme change) pass enum members; the members are ``str``-Enums,
-    so the shared entry accepts them without knowing which point called.
+    ``alternatives`` names a mechanism that can still do the job. Every caller
+    passes the members of the vocabulary its value object types the field as
+    (``ChangePointFallback``, or ``PartitionFallback`` for the partition scheme
+    change); the members are ``str``-Enums, so the shared entry accepts them
+    without knowing which point called.
     """
     return replace(
         point,

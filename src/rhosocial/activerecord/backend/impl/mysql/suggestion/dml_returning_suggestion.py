@@ -16,6 +16,7 @@ from typing import Optional, Tuple
 from rhosocial.activerecord.backend.suggestion.definitions import (
     BatchKeyLayout,
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -50,8 +51,8 @@ _NOT_WRITABLE = DMLReturningSuggestion(
     result=ReturningResult.NONE,
     columns=ReturningColumns.NONE,
     scope=ReturningScope.NONE,
-    reason="a view is not assumed writable",
-    alternatives=("write to the underlying table instead",),
+    reason="a view is not assumed writable; write to the underlying table instead",
+    alternatives=(DMLReturningFallback.WRITABLE_OBJECT,),
     property_reports=_reports(
         ("object_kind",),
         {
@@ -66,12 +67,14 @@ _NOT_WRITABLE = DMLReturningSuggestion(
 
 _NO_RETURN_REASON = (
     "MySQL has no DML RETURNING and the request names no generated integer key or "
-    "other key to read the new row back by"
+    "other key to read the new row back by: declare a single generated integer "
+    "primary key and use LAST_INSERT_ID, or supply a caller or natural key and read "
+    "the row back with a follow-up SELECT"
 )
 
 _NO_RETURN_ALTERNATIVES = (
-    "declare a single generated integer primary key and use LAST_INSERT_ID",
-    "supply a caller or natural key and read the row back with a follow-up SELECT",
+    DMLReturningFallback.SUPPLY_KEY,
+    DMLReturningFallback.FOLLOW_UP_READ,
 )
 
 

@@ -25,6 +25,7 @@ from ....expression.objects import Index
 from ....expression.statements.ddl_alter import AddIndexAction, DropIndexAction
 from ....expression.statements.ddl_table import IndexDefinition
 from ....suggestion import TableIndexChangeSuggestion
+from ....suggestion.definitions import ChangePointFallback
 from ._change_projection import fingerprint, index_definition, index_name
 from ._change_refusal import refuse
 
@@ -32,7 +33,9 @@ __all__ = ["MySQLTableIndexChangeSuggestionMixin"]
 
 _REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
 
-_REBUILD = ("rebuild the table", "manual migration")
+#: The mechanisms a refusal can still point to. The kinds are the vocabulary;
+#: the spelling an operator reads stays in ``reason``.
+_REBUILD = (ChangePointFallback.REBUILD, ChangePointFallback.MIGRATION)
 
 #: (name, projected or live value, comparable form, source)
 _Entry = Tuple[str, object, object, str]
@@ -122,7 +125,7 @@ class MySQLTableIndexChangeSuggestionMixin:
                 honoured=honoured,
                 reasons=reasons,
                 reason=reason,
-                alternatives=("manual migration",),
+                alternatives=(ChangePointFallback.MIGRATION,),
             )
         old_map: Dict[str, Tuple[object, object, str]] = {
             entry[0]: entry[1:] for entry in old_entries
