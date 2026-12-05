@@ -22,7 +22,6 @@ from .dml_returning_suggestion import MySQLDMLReturningSuggestionMixin
 from .function_suggestion import MySQLFunctionSuggestionMixin
 from .general_suggestions import (
     MySQLCreateTableLayoutSuggestionMixin,
-    MySQLJSONSuggestionMixin,
     MySQLStringConcatenationSuggestionMixin,
 )
 from .generated_key_suggestion import MySQLGeneratedKeySuggestionMixin
@@ -62,7 +61,6 @@ __all__ = [
     "MySQLSpecificDataTypeSuggestionMixin",
     "MySQLFunctionSuggestionMixin",
     "MySQLCreateTableLayoutSuggestionMixin",
-    "MySQLJSONSuggestionMixin",
     "MySQLStringConcatenationSuggestionMixin",
     "MySQLGeneratedKeySuggestionMixin",
     "MySQLPartitionAddSuggestionMixin",

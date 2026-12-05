@@ -3,7 +3,6 @@
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ConcatenationFunctionSuggestion,
     CreateTableLayoutSuggestion,
-    JSONAccessOperatorSuggestion,
 )
 
 
@@ -21,13 +20,6 @@ class MySQLCreateTableLayoutSuggestionMixin:
         )
 
 
-class MySQLJSONSuggestionMixin:
-    """The JSON access operator MySQL renders for ``->`` / ``->>``."""
-
-    def suggest_json_access_operator(self) -> JSONAccessOperatorSuggestion:
-        return JSONAccessOperatorSuggestion(operator="->")
-
-
 class MySQLStringConcatenationSuggestionMixin:
     """MySQL spells string concatenation with the ``CONCAT`` function."""
 
@@ -37,6 +29,5 @@ class MySQLStringConcatenationSuggestionMixin:
 
 __all__ = [
     "MySQLCreateTableLayoutSuggestionMixin",
-    "MySQLJSONSuggestionMixin",
     "MySQLStringConcatenationSuggestionMixin",
 ]
