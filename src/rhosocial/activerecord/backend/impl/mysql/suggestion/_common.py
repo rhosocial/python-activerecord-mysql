@@ -1,18 +1,17 @@
 # src/rhosocial/activerecord/backend/impl/mysql/suggestion/_common.py
-"""Shared helpers, constants and base class for MySQL's partition suggestions.
+"""Shared helpers, constants and base class for MySQL's partition maintenance.
 
-The eight partition suggestion mixins answer "how is each partition operation
-done here" with expression nodes rather than SQL text. They all read the same
-caller-owned, engine-neutral ``plan`` shape, so that shared knowledge lives
-here: the normalisation/boundary helpers, the supported-strategy words, and
-the plan-reading class methods carried by :class:`MySQLPartitionSuggestionBase`.
+The partition-maintenance family answers "how is each partition operation done
+here" with expression nodes rather than SQL text. Its branches all read the
+same request shape, so that shared knowledge lives here: the
+normalisation/boundary helpers, the supported-strategy words, and the
+plan-reading class methods carried by :class:`MySQLPartitionSuggestionBase`.
 
 The clause/statement nodes come from this backend's ``expression.query_parts.partition``
 module; the suggestion value objects -- and the closed vocabularies a request and
-an answer speak: ``PartitionStrategy``, ``PartitionMode``, ``PartitionProperty``
-and ``PartitionFallback`` -- come from core. Each mixin keeps only its own
-``suggest_partition_<x>()`` method plus that method's dedicated imports.
-Behaviour is unchanged by the split.
+an answer speak: ``PartitionStrategy``, ``PartitionProperty`` and
+``PartitionFallback`` -- come from core. Each branch keeps only its own logic
+plus its own dedicated imports.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ from ....expression import Column
 from ....expression.bases import BaseExpression
 from ....expression.objects import Table
 from ....expression.statements import PartitionDefinitionExpression
-from ....suggestion.definitions import PartitionMode, PartitionStrategy
+from ....suggestion.definitions import PartitionStrategy
 from ..expression.query_parts.partition import (
     MySQLPartitionMaxValue,
     MySQLSubpartitionStrategy,
@@ -118,7 +117,6 @@ def _get(plan: Any, name: str, default: Any = None) -> Any:
 def _word(strategy: "PartitionByClause") -> str:
     """Normalise a strategy (clause node, ``PartitionStrategy`` member or word).
 
-    A strategy clause carries its word on ``.word`` (the artifact form) and
     ``.method`` (what the formatters read). A ``PartitionStrategy`` member
     instead carries ``.value``; accepting the member and the word it spells
     keeps an artifact round-tripping without carrying an enum object.
@@ -131,34 +129,12 @@ def _word(strategy: "PartitionByClause") -> str:
     return str(value).strip().upper()
 
 
-def _mode(mode: Any) -> Optional[PartitionMode]:
-    """The declared table-alter mode, or ``None`` when the value names none.
-
-    ``None`` means the request did not choose, which is the default ``REMOVE``.
-    The entry stays wide: the member, the word it spells, and a word with stray
-    case or padding all land on the same member -- a table-alter mode is a word
-    the enum already names, not a new one. A value the vocabulary does not name
-    is ``None``, which the caller reports as an unknown mode instead of
-    guessing one.
-    """
-    if mode is None:
-        return PartitionMode.REMOVE
-    if isinstance(mode, PartitionMode):
-        return mode
-    if isinstance(mode, str):
-        try:
-            return PartitionMode(mode.strip().lower())
-        except ValueError:
-            return None
-    return None
-
-
 class MySQLPartitionSuggestionBase:
     """Common base for MySQL's eight partition suggestion mixins.
 
-    It carries the plan-reading helpers shared by every suggestion so all eight
-    read the same caller-owned ``plan`` shape. It adds no protocol methods of
-    its own; behaviour lives in the per-operation mixins.
+    It carries the plan-reading helpers shared by every branch so all of them
+    read the same caller-owned request shape. It adds no protocol methods of
+    its own; behaviour lives in the per-operation branches.
     """
 
     def _suggestion_table(self, plan: Any) -> Optional[Table]:

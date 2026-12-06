@@ -169,16 +169,10 @@ MYSQL_PROTOCOLS = [
     dialect_protocols.AutoIncrementColumnSupport,
     dialect_protocols.DatabaseAssignedColumnSupport,
     dialect_protocols.IdentityColumnSupport,
-    # The 8 partition suggestion protocols: MySQL's own answers live in the
-    # backend's ``suggestion`` package and are mixed into MySQLDialect first.
-    suggestion_protocols.PartitionAddSuggestionSupport,
-    suggestion_protocols.PartitionBuildSuggestionSupport,
-    suggestion_protocols.PartitionDropSuggestionSupport,
-    suggestion_protocols.PartitionMergeSuggestionSupport,
-    suggestion_protocols.PartitionRetentionSuggestionSupport,
-    suggestion_protocols.PartitionSplitSuggestionSupport,
-    suggestion_protocols.PartitionTableAlterSuggestionSupport,
-    suggestion_protocols.PartitionTableDropSuggestionSupport,
+    # The partition-maintenance suggestion protocol: MySQL's own answers live in
+    # the backend's ``suggestion`` package and are mixed into MySQLDialect first.
+    # One family protocol replaces the eight per-lifecycle ones.
+    suggestion_protocols.PartitionMaintenanceSuggestionSupport,
     dialect_protocols.GeneratedColumnSupport,
     dialect_protocols.PartitionSupport,
     # --- DDL: view / index / schema ---

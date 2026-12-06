@@ -6,9 +6,11 @@ A suggestion is not an expression: the data classes and renderers live in core
 belong here, kept out of ``mixins`` so the two concerns stay separate.
 
 There is one module per partition-lifecycle point, mirroring the SQLite
-suggestion package. Shared plan-reading helpers and their common base live in
-``_common.py``; the four migration change points read their frozen projections
-through ``_change_projection.py``.
+suggestion package -- and the lifecycle points themselves now form one
+partition-maintenance family in ``partition_maintenance_suggestion.py``, so one
+method answers every operation instead of eight mixins. Shared plan-reading
+helpers and their common base live in ``_common.py``; the four migration change
+points read their frozen projections through ``_change_projection.py``.
 """
 
 from ._common import MySQLPartitionSuggestionBase
@@ -27,15 +29,10 @@ from .general_suggestions import (
     MySQLStringConcatenationSuggestionMixin,
 )
 from .generated_key_suggestion import MySQLGeneratedKeySuggestionMixin
-from .partition_add_suggestion import MySQLPartitionAddSuggestionMixin
-from .partition_build_suggestion import MySQLPartitionBuildSuggestionMixin
-from .partition_drop_suggestion import MySQLPartitionDropSuggestionMixin
-from .partition_merge_suggestion import MySQLPartitionMergeSuggestionMixin
-from .partition_retention_suggestion import MySQLPartitionRetentionSuggestionMixin
+from .partition_maintenance_suggestion import (
+    MySQLPartitionMaintenanceSuggestionMixin,
+)
 from .partition_scheme_change_suggestion import MySQLPartitionSchemeChangeSuggestionMixin
-from .partition_split_suggestion import MySQLPartitionSplitSuggestionMixin
-from .partition_table_alter_suggestion import MySQLPartitionTableAlterSuggestionMixin
-from .partition_table_drop_suggestion import MySQLPartitionTableDropSuggestionMixin
 from .specific_column_type_suggestion import MySQLSpecificColumnTypeSuggestionMixin
 from .specific_data_adapter_suggestion import (
     MySQLSpecificDataAdapterSuggestionMixin,
@@ -67,15 +64,8 @@ __all__ = [
     "MySQLCreateTableLayoutSuggestionMixin",
     "MySQLStringConcatenationSuggestionMixin",
     "MySQLGeneratedKeySuggestionMixin",
-    "MySQLPartitionAddSuggestionMixin",
-    "MySQLPartitionBuildSuggestionMixin",
-    "MySQLPartitionDropSuggestionMixin",
-    "MySQLPartitionMergeSuggestionMixin",
-    "MySQLPartitionRetentionSuggestionMixin",
+    "MySQLPartitionMaintenanceSuggestionMixin",
     "MySQLPartitionSchemeChangeSuggestionMixin",
-    "MySQLPartitionSplitSuggestionMixin",
-    "MySQLPartitionTableAlterSuggestionMixin",
-    "MySQLPartitionTableDropSuggestionMixin",
     "MySQLSubstituteTypeSuggestionMixin",
     "MySQLTableConstraintChangeSuggestionMixin",
     "MySQLTableIndexChangeSuggestionMixin",

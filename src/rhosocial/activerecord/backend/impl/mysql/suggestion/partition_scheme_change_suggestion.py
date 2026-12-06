@@ -3,12 +3,12 @@
 
 Only one transition has a real migration-time chain on this server: dropping
 partitioning from an already partitioned table. The existing
-``suggest_partition_table_alter`` suggestion turns the old strategy into
+the ``remove_partitioning`` maintenance operation turns the old strategy into
 ``MySQLRemovePartitioningExpression``, rendered by this dialect as ``ALTER TABLE
 <t> REMOVE PARTITIONING``; this point delegates to it rather than building DDL.
 
 The other transitions have no such chain. Adding partitioning to an existing
-table needs a table rebuild (``suggest_partition_build`` returns a CREATE TABLE
+table needs a table rebuild (``build`` returns a CREATE TABLE
 clause, not an ALTER action), and MySQL cannot change one scheme into another
 in place -- REORGANIZE PARTITION only redistributes partitions within the
 current scheme. Both are answered explicit ``False``; no partition DDL is
@@ -19,7 +19,11 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from ....suggestion import PartitionMode, PartitionRequest, PartitionSchemeChangeSuggestion
+from ....suggestion import (
+    PartitionOperation,
+    PartitionRequest,
+    PartitionSchemeChangeSuggestion,
+)
 from ....suggestion.definitions import PartitionFallback
 from ._change_projection import partition_strategy
 from ._change_refusal import refuse
@@ -43,10 +47,9 @@ class MySQLPartitionSchemeChangeSuggestionMixin:
         """Return the remove-partitioning chain, ``False`` or ``None``.
 
         ``None`` means the old and new projections agree. A partitioned table
-        becoming unpartitioned delegates to ``suggest_partition_table_alter``
-        with mode ``PartitionMode.REMOVE``. An unreadable old strategy, a table
-        gaining partitioning, or a scheme-to-scheme change answers explicit
-        ``False``.
+        becoming unpartitioned delegates to the ``remove_partitioning`` operation
+        of the maintenance protocol. An unreadable old strategy, a table gaining
+        partitioning, or a scheme-to-scheme change answers explicit ``False``.
         """
         old, new = point.old_partition, point.new_partition
         if old == new:
@@ -125,11 +128,9 @@ class MySQLPartitionSchemeChangeSuggestionMixin:
                 reason=reason,
                 alternatives=_REBUILD,
             )
-        answer = self.suggest_partition_table_alter(
-            PartitionRequest.for_table_alter(
-                strategy,
-                table=point.table_name,
-                mode=PartitionMode.REMOVE,
+        answer = self.suggest_partition_maintenance(
+            PartitionRequest.for_remove_partitioning(
+                strategy, table=point.table_name
             )
         )
-        return replace(point, operations=answer.operations)
+        return replace(point, operations=answer.operations if answer.is_actionable else None)

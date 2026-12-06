@@ -77,15 +77,8 @@ from .suggestion import (
     MySQLBatchLimitsSuggestionMixin,
     MySQLColumnReorderSuggestionMixin,
     MySQLCreateTableLayoutSuggestionMixin,
-    MySQLPartitionBuildSuggestionMixin,
-    MySQLPartitionAddSuggestionMixin,
-    MySQLPartitionDropSuggestionMixin,
-    MySQLPartitionRetentionSuggestionMixin,
+    MySQLPartitionMaintenanceSuggestionMixin,
     MySQLPartitionSchemeChangeSuggestionMixin,
-    MySQLPartitionTableDropSuggestionMixin,
-    MySQLPartitionTableAlterSuggestionMixin,
-    MySQLPartitionSplitSuggestionMixin,
-    MySQLPartitionMergeSuggestionMixin,
     MySQLStringConcatenationSuggestionMixin,
     MySQLDataTypeSuggestionsMixin,
     MySQLDMLReturningSuggestionMixin,
@@ -156,18 +149,11 @@ if TYPE_CHECKING:
 
 class MySQLDialect(
     # Backend suggestions first: no core mixin may shadow their answers. The
-    # eight partition-lifecycle mixins (one per suggestion) and the generated-
-    # key mixin sit ahead of every core/base mixin for the C3 reason spelled
-    # out below; their shared plan-reading base is inherited by the partition
-    # mixins and needs no separate entry here.
-    MySQLPartitionBuildSuggestionMixin,
-    MySQLPartitionAddSuggestionMixin,
-    MySQLPartitionDropSuggestionMixin,
-    MySQLPartitionRetentionSuggestionMixin,
-    MySQLPartitionTableDropSuggestionMixin,
-    MySQLPartitionTableAlterSuggestionMixin,
-    MySQLPartitionSplitSuggestionMixin,
-    MySQLPartitionMergeSuggestionMixin,
+    # partition-maintenance family (one method for every operation) and the
+    # generated-key mixin sit ahead of every core/base mixin for the C3 reason
+    # spelled out below; their shared plan-reading base is inherited by the
+    # partition mixin and needs no separate entry here.
+    MySQLPartitionMaintenanceSuggestionMixin,
     MySQLDMLReturningSuggestionMixin,
     MySQLGeneratedKeySuggestionMixin,
     MySQLExplainFormatSuggestionMixin,
