@@ -235,6 +235,7 @@ MYSQL_PROTOCOLS = [
     mysql_protocols.MySQLJsonDualityViewSupport,
     mysql_protocols.MySQLOptimizerHintSupport,
     mysql_protocols.MySQLPartitionSupport,
+    mysql_protocols.MySQLPartitionMaintenanceSupport,
     mysql_protocols.MySQLRenameTableSupport,
     mysql_protocols.MySQLTableStatementSupport,
     mysql_protocols.MySQLAlterTableModifierSupport,
@@ -609,6 +610,10 @@ MYSQL_PROTOCOL_MIXIN_PAIRS = [
     (mysql_protocols.MySQLJsonDualityViewSupport, mysql_mixins.MySQLJsonDualityViewMixin),
     (mysql_protocols.MySQLOptimizerHintSupport, mysql_mixins.MySQLOptimizerHintMixin),
     (mysql_protocols.MySQLPartitionSupport, mysql_mixins.MySQLPartitionMixin),
+    (
+        mysql_protocols.MySQLPartitionMaintenanceSupport,
+        mysql_mixins.MySQLPartitionMaintenanceMixin,
+    ),
     (mysql_protocols.MySQLRenameTableSupport, mysql_mixins.MySQLRenameTableMixin),
     (mysql_protocols.MySQLTableStatementSupport, mysql_mixins.MySQLTableStatementMixin),
     (mysql_protocols.MySQLAlterTableModifierSupport, mysql_mixins.MySQLAlterTableModifierMixin),

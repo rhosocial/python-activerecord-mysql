@@ -9,8 +9,6 @@ from rhosocial.activerecord.backend.impl.mysql.expression.query_parts import (
     MYSQL_PARTITION_WORDS,
 )
 
-from .partition_maintenance import MySQLPartitionMaintenanceMixin
-
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.statements import (
         PartitionClause,
@@ -32,7 +30,7 @@ if TYPE_CHECKING:  # pragma: no cover
     )
 
 
-class MySQLPartitionMixin(MySQLPartitionMaintenanceMixin):
+class MySQLPartitionMixin:
     """MySQL table partitioning implementation."""
 
     #: Partitioning schemes, per-partition operations and metadata probing are

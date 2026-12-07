@@ -59,6 +59,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     TrimMixin,
     IntrospectionMixin,
     PartitionMixin,
+    SubpartitionMaintenanceMixin,
     PredicateMixin,
     ExpressionMixin,
     DateTimeMixin,
@@ -130,6 +131,7 @@ from .mixins import (
     MySQLIndexMixin,
     MySQLOptimizerHintMixin,
     MySQLPartitionMixin,
+    MySQLPartitionMaintenanceMixin,
     MySQLTypeSupportMixin,
     MySQLRenameTableMixin,
     MySQLTruncateMixin,
@@ -349,7 +351,9 @@ class MySQLDialect(
     # separate job: it names the object, so a Sequence is still accepted as an
     # identifier and Sequence(dialect, "s").to_sql() keeps rendering.
     MySQLPartitionMixin,
+    MySQLPartitionMaintenanceMixin,
     PartitionMixin,
+    SubpartitionMaintenanceMixin,
     MySQLTransactionMixin,
     # MySQLAlterTableModifierMixin comes before core's TableMixin: it renders
     # MySQL's own ALTER TABLE node and delegates the unmodified case to that

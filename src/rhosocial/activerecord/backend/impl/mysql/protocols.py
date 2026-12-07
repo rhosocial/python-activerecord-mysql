@@ -12,6 +12,8 @@ the MySQL-specific protocol - isinstance checks for the generic protocol will st
 
 from typing import Protocol, runtime_checkable, Tuple, Any, Sequence, FrozenSet, Optional, TYPE_CHECKING
 
+from rhosocial.activerecord.backend.dialect.protocols import PartitionMaintenanceSupport
+
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.impl.mysql.expression.statements import (
         MySQLAlterTableStatement,
@@ -437,6 +439,8 @@ class MySQLTableSupport(TableObjectSupport, Protocol):
 
 @runtime_checkable
 class MySQLPartitionSupport(PartitionSupport, Protocol):
+    __capability_group__ = "partition"
+
     """MySQL table partitioning protocol.
 
     MySQL extends the generic PartitionSupport contract with MySQL-specific
@@ -576,6 +580,38 @@ class MySQLPartitionSupport(PartitionSupport, Protocol):
         """Format PARTITION BY KEY or LINEAR KEY."""
         ...
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    def render_partition_name_list(self, expr: Sequence[str]) -> str:
+        """Format a list of partition names: `p0`, `p1`, ..."""
+        ...
+
+
+@runtime_checkable
+class MySQLPartitionMaintenanceSupport(PartitionMaintenanceSupport, Protocol):
+    """MySQL-specific members of the partition-maintenance group."""
+
+    __capability_group__ = "partition_maintenance"
+
+    def supports_reorganize_partition(self) -> bool:
+        """Whether MySQL's REORGANIZE PARTITION mechanism is available."""
+        ...
+
     def format_mysql_add_partition_expression(self, expr: "MySQLAddPartitionExpression") -> Tuple[str, tuple]:
         """Format ALTER TABLE ... ADD PARTITION."""
         ...
@@ -669,10 +705,6 @@ class MySQLPartitionSupport(PartitionSupport, Protocol):
         expr: "MySQLRepairPartitionExpression",
     ) -> Tuple[str, tuple]:
         """Format ALTER TABLE ... REPAIR PARTITION."""
-        ...
-
-    def render_partition_name_list(self, expr: Sequence[str]) -> str:
-        """Format a list of partition names: `p0`, `p1`, ..."""
         ...
 
 
