@@ -194,6 +194,8 @@ MYSQL_PROTOCOLS = [
     suggestion_protocols.CreateTableSuggestionSupport,
     dialect_protocols.GeneratedColumnSupport,
     dialect_protocols.PartitionSupport,
+    dialect_protocols.PartitionMaintenanceSupport,
+    dialect_protocols.SubpartitionMaintenanceSupport,
     # --- DDL: view / index / schema ---
     dialect_protocols.CreateViewSupport,
     dialect_protocols.DropViewSupport,

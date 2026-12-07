@@ -473,79 +473,21 @@ class MySQLPartitionSupport(PartitionSupport, Protocol):
         """Whether MAXVALUE partition boundary token is supported."""
         ...
 
-    def supports_add_partition(self) -> bool:
-        """Whether ADD PARTITION is supported."""
-        ...
 
-    def supports_drop_partition(self) -> bool:
-        """Whether DROP PARTITION is supported."""
-        ...
 
-    def supports_truncate_partition(self) -> bool:
-        """Whether TRUNCATE PARTITION is supported."""
-        ...
 
-    def supports_reorganize_partition(self) -> bool:
-        """Whether REORGANIZE PARTITION is supported."""
-        ...
 
-    def supports_attach_partition(self) -> bool:
-        """Whether ATTACH PARTITION is supported."""
-        ...
 
-    def supports_detach_partition(self) -> bool:
-        """Whether DETACH PARTITION is supported."""
-        ...
 
-    def supports_remove_partitioning(self) -> bool:
-        """Whether ALTER TABLE ... REMOVE PARTITIONING is supported."""
-        ...
 
-    def supports_coalesce_partition(self) -> bool:
-        """Whether ALTER TABLE ... COALESCE PARTITION is supported."""
-        ...
 
-    def supports_exchange_partition(self) -> bool:
-        """Whether ALTER TABLE ... EXCHANGE PARTITION is supported."""
-        ...
 
-    def supports_exchange_partition_with_validation(self) -> bool:
-        """Whether ``EXCHANGE PARTITION ... WITH VALIDATION`` is accepted.
 
-        MySQL 5.7.0 and later accept the ``WITH VALIDATION`` clause on
-        ``ALTER TABLE ... EXCHANGE PARTITION``; earlier releases (notably
-        5.6) reject it as a syntax error.
-        """
-        ...
 
-    def supports_exchange_partition_without_validation(self) -> bool:
-        """Whether ``EXCHANGE PARTITION ... WITHOUT VALIDATION`` is accepted.
 
-        ``WITHOUT VALIDATION`` is the default validation mode and is accepted
-        by every MySQL release that has the statement at all (5.6.0 and
-        later).
-        """
-        ...
 
-    def supports_analyze_partition(self) -> bool:
-        """Whether ALTER TABLE ... ANALYZE PARTITION is supported."""
-        ...
 
-    def supports_check_partition(self) -> bool:
-        """Whether ALTER TABLE ... CHECK PARTITION is supported."""
-        ...
 
-    def supports_optimize_partition(self) -> bool:
-        """Whether ALTER TABLE ... OPTIMIZE PARTITION is supported."""
-        ...
-
-    def supports_rebuild_partition(self) -> bool:
-        """Whether ALTER TABLE ... REBUILD PARTITION is supported."""
-        ...
-
-    def supports_repair_partition(self) -> bool:
-        """Whether ALTER TABLE ... REPAIR PARTITION is supported."""
-        ...
 
     def format_partition_definition_expression(
         self, expr: "PartitionDefinitionExpression"
