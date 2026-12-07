@@ -32,7 +32,10 @@ class MySQLPartitionSubMergeSuggestionMixin(MySQLPartitionSuggestionBase):
                 PartitionSubMergeSuggestion,
                 reasons={PartitionProperty.TABLE: "no target table was named"},
             )
-        if _word(request.strategy) not in _RANGE | _LIST:
+        if _word(request.strategy) not in _RANGE | _LIST or not (
+            self.supports_range_table_partitioning()
+            or self.supports_list_table_partitioning()
+        ):
             return _refused(
                 request,
                 PartitionSubMergeSuggestion,

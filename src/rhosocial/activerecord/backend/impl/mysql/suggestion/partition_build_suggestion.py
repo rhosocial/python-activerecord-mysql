@@ -43,7 +43,9 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
     def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
         word = _word(request.strategy)
         definitions = self._suggestion_definitions(request)
-        if word in _RANGE | _LIST:
+        if word in _RANGE | _LIST and (
+            self.supports_range_table_partitioning() or self.supports_list_table_partitioning()
+        ):
             keys = self._suggestion_keys(request)
             honoured = [PartitionProperty.STRATEGY]
             reasons = {}

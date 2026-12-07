@@ -35,7 +35,10 @@ class MySQLPartitionDropSuggestionMixin(MySQLPartitionSuggestionBase):
             PartitionProperty.TABLE: "no target table was supplied",
             PartitionProperty.NAMES: "no partitions to drop were named",
         }
-        if word not in (_RANGE | _LIST):
+        if word not in (_RANGE | _LIST) or not (
+            self.supports_range_table_partitioning()
+            or self.supports_list_table_partitioning()
+        ):
             reason = (
                 f"{word} partitions shrink via COALESCE PARTITION "
                 "(the coalesce operation), not DROP PARTITION"

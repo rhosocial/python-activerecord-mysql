@@ -34,7 +34,10 @@ class MySQLPartitionTruncateSuggestionMixin(MySQLPartitionSuggestionBase):
             PartitionProperty.TABLE: "no target table was supplied",
             PartitionProperty.NAMES: "no partitions to truncate were named",
         }
-        if word not in (_RANGE | _LIST):
+        if word not in (_RANGE | _LIST) or not (
+            self.supports_range_table_partitioning()
+            or self.supports_list_table_partitioning()
+        ):
             reason = (
                 f"{word} partitions have no per-partition TRUNCATE; "
                 "drop and re-add the partition to empty it"

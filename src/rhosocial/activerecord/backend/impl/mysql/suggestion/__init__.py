@@ -12,6 +12,7 @@ from .batch_limits_suggestion import MySQLBatchLimitsSuggestionMixin
 from .column_reorder_suggestion import MySQLColumnReorderSuggestionMixin
 from .column_type_suggestion import MySQLColumnTypeSuggestionMixin
 from .create_table_suggestion import MySQLCreateTableSuggestionMixin
+from .drop_table_suggestion import MySQLDropTableSuggestionMixin
 from .data_adapter_suggestion import MySQLDataAdapterSuggestionMixin
 from .data_type_suggestion import MySQLDataTypeSuggestionMixin
 from .data_type_suggestions import MySQLDataTypeSuggestionsMixin
@@ -64,6 +65,7 @@ __all__ = [
     "MySQLColumnReorderSuggestionMixin",
     "MySQLColumnTypeSuggestionMixin",
     "MySQLCreateTableSuggestionMixin",
+    "MySQLDropTableSuggestionMixin",
     "MySQLDataAdapterSuggestionMixin",
     "MySQLDataTypeSuggestionMixin",
     "MySQLDataTypeSuggestionsMixin",

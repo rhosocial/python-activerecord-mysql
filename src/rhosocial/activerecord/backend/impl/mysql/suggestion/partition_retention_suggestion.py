@@ -41,7 +41,11 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
     ) -> PartitionRetentionSuggestion:
         table = self._suggestion_table(request)
         word = _word(request.strategy)
-        if table is None or word not in _RANGE:
+        if (
+            table is None
+            or word not in _RANGE
+            or not self.supports_range_table_partitioning()
+        ):
             honoured = []
             reasons = {}
             if word in _RANGE:

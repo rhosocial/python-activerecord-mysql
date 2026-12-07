@@ -43,7 +43,10 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
                 },
             )
         word = _word(request.strategy)
-        if word not in _RANGE | _LIST:
+        if word not in _RANGE | _LIST or not (
+            self.supports_range_table_partitioning()
+            or self.supports_list_table_partitioning()
+        ):
             return _refused(
                 request,
                 PartitionAddSuggestion,

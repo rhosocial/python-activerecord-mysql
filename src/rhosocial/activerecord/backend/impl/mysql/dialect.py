@@ -78,6 +78,7 @@ from .suggestion import (
     MySQLColumnReorderSuggestionMixin,
     MySQLCreateTableLayoutSuggestionMixin,
     MySQLCreateTableSuggestionMixin,
+    MySQLDropTableSuggestionMixin,
     MySQLPartitionAddSuggestionMixin,
     MySQLPartitionAnalyzeSuggestionMixin,
     MySQLPartitionAttachSuggestionMixin,
@@ -172,6 +173,7 @@ class MySQLDialect(
     # supported partition operation has its own mixin and method. Their shared
     # plan-reading base appears once in the C3 linearisation after the mixins.
     MySQLCreateTableSuggestionMixin,
+    MySQLDropTableSuggestionMixin,
     MySQLPartitionAddSuggestionMixin,
     MySQLPartitionAnalyzeSuggestionMixin,
     MySQLPartitionAttachSuggestionMixin,

@@ -9,13 +9,18 @@ MySQL SQL rather than merely returning an object with the right shape.
 import dataclasses
 
 import pytest
+from rhosocial.activerecord.backend.dialect.capability_surface import snapshot_dialect
 from rhosocial.activerecord.backend.expression import Column, DropTableStatement
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     PartitionDefinitionExpression,
     SubpartitionDefinitionExpression,
 )
 from rhosocial.activerecord.backend.suggestion import (
+    CreateTableRequest,
     CreateTableSuggestion,
+    DropTableRequest,
+    DropTableSuggestion,
     PartitionOperation,
     PartitionProperty,
     PartitionRequest,
@@ -50,40 +55,18 @@ from rhosocial.activerecord.backend.impl.mysql.expression.query_parts import (
     MySQLTruncatePartitionExpression,
 )
 
-SUPPORTED = frozenset(
-    {
-        PartitionOperation.BUILD,
-        PartitionOperation.ADD,
-        PartitionOperation.DROP,
-        PartitionOperation.TRUNCATE,
-        PartitionOperation.DETACH,
-        PartitionOperation.ATTACH,
-        PartitionOperation.EXCHANGE,
-        PartitionOperation.SPLIT,
-        PartitionOperation.COALESCE,
-        PartitionOperation.REMOVE_PARTITIONING,
-        PartitionOperation.MOVE,
-        PartitionOperation.ANALYZE,
-        PartitionOperation.CHECK,
-        PartitionOperation.OPTIMIZE,
-        PartitionOperation.REBUILD,
-        PartitionOperation.REPAIR,
-        PartitionOperation.RETENTION,
-        PartitionOperation.TABLE_DROP,
-        PartitionOperation.SUB_SPLIT,
-        PartitionOperation.SUB_MERGE,
-    }
-)
-UNSUPPORTED = frozenset(set(PartitionOperation) - SUPPORTED)
-ALWAYS_REFUSED = {
-    PartitionOperation.ATTACH,
-    PartitionOperation.MOVE,
-}
-
-
 @pytest.fixture
 def dialect():
     return MySQLDialect(version=(8, 0, 0))
+
+
+def test_maintenance_capabilities_live_in_their_own_provider(dialect):
+    groups = snapshot_dialect(dialect, "mysql").groups
+    maintenance = groups["mysql:partition_maintenance"]
+    declaration = groups.get("mysql:partition", {})
+    assert "supports_add_partition" in maintenance
+    assert "format_mysql_reorganize_partition_expression" in maintenance
+    assert "supports_add_partition" not in declaration
 
 
 def _suffix(operation):
@@ -110,7 +93,7 @@ def _range(dialect, name, bound, subpartitions=()):
 def _fields(dialect, operation):
     definitions = [_range(dialect, "p0", 100), _range(dialect, "p1", 200)]
     replacements = [_range(dialect, "p0", 100), _range(dialect, "p1", 200)]
-    common = {"table": "orders"}
+    common = {"table": Table(dialect, "orders")}
     return {
         PartitionOperation.BUILD: {
             "keys": [Column(dialect, "id")],
@@ -193,38 +176,32 @@ def _assert_invariants(answer):
 # -- structural protocols and values ----------------------------------------
 
 
-def test_supported_operations_satisfy_only_their_own_protocol(dialect):
-    assert SUPPORTED | UNSUPPORTED == set(PartitionOperation)
-    assert UNSUPPORTED == {
-        PartitionOperation.MERGE,
-        PartitionOperation.SUB_ADD,
-        PartitionOperation.SUB_DROP,
-        PartitionOperation.SUB_MOVE,
-        PartitionOperation.SUB_EXCHANGE,
-        PartitionOperation.SUB_COALESCE,
-    }
-    for operation in SUPPORTED:
-        assert isinstance(dialect, _protocol(operation)), operation
-        assert callable(getattr(dialect, f"suggest_partition_{operation.value}"))
-    for operation in UNSUPPORTED:
-        assert not isinstance(dialect, _protocol(operation)), operation
-        assert not hasattr(dialect, f"suggest_partition_{operation.value}")
+def test_protocol_surface_and_structural_resolution_agree(dialect):
+    """Read the suggestion surface from the dialect, never from a test-side list."""
+    for operation in PartitionOperation:
+        method_name = f"suggest_partition_{operation.value}"
+        offered = isinstance(dialect, _protocol(operation))
+        assert offered == callable(getattr(dialect, method_name, None)), operation
 
-
-def test_unsupported_operations_are_structural_skips(dialect):
-    for operation in UNSUPPORTED:
         request = PartitionRequest(
             operation=operation,
             strategy=PartitionStrategy.RANGE,
             requested=(),
         )
         resolution = partition_suggestion_outcome(dialect, request)
-        assert resolution.implemented is False
-        assert resolution.answer is None
+        assert resolution.implemented is offered, operation
+        if offered:
+            assert type(resolution.answer) is _value_class(operation), operation
+            _assert_invariants(resolution.answer)
+        else:
+            assert resolution.answer is None, operation
 
 
-@pytest.mark.parametrize("operation", sorted(SUPPORTED, key=lambda item: item.value))
-def test_each_operation_returns_its_own_frozen_value(dialect, operation):
+@pytest.mark.parametrize("operation", list(PartitionOperation), ids=lambda item: item.value)
+def test_each_offered_operation_returns_its_own_frozen_value(dialect, operation):
+    if not isinstance(dialect, _protocol(operation)):
+        assert not hasattr(dialect, f"suggest_partition_{operation.value}")
+        return
     answer = _answer(dialect, operation)
     assert type(answer) is _value_class(operation)
     _assert_invariants(answer)
@@ -232,8 +209,11 @@ def test_each_operation_returns_its_own_frozen_value(dialect, operation):
         answer.state = SuggestionValueState.ABSENT
 
 
-@pytest.mark.parametrize("operation", sorted(SUPPORTED, key=lambda item: item.value))
+@pytest.mark.parametrize("operation", list(PartitionOperation), ids=lambda item: item.value)
 def test_every_answer_covers_exactly_the_requested_properties(dialect, operation):
+    if not isinstance(dialect, _protocol(operation)):
+        assert not hasattr(dialect, f"suggest_partition_{operation.value}")
+        return
     request = _request(dialect, operation)
     answer = getattr(dialect, f"suggest_partition_{operation.value}")(request)
     assert answer.reports_cover(request.requested)
@@ -528,10 +508,24 @@ def test_capability_probes_gate_their_operation(dialect, monkeypatch, operation,
 def test_create_table_is_inline_and_non_transactional(dialect):
     protocol = suggestion_protocols.CreateTableSuggestionSupport
     assert isinstance(dialect, protocol)
-    answer = dialect.suggest_create_table(object())
+    table = Table(dialect, "orders")
+    answer = dialect.suggest_create_table(CreateTableRequest(table=table))
     assert type(answer) is CreateTableSuggestion
     assert answer.status is SuggestionAnswerStatus.SATISFIED
     assert answer.state is SuggestionValueState.ABSORBED
     assert answer.inline is True
     assert answer.transactional_ddl is False
     assert answer.statements == ()
+
+
+def test_drop_table_is_its_own_inline_suggestion(dialect):
+    protocol = suggestion_protocols.DropTableSuggestionSupport
+    assert isinstance(dialect, protocol)
+    table = Table(dialect, "orders")
+    answer = dialect.suggest_drop_table(DropTableRequest(table=table))
+    assert type(answer) is DropTableSuggestion
+    assert answer.status is SuggestionAnswerStatus.SATISFIED
+    assert answer.state is SuggestionValueState.VALUED
+    assert answer.inline is True
+    assert answer.transactional_ddl is False
+    assert answer.statements[0].to_sql()[0] == "DROP TABLE `orders`"

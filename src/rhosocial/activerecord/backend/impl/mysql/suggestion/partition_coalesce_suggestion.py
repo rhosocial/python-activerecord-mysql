@@ -33,7 +33,9 @@ class MySQLPartitionCoalesceSuggestionMixin(MySQLPartitionSuggestionBase):
                 reasons={PartitionProperty.TABLE: "no target table was named"},
             )
         word = _word(request.strategy)
-        if word not in _HASH | _KEY:
+        if word not in _HASH | _KEY or not (
+            self.supports_hash_table_partitioning() or self.supports_key_table_partitioning()
+        ):
             return _refused(
                 request,
                 PartitionCoalesceSuggestion,

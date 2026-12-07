@@ -3,34 +3,25 @@
 
 from __future__ import annotations
 
-from ....expression import DropTableStatement
 from ....suggestion import (
-    PartitionProperty,
-    PartitionRequest,
+    PartitionOperation,
     PartitionTableDropSuggestion,
+    SuggestionAnswerStatus,
 )
-from ._common import MySQLPartitionSuggestionBase, _refused, _valued
 
 __all__ = ["MySQLPartitionTableDropSuggestionMixin"]
 
 
-class MySQLPartitionTableDropSuggestionMixin(MySQLPartitionSuggestionBase):
-    """Drop the whole table with the existing ``DropTableStatement`` node."""
+class MySQLPartitionTableDropSuggestionMixin:
+    """Adapt this backend's DROP TABLE answer to the partition operation value."""
 
-    def suggest_partition_table_drop(
-        self, request: PartitionRequest
-    ) -> PartitionTableDropSuggestion:
-        table = self._suggestion_table(request)
-        if table is None:
-            return _refused(
-                request,
-                PartitionTableDropSuggestion,
-                reasons={PartitionProperty.TABLE: "no target table was named"},
-            )
-        operation = DropTableStatement(self, table)
-        return _valued(
-            request,
-            PartitionTableDropSuggestion,
-            (operation,),
-            honoured=(PartitionProperty.TABLE,),
+    def suggest_partition_table_drop(self, request) -> PartitionTableDropSuggestion:
+        answer = self.suggest_drop_table(request)
+        refused = answer.status is SuggestionAnswerStatus.REFUSED
+        return PartitionTableDropSuggestion(
+            status=answer.status,
+            state=answer.state,
+            operations=answer.statements,
+            alternatives=(PartitionOperation.TABLE_DROP,) if refused else (),
+            property_reports=answer.property_reports,
         )

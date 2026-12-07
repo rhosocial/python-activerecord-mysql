@@ -40,7 +40,10 @@ class MySQLPartitionDetachSuggestionMixin(MySQLPartitionSuggestionBase):
             PartitionProperty.NAMES: "no partition names were supplied",
             PartitionProperty.TARGET: "no target table was supplied",
         }
-        if word not in (_RANGE | _LIST):
+        if word not in (_RANGE | _LIST) or not (
+            self.supports_range_table_partitioning()
+            or self.supports_list_table_partitioning()
+        ):
             reason = (
                 f"{word} partitions have no DETACH; exchange into a plain table "
                 "then drop the partition"

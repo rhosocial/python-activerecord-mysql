@@ -37,7 +37,10 @@ class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
                     PartitionProperty.TARGET: "target was not evaluated without a table",
                 },
             )
-        if _word(request.strategy) not in _RANGE | _LIST:
+        if _word(request.strategy) not in _RANGE | _LIST or not (
+            self.supports_range_table_partitioning()
+            or self.supports_list_table_partitioning()
+        ):
             reason = "only RANGE/LIST partitions can be split with REORGANIZE PARTITION"
             return _refused(
                 request,
