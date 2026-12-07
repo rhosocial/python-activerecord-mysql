@@ -37,7 +37,6 @@ from rhosocial.activerecord.backend.expression.types import IntegerType, VarChar
 from rhosocial.activerecord.backend.suggestion import (
     ChangePointFallback,
     ColumnReorderSuggestion,
-    PartitionFallback,
     PartitionSchemeChangeSuggestion,
     TableConstraintChangeSuggestion,
     TableIndexChangeSuggestion,
@@ -105,7 +104,7 @@ _FALLBACK = {
     ColumnReorderSuggestion: ChangePointFallback,
     TableConstraintChangeSuggestion: ChangePointFallback,
     TableIndexChangeSuggestion: ChangePointFallback,
-    PartitionSchemeChangeSuggestion: PartitionFallback,
+    PartitionSchemeChangeSuggestion: ChangePointFallback,
 }
 
 
@@ -371,10 +370,10 @@ class TestPartitionSchemeChange:
             answer = dialect.suggest_partition_scheme_change(point)
             _assert_refusal(answer, point)
             # The mechanisms a refusal points to are the declared kinds.
-            assert all(isinstance(alt, PartitionFallback) for alt in answer.alternatives)
+            assert all(isinstance(alt, ChangePointFallback) for alt in answer.alternatives)
             assert (
-                PartitionFallback.REBUILD in answer.alternatives
-                or PartitionFallback.MANUAL_MIGRATION in answer.alternatives
+                ChangePointFallback.REBUILD in answer.alternatives
+                or ChangePointFallback.MIGRATION in answer.alternatives
             )
 
     def test_unchanged_scheme_is_absent(self, dialect):

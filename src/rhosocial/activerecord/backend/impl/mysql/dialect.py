@@ -77,8 +77,28 @@ from .suggestion import (
     MySQLBatchLimitsSuggestionMixin,
     MySQLColumnReorderSuggestionMixin,
     MySQLCreateTableLayoutSuggestionMixin,
-    MySQLPartitionMaintenanceSuggestionMixin,
+    MySQLCreateTableSuggestionMixin,
+    MySQLPartitionAddSuggestionMixin,
+    MySQLPartitionAnalyzeSuggestionMixin,
+    MySQLPartitionAttachSuggestionMixin,
+    MySQLPartitionBuildSuggestionMixin,
+    MySQLPartitionCheckSuggestionMixin,
+    MySQLPartitionCoalesceSuggestionMixin,
+    MySQLPartitionDetachSuggestionMixin,
+    MySQLPartitionDropSuggestionMixin,
+    MySQLPartitionExchangeSuggestionMixin,
+    MySQLPartitionMoveSuggestionMixin,
+    MySQLPartitionOptimizeSuggestionMixin,
+    MySQLPartitionRebuildSuggestionMixin,
+    MySQLPartitionRemovePartitioningSuggestionMixin,
+    MySQLPartitionRepairSuggestionMixin,
+    MySQLPartitionRetentionSuggestionMixin,
     MySQLPartitionSchemeChangeSuggestionMixin,
+    MySQLPartitionSplitSuggestionMixin,
+    MySQLPartitionSubMergeSuggestionMixin,
+    MySQLPartitionSubSplitSuggestionMixin,
+    MySQLPartitionTableDropSuggestionMixin,
+    MySQLPartitionTruncateSuggestionMixin,
     MySQLStringConcatenationSuggestionMixin,
     MySQLDataTypeSuggestionsMixin,
     MySQLDMLReturningSuggestionMixin,
@@ -148,12 +168,30 @@ if TYPE_CHECKING:
 
 
 class MySQLDialect(
-    # Backend suggestions first: no core mixin may shadow their answers. The
-    # partition-maintenance family (one method for every operation) and the
-    # generated-key mixin sit ahead of every core/base mixin for the C3 reason
-    # spelled out below; their shared plan-reading base is inherited by the
-    # partition mixin and needs no separate entry here.
-    MySQLPartitionMaintenanceSuggestionMixin,
+    # Backend suggestions first: no core mixin may shadow their answers. Each
+    # supported partition operation has its own mixin and method. Their shared
+    # plan-reading base appears once in the C3 linearisation after the mixins.
+    MySQLCreateTableSuggestionMixin,
+    MySQLPartitionAddSuggestionMixin,
+    MySQLPartitionAnalyzeSuggestionMixin,
+    MySQLPartitionAttachSuggestionMixin,
+    MySQLPartitionBuildSuggestionMixin,
+    MySQLPartitionCheckSuggestionMixin,
+    MySQLPartitionCoalesceSuggestionMixin,
+    MySQLPartitionDetachSuggestionMixin,
+    MySQLPartitionDropSuggestionMixin,
+    MySQLPartitionExchangeSuggestionMixin,
+    MySQLPartitionMoveSuggestionMixin,
+    MySQLPartitionOptimizeSuggestionMixin,
+    MySQLPartitionRebuildSuggestionMixin,
+    MySQLPartitionRemovePartitioningSuggestionMixin,
+    MySQLPartitionRepairSuggestionMixin,
+    MySQLPartitionRetentionSuggestionMixin,
+    MySQLPartitionSplitSuggestionMixin,
+    MySQLPartitionSubMergeSuggestionMixin,
+    MySQLPartitionSubSplitSuggestionMixin,
+    MySQLPartitionTableDropSuggestionMixin,
+    MySQLPartitionTruncateSuggestionMixin,
     MySQLDMLReturningSuggestionMixin,
     MySQLGeneratedKeySuggestionMixin,
     MySQLExplainFormatSuggestionMixin,

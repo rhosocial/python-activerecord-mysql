@@ -20,11 +20,10 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ....suggestion import (
-    PartitionOperation,
+    ChangePointFallback,
     PartitionRequest,
     PartitionSchemeChangeSuggestion,
 )
-from ....suggestion.definitions import PartitionFallback
 from ._change_projection import partition_strategy
 from ._change_refusal import refuse
 
@@ -34,8 +33,8 @@ _REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declarat
 
 #: The mechanisms a refusal can still point to. The kinds are the vocabulary;
 #: the spelling an operator reads stays in ``reason``.
-_REBUILD = (PartitionFallback.REBUILD, PartitionFallback.MANUAL_MIGRATION)
-_MANUAL = (PartitionFallback.MANUAL_MIGRATION,)
+_REBUILD = (ChangePointFallback.REBUILD, ChangePointFallback.MIGRATION)
+_MANUAL = (ChangePointFallback.MIGRATION,)
 
 
 class MySQLPartitionSchemeChangeSuggestionMixin:
@@ -47,8 +46,8 @@ class MySQLPartitionSchemeChangeSuggestionMixin:
         """Return the remove-partitioning chain, ``False`` or ``None``.
 
         ``None`` means the old and new projections agree. A partitioned table
-        becoming unpartitioned delegates to the ``remove_partitioning`` operation
-        of the maintenance protocol. An unreadable old strategy, a table gaining
+        becoming unpartitioned delegates to the ``remove_partitioning`` operation's
+        own protocol. An unreadable old strategy, a table gaining
         partitioning, or a scheme-to-scheme change answers explicit ``False``.
         """
         old, new = point.old_partition, point.new_partition
@@ -128,9 +127,7 @@ class MySQLPartitionSchemeChangeSuggestionMixin:
                 reason=reason,
                 alternatives=_REBUILD,
             )
-        answer = self.suggest_partition_maintenance(
-            PartitionRequest.for_remove_partitioning(
-                strategy, table=point.table_name
-            )
+        answer = self.suggest_partition_remove_partitioning(
+            PartitionRequest.for_remove_partitioning(strategy, table=point.table_name)
         )
         return replace(point, operations=answer.operations if answer.is_actionable else None)

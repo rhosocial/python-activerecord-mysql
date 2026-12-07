@@ -35,10 +35,8 @@ def refuse(
     ``reasons``. The judgement itself is already decided by the caller.
 
     ``alternatives`` names a mechanism that can still do the job. Every caller
-    passes the members of the vocabulary its value object types the field as
-    (``ChangePointFallback``, or ``PartitionFallback`` for the partition scheme
-    change); the members are ``str``-Enums, so the shared entry accepts them
-    without knowing which point called.
+    passes members of ``ChangePointFallback``; they are ``str``-Enums, so the
+    shared entry accepts them without knowing which point called.
     """
     return replace(
         point,

@@ -169,10 +169,29 @@ MYSQL_PROTOCOLS = [
     dialect_protocols.AutoIncrementColumnSupport,
     dialect_protocols.DatabaseAssignedColumnSupport,
     dialect_protocols.IdentityColumnSupport,
-    # The partition-maintenance suggestion protocol: MySQL's own answers live in
-    # the backend's ``suggestion`` package and are mixed into MySQLDialect first.
-    # One family protocol replaces the eight per-lifecycle ones.
-    suggestion_protocols.PartitionMaintenanceSuggestionSupport,
+    # Each supported partition operation has its own protocol and method. MySQL
+    # deliberately has no merge or sub-add/drop/move/exchange/coalesce protocol.
+    suggestion_protocols.PartitionBuildSuggestionSupport,
+    suggestion_protocols.PartitionAddSuggestionSupport,
+    suggestion_protocols.PartitionDropSuggestionSupport,
+    suggestion_protocols.PartitionTruncateSuggestionSupport,
+    suggestion_protocols.PartitionDetachSuggestionSupport,
+    suggestion_protocols.PartitionAttachSuggestionSupport,
+    suggestion_protocols.PartitionExchangeSuggestionSupport,
+    suggestion_protocols.PartitionSplitSuggestionSupport,
+    suggestion_protocols.PartitionCoalesceSuggestionSupport,
+    suggestion_protocols.PartitionRemovePartitioningSuggestionSupport,
+    suggestion_protocols.PartitionMoveSuggestionSupport,
+    suggestion_protocols.PartitionAnalyzeSuggestionSupport,
+    suggestion_protocols.PartitionCheckSuggestionSupport,
+    suggestion_protocols.PartitionOptimizeSuggestionSupport,
+    suggestion_protocols.PartitionRebuildSuggestionSupport,
+    suggestion_protocols.PartitionRepairSuggestionSupport,
+    suggestion_protocols.PartitionRetentionSuggestionSupport,
+    suggestion_protocols.PartitionTableDropSuggestionSupport,
+    suggestion_protocols.PartitionSubSplitSuggestionSupport,
+    suggestion_protocols.PartitionSubMergeSuggestionSupport,
+    suggestion_protocols.CreateTableSuggestionSupport,
     dialect_protocols.GeneratedColumnSupport,
     dialect_protocols.PartitionSupport,
     # --- DDL: view / index / schema ---

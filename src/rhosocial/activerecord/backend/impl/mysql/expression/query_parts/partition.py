@@ -495,17 +495,22 @@ class MySQLTruncatePartitionExpression(MySQLPartitionTableExpression):
 
 
 class MySQLReorganizePartitionExpression(MySQLPartitionTableExpression):
-    """Expression for ``ALTER TABLE ... REORGANIZE PARTITION``."""
+    """Expression for ``ALTER TABLE ... REORGANIZE PARTITION``.
+
+    ``partition`` is one name for split, or a sequence of names for merge. The
+    scalar attribute is retained for compatibility with existing split callers.
+    """
 
     def __init__(
         self,
         dialect: "MySQLDialect",
         table: Table,
-        partition: str,
+        partition: Any,
         into: List[PartitionDefinitionExpression],
     ):
         super().__init__(dialect, table)
         self.partition = partition
+        self.partitions = [partition] if isinstance(partition, str) else list(partition)
         self.into = into
 
     @property
