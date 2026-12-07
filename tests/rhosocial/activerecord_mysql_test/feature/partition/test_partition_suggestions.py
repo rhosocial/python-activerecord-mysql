@@ -76,7 +76,6 @@ SUPPORTED = frozenset(
 )
 UNSUPPORTED = frozenset(set(PartitionOperation) - SUPPORTED)
 ALWAYS_REFUSED = {
-    PartitionOperation.DETACH,
     PartitionOperation.ATTACH,
     PartitionOperation.MOVE,
 }
@@ -424,18 +423,21 @@ def test_no_names_is_a_satisfied_absent_answer(dialect):
 
 
 def test_detach_attach_and_move_name_operation_alternatives(dialect):
-    # detach/attach are *spelled* by chains MySQL can render, so they are
-    # satisfied/valued rather than refused; move has no statement and is refused.
-    for operation in (PartitionOperation.DETACH, PartitionOperation.ATTACH):
+    detach = _answer(dialect, PartitionOperation.DETACH)
+    assert detach.status is SuggestionAnswerStatus.SATISFIED
+    assert detach.state is SuggestionValueState.VALUED
+    assert detach.is_actionable
+
+    expected = {
+        PartitionOperation.ATTACH: (PartitionOperation.ADD, PartitionOperation.EXCHANGE),
+        PartitionOperation.MOVE: (PartitionOperation.REBUILD,),
+    }
+    for operation, alternatives in expected.items():
         answer = _answer(dialect, operation)
-        assert answer.status is SuggestionAnswerStatus.SATISFIED
-        assert answer.state is SuggestionValueState.VALUED
-        assert answer.is_actionable
-    move = _answer(dialect, PartitionOperation.MOVE)
-    assert move.status is SuggestionAnswerStatus.REFUSED
-    assert move.state is SuggestionValueState.ABSENT
-    assert move.alternatives == (PartitionOperation.REBUILD,)
-    assert move.operations == ()
+        assert answer.status is SuggestionAnswerStatus.REFUSED
+        assert answer.state is SuggestionValueState.ABSENT
+        assert answer.alternatives == alternatives
+        assert answer.operations == ()
 
 
 def test_hash_drop_and_invalid_build_and_coalesce_reports(dialect):
