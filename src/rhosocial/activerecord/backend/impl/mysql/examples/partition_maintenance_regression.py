@@ -157,6 +157,11 @@ def _create_partitioned_table(dialect) -> CreateTableStatement:
 
 
 def _create_staging_table(dialect) -> CreateTableStatement:
+    """A non-partitioned twin of the scratch table, for EXCHANGE PARTITION.
+
+    MySQL requires the two tables to agree on columns, indexes and engine, so
+    the twin repeats the scratch declaration exactly -- minus partitioning.
+    """
     return CreateTableStatement(
         dialect=dialect,
         table=Table(dialect, STAGING_TABLE),
@@ -179,6 +184,7 @@ def _create_staging_table(dialect) -> CreateTableStatement:
             ),
             ColumnDefinition(dialect, "payload", VarCharType(dialect, 255)),
         ],
+        indexes=[IndexDefinition(dialect, name="idx_created_at", columns=[PARTITION_COLUMN])],
         if_not_exists=True,
     )
 
@@ -392,6 +398,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("set MYSQL_HOST / MYSQL_PORT / MYSQL_DATABASE / MYSQL_USER / MYSQL_PASSWORD", file=sys.stderr)
         return 2
 
+    backend.introspect_and_adapt()
     dialect = backend.dialect
     schema = config.database or ""
     print(f"connected: {config.host}:{config.port} database={schema}")
@@ -401,8 +408,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     try:
         if args.apply:
-            backend.execute(*_create_staging_table(dialect).to_sql())
             backend.execute(*_create_partitioned_table(dialect).to_sql())
+            backend.execute(*_create_staging_table(dialect).to_sql())
             backend.introspector.clear_cache()
         else:
             print(
