@@ -11,6 +11,7 @@ to handle this sequencing properly.
 import logging
 from typing import TYPE_CHECKING, Optional
 
+from rhosocial.activerecord.backend.errors import TransactionError
 from rhosocial.activerecord.backend.transaction import (
     AsyncTransactionManager,
 )
@@ -68,6 +69,39 @@ class AsyncMySQLTransactionManager(MySQLTransactionMixin, AsyncTransactionManage
         # Step 2: Execute START TRANSACTION
         sql, params = self._build_begin_sql()
         await self._backend.execute(sql, params)
+
+    async def _do_commit(self) -> None:
+        """Commit the transaction on the connection it began on.
+
+        Going through ``backend.execute()`` would let its connection pre-ping
+        replace a dead session and commit on a fresh autocommit connection,
+        reporting success for work the server has already rolled back.
+        """
+        connection = self._backend._connection
+        if connection is None:
+            raise TransactionError("cannot commit: the backend has no connection")
+        self.log(logging.DEBUG, "Executing: COMMIT")
+        cursor = await connection.cursor()
+        try:
+            await cursor.execute("COMMIT")
+        finally:
+            await cursor.close()
+
+    async def _do_rollback(self) -> None:
+        """Roll back the transaction on the connection it began on.
+
+        Same reasoning as ``_do_commit``: never let the pre-ping swap the
+        session under a transaction that is being ended.
+        """
+        connection = self._backend._connection
+        if connection is None:
+            raise TransactionError("cannot roll back: the backend has no connection")
+        self.log(logging.DEBUG, "Executing: ROLLBACK")
+        cursor = await connection.cursor()
+        try:
+            await cursor.execute("ROLLBACK")
+        finally:
+            await cursor.close()
 
     async def supports_savepoint(self) -> bool:
         """Async counterpart of the sync capability probe."""

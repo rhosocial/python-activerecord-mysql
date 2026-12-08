@@ -248,7 +248,11 @@ class MySQLBackendMixin(
                 backend=backend,
             ) from error
         elif isinstance(error, MySQLOperationalError):
-            transient = errno in (2006, 2013, 2055) or "Lost connection" in error_msg
+            # Case-insensitive: the connector's wording varies ("Lost connection
+            # to MySQL server", "Connection lost during read") and an errno is
+            # not always attached, yet each is the transient loss a caller
+            # recovers from with ping(reconnect=True).
+            transient = errno in (2006, 2013, 2055) or "lost connection" in error_msg.lower()
             self.log(logging.DEBUG, f"Operational error: {error_msg}")
             raise attach_diagnostics(
                 OperationalError(error_msg),

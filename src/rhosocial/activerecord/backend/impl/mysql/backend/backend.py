@@ -9,12 +9,17 @@ specific behaviors and SQL dialect.
 
 import datetime
 import logging
+import threading
 from typing import Any, List, Optional, Tuple
 
 import mysql.connector
 from mysql.connector.errors import Error as MySQLError
 
-from rhosocial.activerecord.backend.base import StorageBackend
+from rhosocial.activerecord.backend.base import (
+    StorageBackend,
+    ensure_reconnect_allowed,
+    retry_allowed,
+)
 from rhosocial.activerecord.backend.base.execution_logging import (
     log_batch_start,
     log_batch_summary,
@@ -147,6 +152,10 @@ class MySQLBackend(
         self._dialect = None
         # Initialize transaction manager (will use backend.execute())
         self._transaction_manager = MySQLTransactionManager(self, self.logger)
+        # Serialises connect/disconnect/reconnect/ping. Re-entrant because
+        # connect() may be reached from a caller that already holds it (for
+        # example ping() or _reconnect()).
+        self._connection_lock = threading.RLock()
 
         # Register MySQL-specific type adapters (uses self._version)
         self._register_mysql_adapters()
@@ -205,110 +214,147 @@ class MySQLBackend(
             }
         )
 
+    @property
+    def transaction_manager(self) -> MySQLTransactionManager:
+        """Get the MySQL transaction manager, creating it on demand.
+
+        ``disconnect()`` discards the manager together with the connection it
+        belonged to, so the next transaction starts from a clean one.
+        """
+        if self._transaction_manager is None:
+            self._transaction_manager = MySQLTransactionManager(self, self.logger)
+        return self._transaction_manager
+
     def connect(self) -> None:
         """Establish connection to MySQL database."""
-        try:
-            # Prepare connection parameters from config
-            conn_params = {
-                "host": self.config.host,
-                "port": self.config.port,
-                "database": self.config.database,
-                "user": self.config.username,
-                "password": self.config.password,
-                "charset": getattr(self.config, "charset", "utf8mb4"),
-                "autocommit": getattr(self.config, "autocommit", True),
-                "use_unicode": getattr(self.config, "use_unicode", True),
-                "raise_on_warnings": getattr(self.config, "raise_on_warnings", False),
-                "get_warnings": getattr(self.config, "get_warnings", False),
-                "connection_timeout": getattr(self.config, "connect_timeout", 10),
-                "sql_mode": getattr(self.config, "sql_mode", "STRICT_TRANS_TABLES"),
-            }
+        with self._connection_lock:
+            # Two threads that both saw "no connection" must not each open
+            # one: the second would overwrite the first and leak it.
+            if self._connection is not None:
+                return
+            try:
+                # Prepare connection parameters from config
+                conn_params = {
+                    "host": self.config.host,
+                    "port": self.config.port,
+                    "database": self.config.database,
+                    "user": self.config.username,
+                    "password": self.config.password,
+                    "charset": getattr(self.config, "charset", "utf8mb4"),
+                    "autocommit": getattr(self.config, "autocommit", True),
+                    "use_unicode": getattr(self.config, "use_unicode", True),
+                    "raise_on_warnings": getattr(self.config, "raise_on_warnings", False),
+                    "get_warnings": getattr(self.config, "get_warnings", False),
+                    "connection_timeout": getattr(self.config, "connect_timeout", 10),
+                    "sql_mode": getattr(self.config, "sql_mode", "STRICT_TRANS_TABLES"),
+                }
 
-            # Add SSL parameters. Certificate material is only forwarded when it
-            # is actually set, so mysql-connector's own defaults stay in effect
-            # for everything the caller did not ask for.
-            if self.config.ssl_ca:
-                conn_params["ssl_ca"] = self.config.ssl_ca
-            if self.config.ssl_cert:
-                conn_params["ssl_cert"] = self.config.ssl_cert
-            if self.config.ssl_key:
-                conn_params["ssl_key"] = self.config.ssl_key
-            if self.config.ssl_verify_cert:
-                conn_params["ssl_verify_cert"] = self.config.ssl_verify_cert
-            if self.config.ssl_verify_identity:
-                conn_params["ssl_verify_identity"] = self.config.ssl_verify_identity
+                # Add SSL parameters. Certificate material is only forwarded when it
+                # is actually set, so mysql-connector's own defaults stay in effect
+                # for everything the caller did not ask for.
+                if self.config.ssl_ca:
+                    conn_params["ssl_ca"] = self.config.ssl_ca
+                if self.config.ssl_cert:
+                    conn_params["ssl_cert"] = self.config.ssl_cert
+                if self.config.ssl_key:
+                    conn_params["ssl_key"] = self.config.ssl_key
+                if self.config.ssl_verify_cert:
+                    conn_params["ssl_verify_cert"] = self.config.ssl_verify_cert
+                if self.config.ssl_verify_identity:
+                    conn_params["ssl_verify_identity"] = self.config.ssl_verify_identity
 
-            # Add additional parameters if they exist in config
-            # Only include parameters that are supported by mysql.connector
-            additional_params = [
-                "auth_plugin",
-                "init_command",
-                "connect_timeout",
-                "read_timeout",
-                "write_timeout",
-                "use_pure",
-                "get_warnings",
-                "buffered",
-                "raw",
-                "compress",
-                "allow_local_infile",
-                "conn_attrs",
-                "client_flags",
-                "unix_socket",
-                "ssl_disabled",
-                "tls_versions",
-                "tls_ciphersuites",
-                # Note: pool_pre_ping is not supported by mysql.connector
-            ]
+                # Add additional parameters if they exist in config
+                # Only include parameters that are supported by mysql.connector
+                additional_params = [
+                    "auth_plugin",
+                    "init_command",
+                    "connect_timeout",
+                    "read_timeout",
+                    "write_timeout",
+                    "use_pure",
+                    "get_warnings",
+                    "buffered",
+                    "raw",
+                    "compress",
+                    "allow_local_infile",
+                    "conn_attrs",
+                    "client_flags",
+                    "unix_socket",
+                    "ssl_disabled",
+                    "tls_versions",
+                    "tls_ciphersuites",
+                    # Note: pool_pre_ping is not supported by mysql.connector
+                ]
 
-            for param in additional_params:
-                if hasattr(self.config, param):
-                    # Skip pool-related parameters as they're not supported by mysql.connector
-                    if param.startswith("pool_"):
-                        continue
-                    value = getattr(self.config, param)
-                    # Only add the parameter if it's not None
-                    if value is not None:
-                        conn_params[param] = value
+                for param in additional_params:
+                    if hasattr(self.config, param):
+                        # Skip pool-related parameters as they're not supported by mysql.connector
+                        if param.startswith("pool_"):
+                            continue
+                        value = getattr(self.config, param)
+                        # Only add the parameter if it's not None
+                        if value is not None:
+                            conn_params[param] = value
 
-            self._connection = mysql.connector.connect(**conn_params)
+                self._connection = mysql.connector.connect(**conn_params)
 
-            # Set additional session settings if specified
-            init_command = getattr(self.config, "init_command", None)
-            if init_command:
-                cursor = self._connection.cursor()
-                cursor.execute(init_command)
-                cursor.close()
+                # Set additional session settings if specified
+                init_command = getattr(self.config, "init_command", None)
+                if init_command:
+                    cursor = self._connection.cursor()
+                    cursor.execute(init_command)
+                    cursor.close()
 
-            self.log(
-                logging.INFO,
-                f"Connected to MySQL database: {self.config.host}:{self.config.port}/{self.config.database}",
-            )
-            self._fetch_concurrency_hint()
-        except MySQLError as e:
-            self.log(logging.DEBUG, f"Failed to connect to MySQL database: {str(e)}")
-            raise ConnectionError(f"Failed to connect to MySQL: {str(e)}") from e
+                self.log(
+                    logging.INFO,
+                    f"Connected to MySQL database: {self.config.host}:{self.config.port}/{self.config.database}",
+                )
+                self._fetch_concurrency_hint()
+            except MySQLError as e:
+                self.log(logging.DEBUG, f"Failed to connect to MySQL database: {str(e)}")
+                raise ConnectionError(f"Failed to connect to MySQL: {str(e)}") from e
 
     def disconnect(self) -> None:
-        """Close connection to MySQL database."""
-        if self._connection:
-            conn = self._connection
-            self._connection = None  # Clear reference first to prevent recursion
-            try:
-                # Rollback any active transaction
-                if self.in_transaction:
-                    try:
-                        self.transaction_manager.rollback()
-                    except Exception:
-                        pass  # Ignore rollback failure during disconnect
+        """Close connection to MySQL database.
 
-                conn.close()
+        An active transaction is rolled back first. Whatever happens to that
+        rollback (it typically fails when the session already died), the
+        connection object and the transaction manager are cleared in
+        ``finally``: keeping a dead connection around would let the next
+        statement silently run outside the caller's transaction.
+        """
+        with self._connection_lock:
+            connection = self._connection
+            manager = self._transaction_manager
+            if connection is None:
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+                self.log(logging.DEBUG, "Disconnect called on already closed connection")
+                return
+
+            self.log(logging.INFO, "Disconnecting from MySQL database")
+            try:
+                if manager is not None and manager.is_active:
+                    self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                    try:
+                        manager.rollback()
+                    except Exception as exc:  # noqa: BLE001 - the close must still run
+                        self.log(
+                            logging.WARNING,
+                            f"Rollback during disconnect failed; the transaction outcome is "
+                            f"unknown and the manager is discarded: {exc}",
+                        )
+                connection.close()
                 self.log(logging.INFO, "Disconnected from MySQL database")
             except (MySQLError, BrokenPipeError, OSError) as e:
                 # MySQL 5.6 may raise BrokenPipeError when closing a dead connection
-                # after KILL CONNECTION. We treat disconnect as always successful
-                # since the reference is already cleared.
+                # after KILL CONNECTION. The reference is discarded regardless.
                 self.log(logging.WARNING, f"Error during disconnection (ignored): {str(e)}")
+            finally:
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
 
     def _get_cursor(self) -> Any:
         """Get a database cursor, ensuring connection is active.
@@ -316,7 +362,8 @@ class MySQLBackend(
         This method implements automatic connection health checking (Plan A):
         - Checks if connection object exists
         - Checks if connection is still valid using is_connected()
-        - Automatically reconnects if connection was lost
+        - Automatically reconnects if connection was lost -- but never while a
+          transaction owns the connection (see ``ensure_reconnect_allowed``)
         """
         if not self._connection:
             self.log(logging.DEBUG, "No connection, connecting...")
@@ -325,13 +372,16 @@ class MySQLBackend(
             # Protect is_connected() call - may raise BrokenPipeError in MySQL 5.6
             try:
                 is_connected = self._connection.is_connected()
-            except (BrokenPipeError, OSError):
+            except (MySQLError, BrokenPipeError, OSError):
                 is_connected = False
 
             if not is_connected:
                 self.log(logging.DEBUG, "Connection lost, reconnecting...")
-                self.disconnect()
-                self.connect()
+                ensure_reconnect_allowed(self, "reconnect after a lost connection")
+                if not self._reconnect():
+                    raise ConnectionError(
+                        "Failed to reconnect to MySQL after the connection was lost"
+                    )
 
         return self._connection.cursor()
 
@@ -439,30 +489,44 @@ class MySQLBackend(
         Returns:
             True if the connection is alive (or was successfully reconnected),
             False if the connection is dead and reconnect is False or reconnection failed.
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the connection; replacing it
+                would split the caller's work across two sessions.
         """
-        try:
+        with self._connection_lock:
             if not self._connection:
-                if reconnect:
+                self.log(logging.DEBUG, "No active connection during ping")
+                if not reconnect:
+                    return False
+                ensure_reconnect_allowed(self, "ping")
+                try:
+                    self.log(logging.INFO, "Reconnecting during ping")
                     self.connect()
                     return True
-                else:
+                except ConnectionError as e:
+                    self.log(logging.WARNING, f"Reconnection failed during ping: {str(e)}")
                     return False
 
-            # Check connection status without triggering auto-reconnect
+            # Check connection status without triggering auto-reconnect.
             # Note: is_connected() may raise BrokenPipeError/OSError in MySQL 5.6 +
-            # mysql-connector-python 9.x when connection has been killed
+            # mysql-connector-python 9.x when connection has been killed.
             try:
                 is_connected = self._connection.is_connected()
-            except (BrokenPipeError, OSError):
+            except (MySQLError, BrokenPipeError, OSError):
                 is_connected = False
 
             if not is_connected:
-                if reconnect:
-                    self.disconnect()
-                    self.connect()
-                    return True
-                else:
+                self.log(logging.WARNING, "MySQL connection ping failed: connection is dead")
+                if not reconnect:
                     return False
+                # Raises ConnectionLostError instead of returning False when a
+                # transaction owns the connection.
+                if self._reconnect():
+                    return True
+                self.log(logging.WARNING, "Reconnection failed after ping")
+                return False
 
             # When reconnect=False, don't send SELECT 1 to avoid potential
             # BrokenPipeError in MySQL 5.6 RST race condition.
@@ -474,33 +538,22 @@ class MySQLBackend(
             try:
                 from ..expression.introspection.system import ping_query
 
-                cursor = self._get_cursor()
-                cursor.execute(*ping_query(self.dialect).to_sql())
-                cursor.fetchone()
-                cursor.close()
-                return True
-            except (BrokenPipeError, OSError):
-                # May occur in MySQL 5.6 RST race condition
-                if reconnect:
-                    self.disconnect()
-                    self.connect()
-                    return True
-                return False
-
-        except (MySQLError, OSError) as e:
-            self.log(logging.WARNING, f"MySQL connection ping failed: {str(e)}")
-            if reconnect:
+                cursor = self._connection.cursor()
                 try:
-                    self.disconnect()
-                    self.connect()
-                    return True
-                except Exception as connect_error:
-                    self.log(
-                        logging.WARNING,
-                        f"Failed to reconnect after ping failure: {str(connect_error)}",
-                    )
+                    cursor.execute(*ping_query(self.dialect).to_sql())
+                    cursor.fetchone()
+                finally:
+                    cursor.close()
+                return True
+            except (MySQLError, BrokenPipeError, OSError) as e:
+                # May occur in MySQL 5.6 RST race condition
+                self.log(logging.WARNING, f"MySQL connection ping failed: {str(e)}")
+                if not reconnect:
                     return False
-            return False
+                if self._reconnect():
+                    return True
+                self.log(logging.WARNING, "Reconnection failed after ping")
+                return False
 
     def _reconnect(self) -> bool:
         """
@@ -510,17 +563,28 @@ class MySQLBackend(
         that might occur during the process.
 
         Returns:
-            True if reconnection was successful, False otherwise
+            True if reconnection was successful, False otherwise.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection; the
+                caller must roll it back or abort it first.
         """
-        try:
-            self.log(logging.INFO, "Attempting to reconnect...")
-            self.disconnect()
-            self.connect()
-            self.log(logging.INFO, "Reconnection successful")
-            return True
-        except Exception as e:
-            self.log(logging.WARNING, f"Reconnection failed: {str(e)}")
-            return False
+        stale = self._connection
+        with self._connection_lock:
+            # Another thread may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                self.disconnect()
+                self.connect()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as e:
+                self.log(logging.WARNING, f"Reconnection failed: {str(e)}")
+                return False
 
     def _handle_auto_commit(self) -> None:
         """Handle auto commit based on MySQL connection and transaction state.
@@ -622,7 +686,15 @@ class MySQLBackend(
             try:
                 return super().execute(sql, params, options=options)
             except (ConnectionError, OperationalError) as exc:
-                if exc.transient is True and attempt < max_retries:
+                if exc.transient is not True:
+                    raise
+                # Replaying may duplicate a statement that already ran on the
+                # server, so it needs an explicit opt-in -- and never inside a
+                # transaction, where reconnecting would abandon the session's
+                # uncommitted work.
+                if not retry_allowed(self) or self.in_transaction:
+                    raise
+                if attempt < max_retries:
                     self.log(
                         logging.WARNING,
                         f"Transient error on attempt {attempt + 1}/{max_retries + 1}: {str(exc)}",

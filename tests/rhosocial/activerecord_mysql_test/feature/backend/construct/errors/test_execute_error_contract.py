@@ -99,6 +99,7 @@ def _transient_operational_error(message="Lost connection to MySQL server"):
 
 class TestExecuteErrorPhases:
     def test_transient_error_reconnects_and_retries(self, backend, monkeypatch):
+        backend.config.options["retry_on_transient"] = True
         error = _transient_operational_error()
         expected = QueryResult(data=None, affected_rows=1, duration=0.0)
         attempts = []
@@ -203,6 +204,7 @@ class TestExecuteErrorPhases:
 class TestAsyncExecuteErrorPhases:
     @pytest.mark.asyncio
     async def test_transient_error_reconnects_and_retries(self, async_backend, monkeypatch):
+        async_backend.config.options["retry_on_transient"] = True
         error = _transient_operational_error()
         expected = QueryResult(data=None, affected_rows=1, duration=0.0)
         attempts = []

@@ -8,6 +8,7 @@ specific behaviors and SQL dialect. The async backend mirrors the functionality 
 the synchronous backend but uses async/await for I/O operations.
 """
 
+import asyncio
 import datetime
 import logging
 from typing import Any, List, Optional, Tuple
@@ -15,7 +16,11 @@ from typing import Any, List, Optional, Tuple
 import mysql.connector.aio as mysql_async
 from mysql.connector.errors import Error as MySQLError
 
-from rhosocial.activerecord.backend.base import AsyncStorageBackend
+from rhosocial.activerecord.backend.base import (
+    AsyncStorageBackend,
+    ensure_reconnect_allowed,
+    retry_allowed,
+)
 from rhosocial.activerecord.backend.base.execution_logging import (
     log_batch_start,
     log_batch_summary,
@@ -141,6 +146,13 @@ class AsyncMySQLBackend(
         self._dialect = None
         # Initialize transaction manager (will use backend.execute())
         self._transaction_manager = AsyncMySQLTransactionManager(self, self.logger)
+        # Serialises connect/disconnect/reconnect across tasks. Created
+        # lazily: on Python 3.9 an asyncio.Lock() binds to the thread's current
+        # event loop, and a backend may be constructed before one exists.
+        self._connection_lock: Optional[asyncio.Lock] = None
+        # True while connect() initialises the session: the freshly opened
+        # connection needs no liveness probe.
+        self._connecting = False
 
         # Register MySQL-specific type adapters (uses self._version)
         self._register_mysql_adapters()
@@ -197,8 +209,40 @@ class AsyncMySQLBackend(
             }
         )
 
+    @property
+    def transaction_manager(self) -> AsyncMySQLTransactionManager:
+        """Get the async MySQL transaction manager, creating it on demand.
+
+        ``disconnect()`` discards the manager together with the connection it
+        belonged to, so the next transaction starts from a clean one.
+        """
+        if self._transaction_manager is None:
+            self._transaction_manager = AsyncMySQLTransactionManager(self, self.logger)
+        return self._transaction_manager
+
+    def _lock(self) -> asyncio.Lock:
+        """The connection lock, created inside the running loop."""
+        if self._connection_lock is None:
+            self._connection_lock = asyncio.Lock()
+        return self._connection_lock
+
     async def connect(self) -> None:
         """Establish async connection to MySQL database."""
+        async with self._lock():
+            await self._connect_locked()
+
+    async def _connect_locked(self) -> None:
+        """Open the connection; the caller holds the connection lock."""
+        if self._connection is not None:
+            # Two tasks that both saw "no connection" must not each open one.
+            return
+        self._connecting = True
+        try:
+            await self._open_connection()
+        finally:
+            self._connecting = False
+
+    async def _open_connection(self) -> None:
         try:
             # Prepare connection parameters from config
             conn_params = {
@@ -283,36 +327,61 @@ class AsyncMySQLBackend(
 
     async def disconnect(self) -> None:
         """Close async connection to MySQL database."""
-        if self._connection:
-            conn = self._connection
-            self._connection = None  # Clear reference first to prevent recursion
-            try:
-                # Rollback any active transaction
-                if self.in_transaction:
-                    try:
-                        await self.transaction_manager.rollback()
-                    except Exception:
-                        pass  # Ignore rollback failure during disconnect
+        async with self._lock():
+            await self._disconnect_locked()
 
-                await conn.close()
-                self.log(logging.INFO, "Disconnected from MySQL database")
-            except (MySQLError, BrokenPipeError, OSError) as e:
-                # MySQL 5.6 may raise BrokenPipeError when closing a dead connection
-                # after KILL CONNECTION. We treat disconnect as always successful
-                # since the reference is already cleared.
-                self.log(logging.WARNING, f"Error during disconnection (ignored): {str(e)}")
-            except RuntimeError as e:
-                # Python 3.8 + mysql-connector-python has a known issue where
-                # closing a connection raises RuntimeError during cursor set iteration:
-                # "Set changed size during iteration" in mysql/connector/aio/connection.py:672
-                # This happens because the cursor set is modified during close().
-                # We only catch this specific error to avoid masking other RuntimeError.
-                # See: https://bugs.mysql.com/?id=114095
-                if "Set changed size during iteration" in str(e):
-                    self.log(logging.WARNING, f"Python 3.8 mysql-connector cursor cleanup issue (ignored): {str(e)}")
-                else:
-                    # Re-raise other RuntimeError instances
-                    raise
+    async def _disconnect_locked(self) -> None:
+        """Close the connection; the caller holds the connection lock.
+
+        An active transaction is rolled back first. The connection object and
+        the transaction manager are cleared in ``finally`` even when that
+        rollback fails (the usual case when the session already died): keeping
+        a dead connection installed would let the next statement run outside
+        the caller's transaction.
+        """
+        connection = self._connection
+        manager = self._transaction_manager
+        if connection is None:
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+            self.log(logging.DEBUG, "Disconnect called on already closed connection")
+            return
+
+        self.log(logging.INFO, "Disconnecting from MySQL database")
+        try:
+            if manager is not None and manager.is_active:
+                self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                try:
+                    await manager.rollback()
+                except Exception as exc:  # noqa: BLE001 - the close must still run
+                    self.log(
+                        logging.WARNING,
+                        f"Rollback during disconnect failed; the transaction outcome is "
+                        f"unknown and the manager is discarded: {exc}",
+                    )
+            await connection.close()
+            self.log(logging.INFO, "Disconnected from MySQL database")
+        except (MySQLError, BrokenPipeError, OSError) as e:
+            # MySQL 5.6 may raise BrokenPipeError when closing a dead connection
+            # after KILL CONNECTION. The reference is discarded regardless.
+            self.log(logging.WARNING, f"Error during disconnection (ignored): {str(e)}")
+        except RuntimeError as e:
+            # Python 3.8 + mysql-connector-python has a known issue where
+            # closing a connection raises RuntimeError during cursor set iteration:
+            # "Set changed size during iteration" in mysql/connector/aio/connection.py:672
+            # This happens because the cursor set is modified during close().
+            # We only catch this specific error to avoid masking other RuntimeError.
+            # See: https://bugs.mysql.com/?id=114095
+            if "Set changed size during iteration" in str(e):
+                self.log(logging.WARNING, f"Python 3.8 mysql-connector cursor cleanup issue (ignored): {str(e)}")
+            else:
+                # Re-raise other RuntimeError instances
+                raise
+        finally:
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
 
     async def _get_cursor(self) -> Any:
         """Get a database cursor, ensuring connection is active.
@@ -320,22 +389,28 @@ class AsyncMySQLBackend(
         This method implements automatic connection health checking (Plan A):
         - Checks if connection object exists
         - Checks if connection is still valid using is_connected()
-        - Automatically reconnects if connection was lost
+        - Automatically reconnects if connection was lost -- but never while a
+          transaction owns the connection (see ``ensure_reconnect_allowed``)
         """
         if not self._connection:
             self.log(logging.DEBUG, "No connection, connecting...")
             await self.connect()
-        else:
+            return await self._connection.cursor()
+
+        if not self._connecting:
             # Protect is_connected() call - may raise BrokenPipeError in MySQL 5.6
             try:
                 is_connected = await self._connection.is_connected()
-            except (BrokenPipeError, OSError):
+            except (MySQLError, BrokenPipeError, OSError):
                 is_connected = False
 
             if not is_connected:
                 self.log(logging.DEBUG, "Connection lost, reconnecting...")
-                await self.disconnect()
-                await self.connect()
+                ensure_reconnect_allowed(self, "reconnect after a lost connection")
+                if not await self._reconnect():
+                    raise ConnectionError(
+                        "Failed to reconnect to MySQL after the connection was lost"
+                    )
 
         return await self._connection.cursor()
 
@@ -443,67 +518,69 @@ class AsyncMySQLBackend(
         Returns:
             True if the connection is alive (or was successfully reconnected),
             False if the connection is dead and reconnect is False or reconnection failed.
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the connection; replacing it
+                would split the caller's work across two sessions.
         """
-        try:
-            if not self._connection:
-                if reconnect:
-                    await self.connect()
-                    return True
-                else:
-                    return False
-
-            # Check connection status without triggering auto-reconnect
-            # Note: is_connected() may raise BrokenPipeError/OSError in MySQL 5.6 +
-            # mysql-connector-python 9.x when connection has been killed
-            try:
-                is_connected = await self._connection.is_connected()
-            except (BrokenPipeError, OSError):
-                is_connected = False
-
-            if not is_connected:
-                if reconnect:
-                    await self.disconnect()
-                    await self.connect()
-                    return True
-                else:
-                    return False
-
-            # When reconnect=False, don't send SELECT 1 to avoid potential
-            # BrokenPipeError in MySQL 5.6 RST race condition.
-            # Just trust the is_connected() result.
+        if not self._connection:
+            self.log(logging.DEBUG, "No active connection during ping")
             if not reconnect:
-                return True
-
-            # reconnect=True: verify connection with SELECT 1
+                return False
+            ensure_reconnect_allowed(self, "ping")
             try:
-                from ..expression.introspection.system import ping_query
-
-                cursor = await self._get_cursor()
-                await cursor.execute(*ping_query(self.dialect).to_sql())
-                await cursor.fetchone()
-                await cursor.close()
+                self.log(logging.INFO, "Reconnecting during ping")
+                await self.connect()
                 return True
-            except (BrokenPipeError, OSError):
-                # May occur in MySQL 5.6 RST race condition or asyncio transport
-                if reconnect:
-                    await self.disconnect()
-                    await self.connect()
-                    return True
+            except ConnectionError as e:
+                self.log(logging.WARNING, f"Reconnection failed during ping: {str(e)}")
                 return False
 
-        except (MySQLError, OSError) as e:
+        # Check connection status without triggering auto-reconnect.
+        # Note: is_connected() may raise BrokenPipeError/OSError in MySQL 5.6 +
+        # mysql-connector-python 9.x when connection has been killed.
+        try:
+            is_connected = await self._connection.is_connected()
+        except (MySQLError, BrokenPipeError, OSError):
+            is_connected = False
+
+        if not is_connected:
+            self.log(logging.WARNING, "MySQL connection ping failed: connection is dead")
+            if not reconnect:
+                return False
+            # Raises ConnectionLostError instead of returning False when a
+            # transaction owns the connection.
+            if await self._reconnect():
+                return True
+            self.log(logging.WARNING, "Reconnection failed after ping")
+            return False
+
+        # When reconnect=False, don't send SELECT 1 to avoid potential
+        # BrokenPipeError in MySQL 5.6 RST race condition.
+        # Just trust the is_connected() result.
+        if not reconnect:
+            return True
+
+        # reconnect=True: verify connection with SELECT 1
+        try:
+            from ..expression.introspection.system import ping_query
+
+            cursor = await self._connection.cursor()
+            try:
+                await cursor.execute(*ping_query(self.dialect).to_sql())
+                await cursor.fetchone()
+            finally:
+                await cursor.close()
+            return True
+        except (MySQLError, BrokenPipeError, OSError) as e:
+            # May occur in MySQL 5.6 RST race condition or asyncio transport
             self.log(logging.WARNING, f"MySQL connection ping failed: {str(e)}")
-            if reconnect:
-                try:
-                    await self.disconnect()
-                    await self.connect()
-                    return True
-                except Exception as connect_error:
-                    self.log(
-                        logging.WARNING,
-                        f"Failed to reconnect after ping failure: {str(connect_error)}",
-                    )
-                    return False
+            if not reconnect:
+                return False
+            if await self._reconnect():
+                return True
+            self.log(logging.WARNING, "Reconnection failed after ping")
             return False
 
     async def _reconnect(self) -> bool:
@@ -514,17 +591,27 @@ class AsyncMySQLBackend(
         that might occur during the process.
 
         Returns:
-            True if reconnection was successful, False otherwise
+            True if reconnection was successful, False otherwise.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection.
         """
-        try:
-            self.log(logging.INFO, "Attempting to reconnect...")
-            await self.disconnect()
-            await self.connect()
-            self.log(logging.INFO, "Reconnection successful")
-            return True
-        except Exception as e:
-            self.log(logging.WARNING, f"Reconnection failed: {str(e)}")
-            return False
+        stale = self._connection
+        async with self._lock():
+            # Another task may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                await self._disconnect_locked()
+                await self._connect_locked()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as e:
+                self.log(logging.WARNING, f"Reconnection failed: {str(e)}")
+                return False
 
     async def _handle_auto_commit(self) -> None:
         """Handle auto commit based on MySQL connection and transaction state asynchronously.
@@ -626,7 +713,15 @@ class AsyncMySQLBackend(
             try:
                 return await super().execute(sql, params, options=options)
             except (ConnectionError, OperationalError) as exc:
-                if exc.transient is True and attempt < max_retries:
+                if exc.transient is not True:
+                    raise
+                # Replaying may duplicate a statement that already ran on the
+                # server, so it needs an explicit opt-in -- and never inside a
+                # transaction, where reconnecting would abandon the session's
+                # uncommitted work.
+                if not retry_allowed(self) or self.in_transaction:
+                    raise
+                if attempt < max_retries:
                     self.log(
                         logging.WARNING,
                         f"Transient error on attempt {attempt + 1}/{max_retries + 1}: {str(exc)}",

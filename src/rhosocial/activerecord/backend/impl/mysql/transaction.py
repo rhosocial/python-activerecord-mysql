@@ -8,6 +8,7 @@ MySQL's requirement for SET TRANSACTION before START TRANSACTION.
 import logging
 from typing import TYPE_CHECKING, Optional
 
+from rhosocial.activerecord.backend.errors import TransactionError
 from rhosocial.activerecord.backend.transaction import (
     TransactionManager,
 )
@@ -65,3 +66,36 @@ class MySQLTransactionManager(MySQLTransactionMixin, TransactionManager):
         # Step 2: Execute START TRANSACTION
         sql, params = self._build_begin_sql()
         self._backend.execute(sql, params)
+
+    def _do_commit(self) -> None:
+        """Commit the transaction on the connection it began on.
+
+        Going through ``backend.execute()`` would let its connection pre-ping
+        replace a dead session and commit on a fresh autocommit connection,
+        reporting success for work the server has already rolled back.
+        """
+        connection = self._backend._connection
+        if connection is None:
+            raise TransactionError("cannot commit: the backend has no connection")
+        self.log(logging.DEBUG, "Executing: COMMIT")
+        cursor = connection.cursor()
+        try:
+            cursor.execute("COMMIT")
+        finally:
+            cursor.close()
+
+    def _do_rollback(self) -> None:
+        """Roll back the transaction on the connection it began on.
+
+        Same reasoning as ``_do_commit``: never let the pre-ping swap the
+        session under a transaction that is being ended.
+        """
+        connection = self._backend._connection
+        if connection is None:
+            raise TransactionError("cannot roll back: the backend has no connection")
+        self.log(logging.DEBUG, "Executing: ROLLBACK")
+        cursor = connection.cursor()
+        try:
+            cursor.execute("ROLLBACK")
+        finally:
+            cursor.close()

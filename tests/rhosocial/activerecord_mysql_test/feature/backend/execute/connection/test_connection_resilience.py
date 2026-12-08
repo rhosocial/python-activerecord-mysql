@@ -235,6 +235,7 @@ import logging
 
 from rhosocial.activerecord.backend.impl.mysql.backend import MySQLBackend
 from rhosocial.activerecord.backend.impl.mysql.backend.async_backend import AsyncMySQLBackend
+from rhosocial.activerecord.backend.errors import ConnectionLostError, TransactionError
 
 
 logger = logging.getLogger(__name__)
@@ -895,12 +896,13 @@ class TestTransactionInterruption:
         self, mysql_backend_single: MySQLBackend, mysql_control_backend_single: MySQLBackend
     ):
         """
-        Test that killing a connection during a transaction properly loses the transaction.
+        Test that killing a connection during a transaction refuses a silent reconnect.
 
         Expected behavior:
-        - After connection is killed and auto-reconnected, the transaction should be lost
-        - The backend should either raise an error or clearly indicate transaction loss
-        - Uncommitted changes should be rolled back
+        - The next statement raises ConnectionLostError instead of opening a
+          second session whose statements run in autocommit
+        - A commit on the dead session raises TransactionError
+        - The uncommitted row was rolled back by the server (0 rows committed)
         """
         print_separator("Test: Transaction Lost After Connection Killed")
 
@@ -937,61 +939,54 @@ class TestTransactionInterruption:
             # Kill the connection
             print(f"Killing connection {original_conn_id}...")
             mysql_control_backend_single.execute(f"KILL CONNECTION {original_conn_id}")
-            time.sleep(1)
+            assert wait_until_dead(mysql_backend_single._connection), "Connection did not die within timeout"
 
-            # After reconnection, transaction state should be reset
-            # The next operation should trigger auto-reconnect
+            # After the kill the transaction still owns the (dead) connection:
+            # the backend must refuse to reconnect under it instead of opening
+            # a second session whose statements run in autocommit.
             print("Executing query after connection killed...")
+            with pytest.raises(ConnectionLostError):
+                mysql_backend_single.execute("SELECT 1 AS test")
+            assert mysql_backend_single.in_transaction is True, (
+                "The transaction still owns the connection after the refusal"
+            )
 
-            # The backend should either:
-            # 1. Raise an error indicating transaction was lost, OR
-            # 2. Successfully reconnect with transaction state reset to False
-            try:
-                result = mysql_backend_single.execute("SELECT 1 AS test")
-                print(f"Query succeeded after reconnect: {result}")
+            # A commit cannot be reported as success: it must fail loudly.
+            with pytest.raises(TransactionError):
+                mysql_backend_single.commit_transaction()
 
-                # Check if transaction state was reset
-                in_transaction = mysql_backend_single.in_transaction
-                print(f"Transaction active after reconnect: {in_transaction}")
-
-                # Transaction should NOT be active after reconnection
-                # because the new connection has no active transaction
-                assert in_transaction is False, (
-                    "Transaction should be inactive after reconnection (transaction was lost)"
-                )
-
-            except Exception as e:
-                # If an error is raised, it should indicate transaction loss
-                print(f"Error after reconnect (expected): {e}")
-                # This is acceptable behavior - backend explicitly reports transaction loss
-
-            # Verify the uncommitted record was rolled back
-            # Need to check from the control backend since it has a separate connection
-            result = mysql_control_backend_single.execute("SELECT COUNT(*) AS count FROM test_transaction_integrity")
+            # Verify the uncommitted record was rolled back by the server
+            # (checked from the control backend's independent connection).
+            result = mysql_control_backend_single.execute(
+                "SELECT COUNT(*) AS count FROM test_transaction_integrity"
+            )
             count = result.data[0]["count"]
             print(f"Record count after transaction loss: {count}")
             assert count == 0, "Uncommitted record should have been rolled back"
 
         finally:
-            # Cleanup
+            # Cleanup: abort the dead transaction explicitly before dropping.
             try:
                 if mysql_backend_single.in_transaction:
                     mysql_backend_single.rollback_transaction()
             except Exception:
                 pass
+            mysql_backend_single.disconnect()
             mysql_backend_single.execute("DROP TABLE IF EXISTS test_transaction_integrity")
 
-    def test_explicit_rollback_after_reconnect_safe(
+    def test_explicit_abort_after_connection_loss(
         self, mysql_backend_single: MySQLBackend, mysql_control_backend_single: MySQLBackend
     ):
         """
-        Test that calling rollback after connection loss is handled safely.
+        Test that a lost connection inside a transaction is aborted explicitly.
 
         Expected behavior:
-        - Rollback on a lost connection should not raise an error
-        - Backend should handle gracefully
+        - The next statement refuses to reconnect (ConnectionLostError)
+        - A rollback on the dead session fails loudly (TransactionError)
+        - disconnect() discards the dead session and its manager, after which
+          a fresh connection works
         """
-        print_separator("Test: Rollback After Reconnect Safety")
+        print_separator("Test: Explicit Abort After Connection Loss")
 
         # Start a transaction
         mysql_backend_single.begin_transaction()
@@ -1001,18 +996,24 @@ class TestTransactionInterruption:
         result = mysql_backend_single.execute("SELECT CONNECTION_ID() AS id")
         original_conn_id = result.data[0]["id"]
         mysql_control_backend_single.execute(f"KILL CONNECTION {original_conn_id}")
-        time.sleep(1)
+        assert wait_until_dead(mysql_backend_single._connection), "Connection did not die within timeout"
 
-        # Execute a query to trigger reconnect
-        mysql_backend_single.execute("SELECT 1 AS test")
+        # The guard refuses to replace the transaction's connection.
+        with pytest.raises(ConnectionLostError):
+            mysql_backend_single.execute("SELECT 1 AS test")
 
-        # Now try to rollback - should be safe
-        try:
+        # The dead session cannot roll back; the failure is explicit.
+        with pytest.raises(TransactionError):
             mysql_backend_single.rollback_transaction()
-            print("Rollback after reconnect completed without error")
-        except Exception as e:
-            # Some backends may raise an error, which is also acceptable
-            print(f"Rollback raised error (acceptable): {e}")
+
+        # Aborting is explicit: drop the dead session and its manager.
+        mysql_backend_single.disconnect()
+        assert mysql_backend_single._connection is None
+        assert mysql_backend_single._transaction_manager is None
+
+        # A fresh session works again.
+        mysql_backend_single.connect()
+        assert mysql_backend_single.execute("SELECT 1 AS test").data[0]["test"] == 1
 
 
 class TestAsyncTransactionInterruption:
@@ -1023,7 +1024,7 @@ class TestAsyncTransactionInterruption:
         self, async_mysql_backend_single: AsyncMySQLBackend, async_mysql_control_backend_single: AsyncMySQLBackend
     ):
         """
-        Test that killing a connection during a transaction properly loses the transaction.
+        Test that killing a connection during a transaction refuses a silent reconnect.
         """
         print_separator("Test: Async Transaction Lost After Connection Killed")
 
@@ -1061,22 +1062,21 @@ class TestAsyncTransactionInterruption:
             # Kill the connection
             print(f"Killing connection {original_conn_id}...")
             await async_mysql_control_backend_single.execute(f"KILL CONNECTION {original_conn_id}")
-            await asyncio.sleep(1)
+            assert await async_wait_until_dead(async_mysql_backend_single._connection), (
+                "Connection did not die within timeout"
+            )
 
-            # Execute query to trigger reconnect
+            # The transaction still owns the dead connection: refuse to reconnect.
             print("Executing query after connection killed...")
-            try:
-                result = await async_mysql_backend_single.execute("SELECT 1 AS test")
-                print(f"Query succeeded after reconnect: {result}")
+            with pytest.raises(ConnectionLostError):
+                await async_mysql_backend_single.execute("SELECT 1 AS test")
+            assert async_mysql_backend_single.in_transaction is True, (
+                "The transaction still owns the connection after the refusal"
+            )
 
-                # Check transaction state
-                in_transaction = async_mysql_backend_single.in_transaction
-                print(f"Transaction active after reconnect: {in_transaction}")
-
-                assert in_transaction is False, "Transaction should be inactive after reconnection"
-
-            except Exception as e:
-                print(f"Error after reconnect (expected): {e}")
+            # A commit cannot be reported as success: it must fail loudly.
+            with pytest.raises(TransactionError):
+                await async_mysql_backend_single.commit_transaction()
 
             # Verify uncommitted record was rolled back
             result = await async_mysql_control_backend_single.execute(
@@ -1092,14 +1092,15 @@ class TestAsyncTransactionInterruption:
                     await async_mysql_backend_single.rollback_transaction()
             except Exception:
                 pass
+            await async_mysql_backend_single.disconnect()
             await async_mysql_backend_single.execute("DROP TABLE IF EXISTS test_async_transaction_integrity")
 
     @pytest.mark.asyncio
-    async def test_explicit_rollback_after_reconnect_safe(
+    async def test_explicit_abort_after_connection_loss(
         self, async_mysql_backend_single: AsyncMySQLBackend, async_mysql_control_backend_single: AsyncMySQLBackend
     ):
-        """Test that calling rollback after connection loss is handled safely."""
-        print_separator("Test: Async Rollback After Reconnect Safety")
+        """Test that a lost connection inside a transaction is aborted explicitly."""
+        print_separator("Test: Async Explicit Abort After Connection Loss")
 
         await async_mysql_backend_single.begin_transaction()
         assert async_mysql_backend_single.in_transaction is True
@@ -1107,15 +1108,22 @@ class TestAsyncTransactionInterruption:
         result = await async_mysql_backend_single.execute("SELECT CONNECTION_ID() AS id")
         original_conn_id = result.data[0]["id"]
         await async_mysql_control_backend_single.execute(f"KILL CONNECTION {original_conn_id}")
-        await asyncio.sleep(1)
+        assert await async_wait_until_dead(async_mysql_backend_single._connection), (
+            "Connection did not die within timeout"
+        )
 
-        await async_mysql_backend_single.execute("SELECT 1 AS test")
+        with pytest.raises(ConnectionLostError):
+            await async_mysql_backend_single.execute("SELECT 1 AS test")
 
-        try:
+        with pytest.raises(TransactionError):
             await async_mysql_backend_single.rollback_transaction()
-            print("Async rollback after reconnect completed without error")
-        except Exception as e:
-            print(f"Async rollback raised error (acceptable): {e}")
+
+        await async_mysql_backend_single.disconnect()
+        assert async_mysql_backend_single._connection is None
+        assert async_mysql_backend_single._transaction_manager is None
+
+        await async_mysql_backend_single.connect()
+        assert (await async_mysql_backend_single.execute("SELECT 1 AS test")).data[0]["test"] == 1
 
 
 # ============================================================================
@@ -2300,18 +2308,15 @@ class TestBulkOperationInterruption:
                     time.sleep(1)
                     break
 
-            # After connection loss, transaction should be rolled back
-            # Try to continue (this will trigger reconnect)
+            # After the kill the transaction still owns the dead connection:
+            # the backend refuses to reconnect under it.
             try:
-                result = mysql_backend_single.execute("SELECT 1 AS test")
-                print(f"Reconnected successfully: {result}")
-
-                # Check transaction state
-                in_tx = mysql_backend_single.in_transaction
-                print(f"Transaction active after reconnect: {in_tx}")
-
-            except Exception as e:
-                print(f"Error after reconnect: {e}")
+                mysql_backend_single.execute("SELECT 1 AS test")
+            except ConnectionLostError as e:
+                print(f"Reconnect refused as expected: {e}")
+            else:
+                raise AssertionError("A reconnect inside the transaction must be refused")
+            assert mysql_backend_single.in_transaction is True
 
             # Verify all inserts were rolled back
             result = mysql_control_backend_single.execute("SELECT COUNT(*) AS count FROM test_bulk_items")
@@ -2326,6 +2331,7 @@ class TestBulkOperationInterruption:
                     mysql_backend_single.rollback_transaction()
             except Exception:
                 pass
+            mysql_backend_single.disconnect()
             mysql_backend_single.execute("DROP TABLE IF EXISTS test_bulk_items")
 
     def test_bulk_update_interruption(self, mysql_backend_single: MySQLBackend, mysql_control_backend_single: MySQLBackend):
@@ -2378,19 +2384,15 @@ class TestBulkOperationInterruption:
                     time.sleep(1)
                     killed = True
 
-            # After connection loss, transaction is lost
-            # Try to continue - this triggers reconnect
+            # After the kill the transaction still owns the dead connection:
+            # the backend refuses to reconnect under it.
             try:
                 mysql_backend_single.execute("SELECT 1 AS test")
-                print("Reconnected successfully")
-
-                # Check transaction state
-                in_tx = mysql_backend_single.in_transaction
-                print(f"Transaction active after reconnect: {in_tx}")
-                assert in_tx is False, "Transaction should be lost after reconnection"
-
-            except Exception as e:
-                print(f"Reconnect error: {e}")
+            except ConnectionLostError as e:
+                print(f"Reconnect refused as expected: {e}")
+            else:
+                raise AssertionError("A reconnect inside the transaction must be refused")
+            assert mysql_backend_single.in_transaction is True
 
             # Verify all updates were rolled back (transaction was lost)
             result = mysql_control_backend_single.execute("SELECT SUM(value) AS total FROM test_bulk_updates")
@@ -2404,6 +2406,7 @@ class TestBulkOperationInterruption:
                     mysql_backend_single.rollback_transaction()
             except Exception:
                 pass
+            mysql_backend_single.disconnect()
             mysql_backend_single.execute("DROP TABLE IF EXISTS test_bulk_updates")
 
 
@@ -2446,10 +2449,15 @@ class TestAsyncBulkOperationInterruption:
 
             try:
                 await async_mysql_backend_single.execute("SELECT 1 AS test")
-            except Exception as e:
-                print(f"Reconnect error: {e}")
+            except ConnectionLostError as e:
+                print(f"Reconnect refused as expected: {e}")
+            else:
+                raise AssertionError("A reconnect inside the transaction must be refused")
+            assert async_mysql_backend_single.in_transaction is True
 
-            result = await async_mysql_control_backend_single.execute("SELECT COUNT(*) AS count FROM test_async_bulk_items")
+            result = await async_mysql_control_backend_single.execute(
+                "SELECT COUNT(*) AS count FROM test_async_bulk_items"
+            )
             count = result.data[0]["count"]
             print(f"Records after transaction loss: {count}")
             assert count == 0
@@ -2460,6 +2468,7 @@ class TestAsyncBulkOperationInterruption:
                     await async_mysql_backend_single.rollback_transaction()
             except Exception:
                 pass
+            await async_mysql_backend_single.disconnect()
             await async_mysql_backend_single.execute("DROP TABLE IF EXISTS test_async_bulk_items")
 
 
@@ -2699,17 +2708,15 @@ class TestNestedTransactionInterruption:
             mysql_control_backend_single.execute(f"KILL CONNECTION {conn_id}")
             time.sleep(1)
 
-            # Reconnect
+            # After the kill the transaction still owns the dead connection:
+            # the backend refuses to reconnect under it.
             try:
                 mysql_backend_single.execute("SELECT 1 AS test")
-                print("Reconnected")
-
-                # Transaction should be lost
-                in_tx = mysql_backend_single.in_transaction
-                print(f"Transaction active after reconnect: {in_tx}")
-
-            except Exception as e:
-                print(f"Error: {e}")
+            except ConnectionLostError as e:
+                print(f"Reconnect refused as expected: {e}")
+            else:
+                raise AssertionError("A reconnect inside the transaction must be refused")
+            assert mysql_backend_single.in_transaction is True
 
             # Verify all records were rolled back
             result = mysql_control_backend_single.execute("SELECT COUNT(*) AS count FROM test_savepoint_items")
@@ -2723,6 +2730,7 @@ class TestNestedTransactionInterruption:
                     mysql_backend_single.rollback_transaction()
             except Exception:
                 pass
+            mysql_backend_single.disconnect()
             mysql_backend_single.execute("DROP TABLE IF EXISTS test_savepoint_items")
 
 
@@ -2765,9 +2773,11 @@ class TestAsyncNestedTransactionInterruption:
 
             try:
                 await async_mysql_backend_single.execute("SELECT 1 AS test")
-                print("Reconnected")
-            except Exception as e:
-                print(f"Error: {e}")
+            except ConnectionLostError as e:
+                print(f"Reconnect refused as expected: {e}")
+            else:
+                raise AssertionError("A reconnect inside the transaction must be refused")
+            assert async_mysql_backend_single.in_transaction is True
 
             result = await async_mysql_control_backend_single.execute(
                 "SELECT COUNT(*) AS count FROM test_async_savepoint_items"
@@ -2782,6 +2792,7 @@ class TestAsyncNestedTransactionInterruption:
                     await async_mysql_backend_single.rollback_transaction()
             except Exception:
                 pass
+            await async_mysql_backend_single.disconnect()
             await async_mysql_backend_single.execute("DROP TABLE IF EXISTS test_async_savepoint_items")
 
 
