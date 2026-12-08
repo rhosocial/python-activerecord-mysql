@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from decimal import Decimal
 from typing import Any, Optional, TextIO
@@ -39,12 +38,48 @@ from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.partition 
 
 from .connection import add_connection_args, create_backend
 
-_INTEGER = re.compile(r"[+-]?\d+")
-_NUMBER = re.compile(r"[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?")
-
 
 class _UsageError(ValueError):
     """A command-line value this backend cannot turn into an expression."""
+
+
+def _number_kind(text: str) -> Optional[str]:
+    """Classify a signed integer or decimal literal by scanning characters.
+
+    Returns ``"int"``, ``"decimal"`` or ``None``. This backend's source must not
+    import the regular-expression module, so the check is a character scan
+    rather than a pattern (the same rule as ``impl/mysql/_scan.py``).
+    """
+    index = 0
+    if index < len(text) and text[index] in "+-":
+        index += 1
+    digits = 0
+    while index < len(text) and text[index].isdigit():
+        index += 1
+        digits += 1
+    decimal = False
+    if index < len(text) and text[index] == ".":
+        decimal = True
+        index += 1
+        while index < len(text) and text[index].isdigit():
+            index += 1
+            digits += 1
+    if digits == 0:
+        return None
+    if index < len(text) and text[index] in "eE":
+        decimal = True
+        index += 1
+        if index < len(text) and text[index] in "+-":
+            index += 1
+        exponent_digits = 0
+        while index < len(text) and text[index].isdigit():
+            index += 1
+            exponent_digits += 1
+        if exponent_digits == 0:
+            return None
+    if index != len(text):
+        return None
+    return "decimal" if decimal else "int"
 
 
 def _parse_value(dialect: Any, text: str) -> Any:
@@ -63,9 +98,10 @@ def _parse_value(dialect: Any, text: str) -> Any:
         return MySQLPartitionValue(dialect, None)
     if len(word) >= 2 and word[0] == word[-1] and word[0] in "'\"":
         return MySQLPartitionValue(dialect, word[1:-1])
-    if _INTEGER.fullmatch(word):
+    kind = _number_kind(word)
+    if kind == "int":
         return MySQLPartitionValue(dialect, int(word))
-    if _NUMBER.fullmatch(word):
+    if kind == "decimal":
         return MySQLPartitionValue(dialect, Decimal(word))
     return MySQLPartitionValue(dialect, word)
 
