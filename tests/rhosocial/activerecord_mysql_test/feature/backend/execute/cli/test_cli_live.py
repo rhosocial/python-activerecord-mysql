@@ -88,14 +88,14 @@ class TestInfoLiveCli:
         payload = json.loads(_run(capsys, _cli_args(mysql_backend_single, "info")))
 
         assert isinstance(payload, dict)
-        assert {"database", "features", "protocols"} <= set(payload)
-        # ``info`` falls back to a default dialect when the connection fails.
+        assert payload["backend"] == "MySQL"
+        # ``info`` falls back to a simulated dialect when the connection fails.
         # Requiring ``connected`` is what makes this a live test rather than a
         # check of that fallback.
-        assert payload["database"]["connected"] is True
-        assert payload["database"]["type"] == "mysql"
-        assert len(payload["database"]["version_tuple"]) >= 2
-        assert payload["protocols"]
+        assert payload["connection"]["connected"] is True
+        assert payload["version"]["source"] == "adapted"
+        assert len(payload["version"]["tuple"]) >= 2
+        assert payload["counts"]["protocol_families"] > 0
 
 
 class TestQueryLiveCli:

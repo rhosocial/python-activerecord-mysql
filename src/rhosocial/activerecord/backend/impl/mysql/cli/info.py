@@ -1,77 +1,78 @@
 # src/rhosocial/activerecord/backend/impl/mysql/cli/info.py
-"""info subcommand - Display MySQL environment information.
+"""MySQL's adapter for the shared backend ``info`` command.
 
-info can optionally connect to a database for version and server-variable
-introspection, falling back to --version flag when no connection is available.
+The vocabulary, section selection, rendering and exit codes live in
+:mod:`rhosocial.activerecord.backend.cli.info`; this module supplies the MySQL
+answers: connection flags from :mod:`.connection`, a ``MySQLBackend`` factory
+that connects only when the caller named a database, the capability protocol
+families this backend displays, and MySQL's own protocols.
 """
 
-import argparse
-import inspect
-import json
-from typing import Any, Dict, List, Optional, Tuple
+from __future__ import annotations
 
-from rhosocial.activerecord.backend.dialect import capabilities as _cap
-from rhosocial.activerecord.backend.dialect.capability_surface import (
-    describe_dialect,
-    render_support_lines,
-)
+import argparse
+from typing import Any, Dict, List, Tuple
+
+from rhosocial.activerecord.backend.cli import info as info_cli
 from rhosocial.activerecord.backend.dialect.protocols import (
-    WindowFunctionSupport,
-    CTESupport,
-    FilterClauseSupport,
-    ReturningSupport,
-    UpsertSupport,
-    LateralJoinSupport,
-    JoinSupport,
-    JSONSupport,
-    ExplainSupport,
-    GraphSupport,
-    SetOperationSupport,
-    ViewObjectSupport,
-    TableObjectSupport,
-    TruncateSupport,
-    GeneratedColumnSupport,
-    TriggerObjectSupport,
-    RoutineObjectSupport,
     AdvancedGroupingSupport,
     ArraySupport,
-    ILIKESupport,
-    IndexObjectSupport,
-    LockingSupport,
-    MergeSupport,
-    OrderedSetAggregationSupport,
-    QualifyClauseSupport,
-    NamespaceSupport,
-    SequenceObjectSupport,
-    TemporalTableSupport,
-    # Introspection is four families, split by the question asked. Only the
-    # sync forms are listed: the async twins declare the same switches and the
-    # check calls them on one dialect, so listing both would print each number
-    # twice.
-    StructureIntrospectionSupport,
-    OperationalStatsIntrospectionSupport,
+    CTESupport,
     DataProfileIntrospectionSupport,
     DdlExtractionIntrospectionSupport,
+    ExplainSupport,
+    FilterClauseSupport,
+    GeneratedColumnSupport,
+    GraphSupport,
+    ILIKESupport,
+    IndexObjectSupport,
+    JoinSupport,
+    JSONSupport,
+    LateralJoinSupport,
+    LockingSupport,
+    MergeSupport,
+    NamespaceSupport,
+    OperationalStatsIntrospectionSupport,
+    OrderedSetAggregationSupport,
+    QualifyClauseSupport,
+    ReturningSupport,
+    RoutineObjectSupport,
+    SequenceObjectSupport,
+    SetOperationSupport,
+    StructureIntrospectionSupport,
+    TableObjectSupport,
+    TemporalTableSupport,
+    TriggerObjectSupport,
+    TruncateSupport,
+    UpsertSupport,
+    ViewObjectSupport,
+    WindowFunctionSupport,
 )
+from rhosocial.activerecord.backend.impl.mysql.backend import MySQLBackend
 from rhosocial.activerecord.backend.impl.mysql.protocols import (
-    MySQLTriggerSupport,
-    MySQLTableSupport,
-    MySQLSetTypeSupport,
     MySQLJSONFunctionSupport,
+    MySQLSetTypeSupport,
     MySQLSpatialSupport,
+    MySQLTableSupport,
+    MySQLTriggerSupport,
 )
 from rhosocial.activerecord.logging.defaults import get_logger
 
-from .connection import add_connection_args, add_version_arg, resolve_connection_config_from_args
-from .output import INFO_OUTPUT_CHOICES, create_provider, RICH_AVAILABLE
+from .connection import (
+    add_connection_args,
+    add_version_arg,
+    create_backend,
+    resolve_connection_config_from_args,
+)
 
 logger = get_logger("rhosocial.activerecord.backend.mysql.cli.info")
 
-# Groups that are specific to MySQL dialect
-DIALECT_SPECIFIC_GROUPS = {"MySQL-specific"}
+#: The version a backend with no live server describes itself as.
+DEFAULT_VERSION: Tuple[int, int, int] = (8, 0, 0)
 
-# Protocol family groups for display
-PROTOCOL_FAMILY_GROUPS: Dict[str, list] = {
+#: Protocol family groups for display. MySQL's own protocols are not listed
+#: here: the shared command appends them under ``MySQL-specific``.
+PROTOCOL_FAMILY_GROUPS: Dict[str, List[type]] = {
     "Query Features": [
         WindowFunctionSupport,
         CTESupport,
@@ -106,432 +107,104 @@ PROTOCOL_FAMILY_GROUPS: Dict[str, list] = {
     "DDL - Schema & Index": [NamespaceSupport, IndexObjectSupport],
     "DDL - Sequence & Trigger": [SequenceObjectSupport, TriggerObjectSupport, RoutineObjectSupport],
     "String Matching": [ILIKESupport],
-    "MySQL-specific": [
-        MySQLTriggerSupport,
-        MySQLTableSupport,
-        MySQLSetTypeSupport,
-        MySQLJSONFunctionSupport,
-        MySQLSpatialSupport,
-    ],
 }
 
-# Every `supports_*` is a support switch now: its only input is the dialect, so
-# there are no per-name probes left to enumerate. The table that used to map
-# `supports_explain_format` / `supports_json_function` / `supports_spatial_type`
-# to their candidate arguments is gone with those methods.
+#: MySQL's own capability protocols, printed as the ``MySQL-specific`` family.
+VENDOR_PROTOCOLS: Tuple[type, ...] = (
+    MySQLTriggerSupport,
+    MySQLTableSupport,
+    MySQLSetTypeSupport,
+    MySQLJSONFunctionSupport,
+    MySQLSpatialSupport,
+)
 
 
-def create_parser(subparsers):
-    """Create the info subcommand parser."""
-    parser = subparsers.add_parser(
-        "info",
-        help="Display MySQL environment information",
-        epilog="""Examples:
-  # Show info using default version (8.0.0)
-  %(prog)s
+class _OfflineMySQLBackend(MySQLBackend):
+    """A MySQL backend that describes itself without opening a connection.
 
-  # Show info for a specific version
-  %(prog)s --version 5.7.0
+    The shared command calls ``introspect_and_adapt()`` unconditionally and
+    treats a failure as "no live server". Left unmodified, a ``MySQLBackend``
+    would connect to the default host even when the caller named no database,
+    so the offline form short-circuits that probe and the live version read.
+    """
 
-  # Show info from actual database connection
-  %(prog)s --host localhost --database mydb --user root --password secret
+    def introspect_and_adapt(self) -> None:
+        if self._connection is None:
+            return
+        super().introspect_and_adapt()
 
-  # Output as JSON
-  %(prog)s -o json
+    def get_server_version(self) -> Tuple[int, int, int]:
+        if self._connection is None:
+            return (0, 0, 0)
+        return super().get_server_version()
 
-  # Detailed protocol support
-  %(prog)s -vv
-""",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+
+def _offline_backend(args: argparse.Namespace) -> Any:
+    """Build an unconnected backend carrying *args*' connection identity."""
+    version = info_cli._parse_version(
+        getattr(args, "version", None) or ".".join(str(part) for part in DEFAULT_VERSION)
     )
-
-    # Output format (only table and json; info has nested output)
-    parser.add_argument(
-        "-o",
-        "--output",
-        choices=INFO_OUTPUT_CHOICES,
-        default="table",
-        help="Output format (default: table)",
-    )
-
-    # Connection arguments (optional; info can work without a database)
-    add_connection_args(parser)
-
-    # Version override
-    add_version_arg(parser)
-
-    # Verbosity
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        action="count",
-        default=0,
-        help="Increase verbosity. -v for families, -vv for details.",
-    )
-
-    # Rich display options
-    parser.add_argument(
-        "--rich-ascii",
-        action="store_true",
-        help="Use ASCII characters for rich table borders.",
-    )
-
-    return parser
+    try:
+        config = resolve_connection_config_from_args(args)
+        return _OfflineMySQLBackend(connection_config=config, version=version)
+    except Exception:  # noqa: BLE001 -- a named connection that cannot load is still describable
+        return _OfflineMySQLBackend(version=version)
 
 
-def handle(args):
-    """Handle the info subcommand."""
-    create_provider(args.output, ascii_borders=args.rich_ascii)
+class MySQLInfoCliAdapter:
+    """What the shared info command needs from the MySQL backend."""
 
-    # Track whether we're using actual database or defaults
-    is_connected = False
-    dialect = None
-    version_display = None
-    server_variables: Dict[str, Any] = {}
-    server_source = "no live connection; server variables not queried"
+    def add_connection_args(self, parser: argparse.ArgumentParser) -> None:
+        """Add MySQL connection flags to *parser*."""
+        add_connection_args(parser)
 
-    named_conn = getattr(args, "named_connection", None)
-    if named_conn or args.database:
-        try:
-            from rhosocial.activerecord.backend.impl.mysql.backend import MySQLBackend
+    def open_backend(self, args: argparse.Namespace) -> Any:
+        """Return a backend for *args*.
 
-            config = resolve_connection_config_from_args(args)
-            backend = MySQLBackend(connection_config=config)
-            backend.connect()
-            backend.introspect_and_adapt()
-
-            # Use the adapted dialect from backend
-            dialect = backend.dialect
-            version_tuple = backend.get_server_version()
-            if version_tuple:
-                version_display = f"{version_tuple[0]}.{version_tuple[1]}.{version_tuple[2]}"
-
-            # Read server variables through the existing SHOW VARIABLES introspector.
+        A database (or a named connection) is an explicit request to ask a
+        server, so the backend connects and introspects. Without one the
+        command stays offline and describes the dialect the flags simulate;
+        a connection that fails falls back to the same description.
+        """
+        if getattr(args, "named_connection", None) or getattr(args, "database", None):
             try:
-                for variable in backend.introspector.show.variables():
-                    server_variables[variable.variable_name] = variable.value
-                server_source = "SHOW VARIABLES (live connection)"
-            except Exception as exc:  # pragma: no cover - depends on a live server
-                logger.warning("Could not read server variables: %s", exc)
-                server_source = "SHOW VARIABLES unavailable"
+                return create_backend(args)
+            except Exception as error:  # noqa: BLE001 -- offline info is a legitimate answer
+                logger.warning("Could not connect to database for introspection: %s", error)
+                logger.warning("Using default values for dialect information.")
+        return _offline_backend(args)
 
-            is_connected = True
+    def protocol_families(self) -> Dict[str, List[type]]:
+        return PROTOCOL_FAMILY_GROUPS
 
-            backend.disconnect()
-        except Exception as e:
-            logger.warning("Could not connect to database for introspection: %s", e)
-            logger.warning("Using default values for dialect information.")
+    def vendor_protocols(self) -> List[type]:
+        return list(VENDOR_PROTOCOLS)
 
-    # Create default dialect if not connected
-    if dialect is None:
-        # Parse version from command line or use default
-        actual_version = args.version
-        if actual_version:
-            version = parse_version(actual_version)
-        else:
-            version = (8, 0, 0)  # Default version
-        from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
-
-        dialect = MySQLDialect(version=version)
-        version_display = f"{version[0]}.{version[1]}.{version[2]}"
-
-    if version_display is None:
-        version_parts = dialect.version
-        version_display = f"{version_parts[0]}.{version_parts[1]}.{version_parts[2]}"
-
-    # Build the capability and suggestion reports through the shared core helper.
-    capabilities = _cap.build_capability_report(
-        dialect,
-        family_groups=PROTOCOL_FAMILY_GROUPS,
-        dialect_specific_groups=DIALECT_SPECIFIC_GROUPS,
-        verbose=args.verbose,
-    )
-
-    # Unified structure for JSON output
-    info = {
-        "database": {
-            "type": "mysql",
-            "version": version_display,
-            "version_tuple": list(dialect.version),
-            "connected": is_connected,
-        },
-        "server": {
-            "version": version_display,
-            "variables": server_variables,
-            "source": server_source,
-            "connected": is_connected,
-        },
-        "features": {},
-        "capabilities": capabilities,
-        # The group-level view: which capability groups this dialect answers,
-        # whose implementation is in force for each member, and where the
-        # answers differ from the shared vocabulary. Same kernel the rule
-        # contracts use, exposed here because a reader of `info` wants it.
-        #
-        # Member detail is requested only at -vv: it repeats a class name per
-        # member and dominates the payload, so a casual `-o json` should not
-        # carry it.
-        "capability_surface": describe_dialect(
-            dialect, include_member_detail=getattr(args, "verbose", 0) >= 2
-        ),
-        "suggestions": _cap.build_suggestion_report(dialect, args.verbose),
-        # compatibility alias for one release cycle
-        "protocols": capabilities,
-    }
-
-    if args.output == "json" or not RICH_AVAILABLE:
-        print(json.dumps(info, indent=2))
-    else:
-        # Use legacy structure for rich display
-        info_legacy = {
-            "mysql": info["database"],
-            "protocols": info["protocols"],
-            "capability_surface": info["capability_surface"],
-            "suggestions": info["suggestions"],
-        }
-        _display_info_rich(info_legacy, args.verbose, version_display, is_connected)
+    def version_arg(self, parser: argparse.ArgumentParser) -> None:
+        add_version_arg(parser)
 
 
-# ---------------------------------------------------------------------------
-# Internal helper functions
-# ---------------------------------------------------------------------------
+ADAPTER = MySQLInfoCliAdapter()
 
 
-def get_protocol_support_methods(protocol_class: type) -> List[str]:
-    """Get all support check methods from a protocol class.
-
-    Supports both 'supports_*' and 'is_*_available' naming patterns.
-    """
-    methods = []
-    for name, member in inspect.getmembers(protocol_class):
-        is_supports = name.startswith("supports_")
-        is_available = name.startswith("is_") and name.endswith("_available")
-        if callable(member) and (is_supports or is_available):
-            methods.append(name)
-    return sorted(methods)
+def create_parser(subparsers: Any) -> argparse.ArgumentParser:
+    """Register the ``info`` command."""
+    return info_cli.register(subparsers, ADAPTER)
 
 
-def check_protocol_support(dialect, protocol_class: type) -> Dict[str, Any]:
-    """Check every support switch a protocol declares against the dialect.
-
-    A switch takes no argument and returns a bool. A method that still needs
-    an argument is not a support switch, so it is recorded as unsupported
-    rather than called with an invented value.
-
-    Returns:
-        Dict with method names as keys and a bool value each.
-    """
-    results = {}
-    methods = get_protocol_support_methods(protocol_class)
-    for method_name in methods:
-        if not hasattr(dialect, method_name):
-            results[method_name] = False
-            continue
-        try:
-            method = getattr(dialect, method_name)
-            # Check if method requires arguments (beyond self)
-            sig = inspect.signature(method)
-            params = [p for p in sig.parameters.values() if p.default == inspect.Parameter.empty]
-            required_params = [p for p in params if p.name != "self"]
-
-            if required_params:
-                results[method_name] = False
-            else:
-                results[method_name] = bool(method())
-        except Exception:
-            results[method_name] = False
-    return results
+def handle(args: argparse.Namespace) -> None:
+    """Handle one ``info`` invocation."""
+    code = info_cli.run(args, ADAPTER)
+    if code:
+        raise SystemExit(code)
 
 
-def parse_version(version_str: str) -> Tuple[int, int, int]:
-    """Parse version string like '8.0.0' to tuple."""
-    parts = version_str.split(".")
-    major = int(parts[0]) if len(parts) > 0 else 0
-    minor = int(parts[1]) if len(parts) > 1 else 0
-    patch = int(parts[2]) if len(parts) > 2 else 0
-    return (major, minor, patch)
-
-
-def _calculate_protocol_stats(support_methods: Dict[str, Any]) -> Tuple[int, int]:
-    """Calculate supported and total counts from support methods.
-
-    Args:
-        support_methods: Dict with method names as keys.
-            For no-arg methods: bool value.
-            For methods with parameters: dict with 'supported', 'total', 'args' keys.
-
-    Returns:
-        Tuple of (supported_count, total_count)
-    """
-    supported_count = 0
-    total_count = 0
-    for value in support_methods.values():
-        if isinstance(value, dict):
-            supported_count += value["supported"]
-            total_count += value["total"]
-        else:
-            total_count += 1
-            if value:
-                supported_count += 1
-    return supported_count, total_count
-
-
-def _build_protocol_info(dialect, group_name: str, protocols: List[type], verbose: int) -> Dict[str, Dict[str, Any]]:
-    """Build protocol support information for a single group.
-
-    Args:
-        dialect: MySQLDialect instance to check against
-        group_name: Name of the protocol group
-        protocols: List of protocol classes in this group
-        verbose: Verbosity level for output detail
-
-    Returns:
-        Dict mapping protocol names to their support statistics
-    """
-    group_info = {}
-    for protocol in protocols:
-        protocol_name = protocol.__name__
-        support_methods = check_protocol_support(dialect, protocol)
-        supported_count, total_count = _calculate_protocol_stats(support_methods)
-
-        percentage = round(supported_count / total_count * 100, 1) if total_count > 0 else 0
-
-        if verbose >= 2:
-            group_info[protocol_name] = {
-                "supported": supported_count,
-                "total": total_count,
-                "percentage": percentage,
-                "methods": support_methods,
-            }
-        else:
-            group_info[protocol_name] = {
-                "supported": supported_count,
-                "total": total_count,
-                "percentage": percentage,
-            }
-    return group_info
-
-
-def _get_status_style(pct: float) -> Tuple[str, str]:
-    """Get color and symbol based on percentage."""
-    if pct == 100:
-        return "green", "[OK]"
-    elif pct >= 50:
-        return "yellow", "[~]"
-    elif pct > 0:
-        return "red", "[~]"
-    else:
-        return "red", "[X]"
-
-
-def _format_method_display(method: str) -> str:
-    """Format method name for display."""
-    return method.replace("supports_", "").replace("_", " ").replace("is_", "").replace("_available", "")
-
-
-def _display_method_details(console: Any, method: str, value: Any) -> None:
-    """Display detailed method support information."""
-    method_display = _format_method_display(method)
-
-    if isinstance(value, dict):
-        console.print(f"        [dim]{method_display}:[/dim]")
-        for arg, supported in value.get("args", {}).items():
-            m_status = "[green][OK][/green]" if supported else "[red][X][/red]"
-            console.print(f"            {m_status} {arg}")
-    else:
-        m_status = "[green][OK][/green]" if value else "[red][X][/red]"
-        console.print(f"        {m_status} {method_display}")
-
-
-def _display_protocol_item(console: Any, protocol_name: str, stats: Dict[str, Any], verbose: int) -> None:
-    """Display a single protocol's support information."""
-    pct = stats["percentage"]
-    color, symbol = _get_status_style(pct)
-
-    bar_len = 20
-    filled = int(pct / 100 * bar_len)
-    progress_bar = "#" * filled + "-" * (bar_len - filled)
-
-    sup = stats["supported"]
-    tot = stats["total"]
-    origin = stats.get("origin", "")
-    # Escape the brackets so rich renders the origin as text instead of a style tag.
-    origin_tag = f" [dim]\\[{origin}][/dim]" if origin else ""
-    console.print(
-        f"    [{color}]{symbol}[/{color}] {protocol_name}{origin_tag}: "
-        f"[{color}]{progress_bar}[/{color}] {pct:.0f}% ({sup}/{tot})"
-    )
-
-    if verbose >= 2 and "methods" in stats:
-        for method, value in stats["methods"].items():
-            _display_method_details(console, method, value)
-
-
-def _display_protocol_group(console: Any, group_name: str, protocols: Dict[str, Any], verbose: int) -> None:
-    """Display a protocol group's support information."""
-    if group_name in DIALECT_SPECIFIC_GROUPS:
-        console.print(f"\n  [bold underline]{group_name}:[/bold underline] [dim](dialect-specific)[/dim]")
-    else:
-        console.print(f"\n  [bold underline]{group_name}:[/bold underline]")
-
-    for protocol_name, stats in protocols.items():
-        _display_protocol_item(console, protocol_name, stats, verbose)
-
-
-def _display_info_rich(info: Dict, verbose: int, version_display: str, is_connected: bool = True):
-    """Display info using rich console."""
-    from rich.console import Console
-
-    console = Console(force_terminal=True)
-
-    console.print("\n[bold cyan]MySQL Environment Information[/bold cyan]\n")
-
-    if is_connected:
-        console.print(f"[bold]MySQL Version:[/bold] {version_display} [dim](from actual connection)[/dim]\n")
-    else:
-        console.print(
-            f"[bold]MySQL Version:[/bold] {version_display} [yellow](default value - no database connection)[/yellow]\n"
-        )
-
-    label = "Detailed" if verbose >= 2 else "Family Overview"
-    console.print(f"[bold green]Protocol Support ({label}):[/bold green]")
-
-    for group_name, protocols in info["protocols"].items():
-        _display_protocol_group(console, group_name, protocols, verbose)
-
-    _display_capability_surface(console, info.get("capability_surface"), verbose)
-
-    # Suggestion support (independent of capability support)
-    suggestions = info.get("suggestions", {})
-    if suggestions:
-        console.print("\n[bold green]Suggestion Support:[/bold green]")
-        for proto_name, entry in suggestions.items():
-            supported = entry.get("supported", False)
-            symbol = "[OK]" if supported else "[X]"
-            color = "green" if supported else "red"
-            console.print(f"    [{color}]{symbol}[/{color}] {proto_name}")
-
-    console.print()
-
-
-def _display_capability_surface(console: Any, surface: Optional[Dict], verbose: int) -> None:
-    """Print the shared group-level view, in this console's styling.
-
-    The layout lives in the framework (``render_support_lines``) rather than here,
-    because every backend's ``info`` needs the same one and nine copies of it are
-    the kind of thing that drifts. This function decides only how a line is
-    styled: a section heading bold, the alignment body printed literally so the
-    columns survive.
-    """
-    lines = render_support_lines(surface, verbose)
-    if not lines:
-        return
-    console.print()
-    for line in lines:
-        stripped = line.strip()
-        if stripped.endswith(":") and not stripped.startswith("Pass"):
-            console.print("  [bold green]" + stripped + "[/bold green]")
-        elif stripped.startswith("Shared vocabulary") or stripped.startswith("This backend's"):
-            console.print("  [bold underline]" + stripped + "[/bold underline]")
-        else:
-            console.print(line, markup=False)
+__all__ = [
+    "ADAPTER",
+    "DEFAULT_VERSION",
+    "MySQLInfoCliAdapter",
+    "PROTOCOL_FAMILY_GROUPS",
+    "VENDOR_PROTOCOLS",
+    "create_parser",
+    "handle",
+]

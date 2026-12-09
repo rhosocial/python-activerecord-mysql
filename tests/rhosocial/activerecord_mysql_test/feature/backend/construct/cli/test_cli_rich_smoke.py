@@ -22,7 +22,6 @@ CI job that installs rich.
 import argparse
 from types import SimpleNamespace
 
-from rhosocial.activerecord.backend.impl.mysql.__main__ import main
 from rhosocial.activerecord.backend.impl.mysql.cli import introspect as introspect_mod
 from rhosocial.activerecord.backend.impl.mysql.cli import status as status_mod
 from rhosocial.activerecord.backend.impl.mysql.cli.output import create_provider
@@ -94,12 +93,6 @@ def _introspect_args(**overrides) -> argparse.Namespace:
     )
     values.update(overrides)
     return argparse.Namespace(**values)
-
-
-def test_info_renders_styled_text(capsys):
-    """``info`` puts a styled report on the console, not the JSON fallback."""
-    main(["info", "-o", "table", "--version", "8.0.0"])
-    _assert_rendered(capsys.readouterr().out)
 
 
 def test_query_renders_a_table(capsys):

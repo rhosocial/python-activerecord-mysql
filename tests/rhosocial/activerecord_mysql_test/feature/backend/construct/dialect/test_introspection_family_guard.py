@@ -172,12 +172,15 @@ def test_info_surface_reports_all_four_families():
     dialect satisfies them, and the report still shows nothing. Read the map
     and the built report, so a later edit to either surface is caught.
     """
+    from rhosocial.activerecord.backend.dialect.capabilities import build_capability_report
     from rhosocial.activerecord.backend.impl.mysql.cli import info as cli_info
 
     dialect = MySQLDialect(version=(8, 4, 13))
     reported: dict = {}
     for group_name, protocols in cli_info.PROTOCOL_FAMILY_GROUPS.items():
-        reported.update(cli_info._build_protocol_info(dialect, group_name, protocols, verbose=1))
+        reported.update(
+            build_capability_report(dialect, {group_name: protocols}, verbose=1)[group_name]
+        )
 
     for _module_name, sync_name in FAMILIES:
         assert sync_name in reported, (
