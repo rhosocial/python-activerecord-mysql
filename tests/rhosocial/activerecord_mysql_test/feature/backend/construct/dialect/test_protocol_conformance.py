@@ -194,6 +194,13 @@ MYSQL_PROTOCOLS = [
     suggestion_protocols.CreateTableSuggestionSupport,
     dialect_protocols.GeneratedColumnSupport,
     dialect_protocols.PartitionSupport,
+    dialect_protocols.PartitionSelectionSupport,
+    dialect_protocols.PartitionSelectionOptionsSupport,
+    dialect_protocols.PartitionSelectionSelectSupport,
+    dialect_protocols.PartitionSelectionInsertSupport,
+    dialect_protocols.PartitionSelectionUpdateSupport,
+    dialect_protocols.PartitionSelectionDeleteSupport,
+    dialect_protocols.PartitionSelectionMergeSupport,
     dialect_protocols.PartitionMaintenanceSupport,
     dialect_protocols.SubpartitionMaintenanceSupport,
     # --- DDL: view / index / schema ---
@@ -415,7 +422,7 @@ class TestProtocolNonOverlap:
         # only they are dropped; a split domain that lost its members would
         # still fail the whitelist below.
         empty = {name for name, members in member_map.items() if not members}
-        assert empty <= {"ReturningSupport"}, (
+        assert empty <= {"ReturningSupport", "PartitionSelectionSupport"}, (
             f"Protocols declare no members defined: {sorted(empty)}"
         )
         member_map = {name: members for name, members in member_map.items() if members}

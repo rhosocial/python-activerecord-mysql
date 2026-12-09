@@ -132,6 +132,7 @@ from .mixins import (
     MySQLOptimizerHintMixin,
     MySQLPartitionMixin,
     MySQLPartitionMaintenanceMixin,
+    MySQLPartitionSelectionMixin,
     MySQLTypeSupportMixin,
     MySQLRenameTableMixin,
     MySQLTruncateMixin,
@@ -352,6 +353,7 @@ class MySQLDialect(
     # identifier and Sequence(dialect, "s").to_sql() keeps rendering.
     MySQLPartitionMixin,
     MySQLPartitionMaintenanceMixin,
+    MySQLPartitionSelectionMixin,
     PartitionMixin,
     SubpartitionMaintenanceMixin,
     MySQLTransactionMixin,
@@ -680,6 +682,12 @@ class MySQLDialect(
         all_params: List[Any] = []
         table_sql, table_params = expr.into.to_sql()
         all_params.extend(table_params)
+        if expr.partition is not None:
+            partition_sql, partition_params = self.format_insert_partition_selection(
+                expr.partition
+            )
+            table_sql = f"{table_sql} {partition_sql}"
+            all_params.extend(partition_params)
 
         # Build INSERT or REPLACE clause
         if is_replace:

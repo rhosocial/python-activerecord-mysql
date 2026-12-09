@@ -5,6 +5,7 @@ from .backend_mixin import MySQLBackendMixin
 from .trigger import MySQLTriggerMixin
 from .partition import MySQLPartitionMixin
 from .partition_maintenance import MySQLPartitionMaintenanceMixin
+from .partition_selection import MySQLPartitionSelectionMixin
 from .ddl_table import MySQLTableMixin
 from .ddl_alter_table_options import MySQLAlterTableOptionsMixin
 from .set_type import MySQLSetTypeMixin
@@ -65,6 +66,7 @@ __all__ = [
     "MySQLTriggerMixin",
     "MySQLPartitionMixin",
     "MySQLPartitionMaintenanceMixin",
+    "MySQLPartitionSelectionMixin",
     "MySQLTableMixin",
     "MySQLAlterTableOptionsMixin",
     "MySQLSetTypeMixin",
