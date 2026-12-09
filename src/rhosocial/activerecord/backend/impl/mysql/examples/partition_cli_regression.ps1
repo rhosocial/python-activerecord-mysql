@@ -104,6 +104,9 @@ Invoke-Sql "ALTER TABLE $stage REMOVE PARTITIONING"
 try {
     Invoke-Cli @('status')
     Invoke-Cli @('list', '--table', $scratch)
+    # CREATE-side plan: `build` is the PARTITION BY fragment the CREATE TABLE
+    # carries, so it prints a clause and has nothing to apply.
+    Invoke-Cli @('plan', '--table', $scratch, '--op', 'build', '--strategy', 'RANGE COLUMNS', '--key', 'created_at', '--definition', 'p2026_01=2026-02-01', '--definition', 'p2026_02=2026-03-01')
     Invoke-Cli @('plan', '--table', $scratch, '--op', 'add', '--definition', 'p2026_03=2026-05-01')
     Invoke-Cli -ApplyOnly @('apply', '--table', $scratch, '--op', 'add', '--definition', 'p2026_03=2026-05-01', '--yes')
     Invoke-Cli @('plan', '--table', $scratch, '--op', 'split', '--source', 'p2026_03', '--target', 'p2026_03a=2026-04-01', '--target', 'p2026_03b=2026-05-01')
@@ -118,6 +121,8 @@ try {
     Invoke-Cli -ApplyOnly @('apply', '--table', $scratch, '--op', 'remove_partitioning', '--yes')
     Invoke-Cli @('list', '--table', $scratch)
     Invoke-Cli @('plan', '--table', $scratch, '--op', 'table_drop')
+    # apply without --yes is a usage answer (exit 4): it prints the chain, runs nothing.
+    Invoke-Cli -Expect 4 -ApplyOnly @('apply', '--table', $scratch, '--op', 'table_drop')
     Invoke-Cli -ApplyOnly @('apply', '--table', $scratch, '--op', 'table_drop', '--yes')
 }
 finally {

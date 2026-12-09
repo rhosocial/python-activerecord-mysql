@@ -21,6 +21,18 @@ The MySQL backend supports the same type-safe DDL expressions as the core librar
 
 ## MySQL-Specific Features
 
+### Table lifecycle plans
+
+`dialect.suggest_create_table(CreateTableRequest(...))` and
+`dialect.suggest_drop_table(DropTableRequest(...))` return an ordered plan
+(`steps`, `failure_policy`, `advisories`, `alternatives`/`reason`, and
+`sequence_dispositions` for DROP) alongside the flat statement chain. On MySQL
+the whole declaration is one `table` step -- indexes, comments, foreign keys
+and the partition clause are inline -- and DDL autocommits, so a multi-step
+chain carries the non-transactional advisories but is still executable. The
+fields and the DROP ordering are described in
+[Partition Documentation](../mysql_specific_features/partition.md#table-lifecycle-plans-create-and-drop).
+
 ### Partition Support
 
 MySQL supports rich table partitioning strategies. See [Partition Documentation](../mysql_specific_features/partition.md).

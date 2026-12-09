@@ -3,12 +3,12 @@
 ## Overview
 
 The MySQL backend ships a command-line interface for running SQL, reading the
-server's catalogue, and inspecting the dialect without writing Python code.
-Nine subcommands are registered, in two groups:
+server's catalogue, inspecting the dialect and maintaining partitions without
+writing Python code. Ten subcommands are registered, in two groups:
 
 | Group | Commands |
 |-------|----------|
-| Backend-specific | `info`, `query`, `introspect`, `status` |
+| Backend-specific | `info`, `query`, `introspect`, `status`, `partition` |
 | Core inherited | `named-expression`, `named-procedure`, `named-procedure-graph`, `named-migration`, `named-connection` |
 
 The first group talks to MySQL (or, for `info`, to the dialect object alone).
@@ -277,6 +277,66 @@ python -m rhosocial.activerecord.backend.impl.mysql status users --database mydb
 `-v/--verbose` adds columns to the tabular view. For `all`, `csv` and `tsv`
 fall back to `json` because the overview is not a flat row set.
 
+### partition -- plans, the table lifecycle and the capability matrix
+
+`partition` exposes the backend's partition suggestions and its CREATE/DROP
+TABLE plans. `status` prints the capability matrix (operation, probe, probe
+value, whether this dialect implements the operation's protocol):
+
+```bash
+python -m rhosocial.activerecord.backend.impl.mysql partition status
+```
+
+`plan` asks for one operation and prints the decision without running DDL;
+`apply` runs the chain after confirmation with `--yes`:
+
+```bash
+# CREATE side: the PARTITION BY clause the CREATE TABLE carries (a clause, not a statement)
+python -m rhosocial.activerecord.backend.impl.mysql partition plan \
+  --table orders --op build --strategy 'RANGE COLUMNS' --key created_at \
+  --definition p2026_01=2026-02-01 --definition p2026_02=2026-03-01
+
+# DROP side: the whole-table plan
+python -m rhosocial.activerecord.backend.impl.mysql partition plan \
+  --table orders --op table_drop
+python -m rhosocial.activerecord.backend.impl.mysql partition apply \
+  --table orders --op table_drop --yes
+```
+
+The operation vocabulary is core's `PartitionOperation`; `--op` names the
+intent, not the SQL verb, so a backend mechanism that serves several intents
+is named in the answer instead of becoming an operation. `--requested` names
+the properties to report, and each report says honoured or refused with a
+reason. `-o json` returns the same payload as one object.
+
+Two fields tell direct from equivalent support:
+
+- `direct_support` repeats the engine probe. It is `null` when the operation
+  has no probe of its own (`build`, `retention`, `table_drop`).
+- `equivalent_support` is true when the probe says there is no direct
+  statement but the backend still returns a chain through an equivalent
+  mechanism -- for example a RANGE `split` expressed as `REORGANIZE
+  PARTITION`. The table output then prints:
+  `note: this backend has no direct statement for the operation; the chain uses an equivalent mechanism`.
+
+`plan/apply` exit codes:
+
+| Code | Meaning |
+|------|---------|
+| 0 | Valued answer (and, for `apply --yes`, the chain ran) |
+| 1 | Refused |
+| 2 | No action |
+| 3 | Structurally absent: this dialect has no protocol for the operation |
+| 4 | Usage: no strategy, or `apply` without `--yes` (the chain is printed, not run) |
+| 5 | Execution failed after `apply --yes` |
+
+A multi-step DROP TABLE chain is non-transactional on MySQL
+(`transactional_ddl=False`), so it carries `non_transactional_chain`,
+`external_interference` and `no_success_guarantee` advisories and reports
+`stop_and_report`; `apply` still runs it. The plan fields and the DROP order
+are described in
+[MySQL Partitioning](../mysql_specific_features/partition.md#table-lifecycle-plans-create-and-drop).
+
 ## Core inherited commands
 
 The five `named-*` commands are **not reimplemented here**. Each backend module
@@ -399,6 +459,7 @@ backend/impl/mysql/
     ├── query.py
     ├── introspect.py
     ├── status.py
+    ├── partition.py         # partition plans, table lifecycle, capability matrix
     └── named_*.py           # thin adapters over the core helpers
 ```
 

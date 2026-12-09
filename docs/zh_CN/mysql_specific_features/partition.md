@@ -168,6 +168,55 @@ if dialect.supports_partition_metadata_introspection():
 `include_stats=True` 时填充。上面这个探针来自核心库，也是本后端分区家族
 唯一的探针；完整的探针表见 [数据库内省](introspection.md)。
 
+## 表生命周期计划：CREATE 与 DROP
+
+`suggest_create_table(CreateTableRequest(...))` 与
+`suggest_drop_table(DropTableRequest(...))` 返回的是有序计划，而不仅是平铺的
+语句列表。调用方会读到的每个字段：
+
+| 字段 | 含义 |
+|------|------|
+| `steps` | 有序的 `TableStep`。每步带 `role`（`TableStepRole`）、可选的 `statement`（真实表达式；为 `None` 时表示该角色由消费方物化）以及可选的 `target`（该步寻址的对象） |
+| `failure_policy` | 只有 DDL 能加入外层事务时才是 `atomic`；无法回滚的多步链是 `stop_and_report`；单步答案是 `single_statement` |
+| `advisories` | `non_transactional_chain`、`external_interference`、`no_success_guarantee`。只是警告：语句链仍会返回、仍可执行 |
+| `alternatives` / `reason` | 答案被拒绝或受限时可改走的路由及原因 |
+| `sequence_dispositions` | 每个具名序列：`dropped_with_table`、`kept` 或 `external_owner` |
+| `transactional_ddl` | MySQL 恒为 `False`：DDL 隐式提交 |
+
+MySQL 把索引、注释、外键与分区子句都内联进 CREATE TABLE，因此一个声明就是
+一个 `table` 步。不会有 `partition_child` 步（子句随表走），也不会有
+`index`、`comment`、`constraint` 步：外键位于语句内部的最末尾，而不是语句之后。
+只给表引用的请求保持历史答案：`steps` 为空，平铺的 `statements` 就是全部答案；
+`inline` 是更强的声明，表示计划恰好是一个 `table` 步。
+`generated_key_object` 只在建表前必须先有序列时出现；`AUTO_INCREMENT` 键不需要
+前置步，而且 MySQL 根本没有序列支撑的列机制——请求它会得到带 `auto_increment`
+备选的拒绝。
+
+DROP TABLE 是相反的次序：先每个 `dependent_constraint` 步（对每个入向外键执行
+`ALTER TABLE ... DROP CONSTRAINT`，前提是方言能渲染它），再 `table`。MySQL 没有
+独立的 SEQUENCE 对象，所以序列永远不会成为一步：由 `sequence_dispositions`
+报告——调用方声明归表所有的记为 `kept`，归别处所有的记为 `external_owner`，
+由调用方另行删除。
+
+由于 DDL 隐式提交，多步链是 `stop_and_report` 并携带全部三条警告：可以执行，
+但要明白后面失败时前面的步骤已经生效。警告从不移除语句链。
+
+```python
+from rhosocial.activerecord.backend.suggestion import DropTableRequest
+
+answer = dialect.suggest_drop_table(
+    DropTableRequest(
+        table=Table(dialect, "orders"),
+        inbound_foreign_keys=("order_items.order_id",),
+        owned_sequences=("orders_id_seq",),
+        external_sequences=("orders_audit_seq",),
+    )
+)
+# 角色：dependent_constraint、table
+# 策略：stop_and_report；警告包含 NON_TRANSACTIONAL_CHAIN
+# 处置：orders_id_seq: kept，orders_audit_seq: external_owner
+```
+
 ## 子分区
 
 MySQL 只支持 `HASH` 与 `KEY`（及其 `LINEAR` 变体）子分区。

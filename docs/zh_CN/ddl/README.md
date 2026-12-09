@@ -21,6 +21,16 @@ MySQL 后端支持与核心库相同的类型安全 DDL 表达式。
 
 ## MySQL 特性
 
+### 表生命周期计划
+
+`dialect.suggest_create_table(CreateTableRequest(...))` 与
+`dialect.suggest_drop_table(DropTableRequest(...))` 在平铺语句链之外返回有序
+计划（`steps`、`failure_policy`、`advisories`、`alternatives`/`reason`，DROP 还有
+`sequence_dispositions`）。在 MySQL 上整个声明就是一个 `table` 步——索引、注释、
+外键与分区子句都内联——且 DDL 隐式提交，因此多步链会携带非事务性警告，但仍可
+执行。字段含义与 DROP 的次序见
+[分区文档](../mysql_specific_features/partition.md)。
+
 ### 分区支持
 
 MySQL 支持丰富的表分区策略。详见 [分区文档](../mysql_specific_features/partition.md)。

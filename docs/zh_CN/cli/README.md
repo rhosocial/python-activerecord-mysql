@@ -3,11 +3,11 @@
 ## 概述
 
 MySQL 后端自带命令行界面，用于在不写 Python 代码的情况下执行 SQL、读取服务器目录
-（catalogue）以及查看方言信息。共注册九个子命令，分为两组：
+（catalogue）、查看方言信息以及维护分区。共注册十个子命令，分为两组：
 
 | 分组 | 命令 |
 |------|------|
-| 后端专有 | `info`、`query`、`introspect`、`status` |
+| 后端专有 | `info`、`query`、`introspect`、`status`、`partition` |
 | 核心继承 | `named-expression`、`named-procedure`、`named-procedure-graph`、`named-migration`、`named-connection` |
 
 第一组面向 MySQL（`info` 则只面向方言对象本身）；第二组来自核心库的命名对象框架，
@@ -253,6 +253,59 @@ python -m rhosocial.activerecord.backend.impl.mysql status users --database mydb
 `-v/--verbose` 会为表格视图追加列。对 `all` 而言，`csv` 与 `tsv` 会回退为 `json`，
 因为概览不是扁平的行集。
 
+### partition —— 计划、表生命周期与能力矩阵
+
+`partition` 暴露后端的各类分区建议以及 CREATE/DROP TABLE 计划。`status` 打印能力
+矩阵（操作、探针、探针值、本方言是否实现该操作的协议）：
+
+```bash
+python -m rhosocial.activerecord.backend.impl.mysql partition status
+```
+
+`plan` 只询问一个操作并打印决策，不执行 DDL；`apply` 在带 `--yes` 确认后执行语句链：
+
+```bash
+# CREATE 侧：CREATE TABLE 将携带的 PARTITION BY 子句（是子句，不是语句）
+python -m rhosocial.activerecord.backend.impl.mysql partition plan \
+  --table orders --op build --strategy 'RANGE COLUMNS' --key created_at \
+  --definition p2026_01=2026-02-01 --definition p2026_02=2026-03-01
+
+# DROP 侧：整表计划
+python -m rhosocial.activerecord.backend.impl.mysql partition plan \
+  --table orders --op table_drop
+python -m rhosocial.activerecord.backend.impl.mysql partition apply \
+  --table orders --op table_drop --yes
+```
+
+操作词汇是核心库的 `PartitionOperation`；`--op` 命名的是意图而非 SQL 动词，
+因此一个能服务多种意图的后端机制会写在答案里，而不会变成新的操作。`--requested`
+指定要报告的属性，每份报告都会说明是已兑现还是被拒绝，并给出原因。`-o json`
+以单个对象返回同样的内容。
+
+两个字段区分直接支持与等价支持：
+
+- `direct_support` 重复引擎探针的结果。操作本身没有探针时（`build`、`retention`、
+  `table_drop`）为 `null`。
+- `equivalent_support` 在“探针说没有直接语句、但后端仍通过等价机制给出语句链”时为
+  真——例如以 `REORGANIZE PARTITION` 表达的 RANGE `split`。表格输出此时会打印：
+  `note: this backend has no direct statement for the operation; the chain uses an equivalent mechanism`。
+
+`plan/apply` 退出码：
+
+| 退出码 | 含义 |
+|--------|------|
+| 0 | 有值答案（`apply --yes` 时语句链已执行） |
+| 1 | 被拒绝 |
+| 2 | 无需操作 |
+| 3 | 结构上不存在：本方言没有该操作的协议 |
+| 4 | 用法问题：缺少策略，或 `apply` 未带 `--yes`（只打印语句链，不执行） |
+| 5 | `apply --yes` 后执行失败 |
+
+在 MySQL 上多步 DROP TABLE 语句链是非事务性的（`transactional_ddl=False`），因此会
+携带 `non_transactional_chain`、`external_interference` 与
+`no_success_guarantee` 警告并报告 `stop_and_report`；`apply` 仍会执行它。计划字段与
+DROP 次序见 [MySQL 分区](../mysql_specific_features/partition.md)。
+
 ## 核心继承命令
 
 五个 `named-*` 命令**不在本后端重新实现**。`cli/` 下的每个后端模块都是薄适配器：
@@ -367,10 +420,11 @@ backend/impl/mysql/
     ├── query.py
     ├── introspect.py
     ├── status.py
+    ├── partition.py         # 分区计划、表生命周期、能力矩阵
     └── named_*.py           # 核心助手的薄适配器
 ```
 
-九个名称集中在同一个 `COMMAND_NAMES` 列表中，`register_commands()` 按该顺序注册
+十个名称集中在同一个 `COMMAND_NAMES` 列表中，`register_commands()` 按该顺序注册
 各自的解析器。后端子命令自带参数定义；`named-*` 适配器只补充一个连接父解析器
 （`named-connection` 补的是空解析器）与后端工厂。
 

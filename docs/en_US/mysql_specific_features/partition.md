@@ -129,6 +129,60 @@ None` means the table is not partitioned, `upper` carries
 probe above is core's, and it is the only one for the partition family here;
 see [Database Introspection](introspection.md) for the full probe table.
 
+## Table Lifecycle Plans: CREATE and DROP
+
+`suggest_create_table(CreateTableRequest(...))` and
+`suggest_drop_table(DropTableRequest(...))` answer with an ordered plan, not
+only a flat statement list. Every field a caller reads:
+
+| Field | Meaning |
+|-------|---------|
+| `steps` | Ordered `TableStep`s. Each carries a `role` (`TableStepRole`), an optional `statement` (a real expression, or `None` when the consumer materialises that role) and an optional `target` naming the object it addresses |
+| `failure_policy` | `atomic` only where DDL joins the surrounding transaction; `stop_and_report` for a multi-step chain that cannot roll back; `single_statement` for a one-step answer |
+| `advisories` | `non_transactional_chain`, `external_interference`, `no_success_guarantee`. Warnings only: the chain is still returned and still executable |
+| `alternatives` / `reason` | What to take instead when the answer is refused or limited |
+| `sequence_dispositions` | Per named sequence: `dropped_with_table`, `kept` or `external_owner` |
+| `transactional_ddl` | MySQL's answer is always `False`: DDL commits implicitly |
+
+MySQL inlines indexes, comments, foreign keys and the partition clause in
+CREATE TABLE, so a declaration is one `table` step. There is no
+`partition_child` step (the clause travels with the table), and no `index`,
+`comment` or `constraint` step either: foreign keys are last *inside* the
+statement, not after it. A bare table reference keeps the historical answer:
+`steps` is empty and the flat `statements` chain is the whole answer; `inline`
+is the stronger claim that the plan is exactly one `table` step.
+`generated_key_object` only appears when a sequence must exist before the
+table; an `AUTO_INCREMENT` key needs no pre-step, and MySQL has no
+sequence-backed column mechanism at all -- asking for one is refused in the
+generated-key answer with `auto_increment` as the alternative.
+
+DROP TABLE is the reverse order: each `dependent_constraint` step (an
+`ALTER TABLE ... DROP CONSTRAINT` for one inbound foreign key, when the dialect
+can render it), then `table`. MySQL has no standalone SEQUENCE object, so a
+sequence never becomes a step: `sequence_dispositions` reports it instead --
+`kept` for one the caller says the table owns, `external_owner` for one owned
+elsewhere -- and the caller drops it separately.
+
+Because DDL autocommits, a multi-step chain is `stop_and_report` with all three
+advisories: run it, but know that a later failure leaves the earlier steps
+applied. An advisory never removes the chain.
+
+```python
+from rhosocial.activerecord.backend.suggestion import DropTableRequest
+
+answer = dialect.suggest_drop_table(
+    DropTableRequest(
+        table=Table(dialect, "orders"),
+        inbound_foreign_keys=("order_items.order_id",),
+        owned_sequences=("orders_id_seq",),
+        external_sequences=("orders_audit_seq",),
+    )
+)
+# [roles] dependent_constraint, table
+# [policy] stop_and_report; advisories include NON_TRANSACTIONAL_CHAIN
+# [dispositions] orders_id_seq: kept, orders_audit_seq: external_owner
+```
+
 ## Subpartitioning
 
 MySQL supports subpartitioning only with `HASH` and `KEY` (and their `LINEAR`
