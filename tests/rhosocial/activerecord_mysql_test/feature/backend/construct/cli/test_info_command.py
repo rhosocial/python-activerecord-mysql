@@ -127,7 +127,7 @@ def test_all_expands_to_every_section(argv):
 @pytest.mark.parametrize("argv", (["bogus"], ["--bogus"]))
 def test_an_unknown_section_or_flag_is_a_usage_error(argv):
     with pytest.raises(SystemExit) as excinfo:
-        parse_args(["info", *argv])
+        _run(argv)
     assert excinfo.value.code == 2
 
 
