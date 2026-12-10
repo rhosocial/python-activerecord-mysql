@@ -80,6 +80,7 @@ from .suggestion import (
     MySQLCreateTableLayoutSuggestionMixin,
     MySQLCreateTableSuggestionMixin,
     MySQLDropTableSuggestionMixin,
+    MySQLAlterTableSuggestionMixin,
     MySQLPartitionAddSuggestionMixin,
     MySQLPartitionAnalyzeSuggestionMixin,
     MySQLPartitionAttachSuggestionMixin,
@@ -177,6 +178,7 @@ class MySQLDialect(
     # plan-reading base appears once in the C3 linearisation after the mixins.
     MySQLCreateTableSuggestionMixin,
     MySQLDropTableSuggestionMixin,
+    MySQLAlterTableSuggestionMixin,
     MySQLPartitionAddSuggestionMixin,
     MySQLPartitionAnalyzeSuggestionMixin,
     MySQLPartitionAttachSuggestionMixin,
