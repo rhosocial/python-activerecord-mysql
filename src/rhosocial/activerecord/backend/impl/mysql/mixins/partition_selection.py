@@ -12,6 +12,9 @@ from rhosocial.activerecord.backend.dialect.mixins.partition_selection import (
 
 
 class MySQLPartitionSelectionMixin(PartitionSelectionMixin):
+
+    #: No group-level master gate: every member answers its own question.
+    __capability_gate__ = False
     """MySQL spells the shared ``PARTITION (...)`` clause on every DML/DQL verb."""
 
     def supports_partition_selection_select(self) -> bool:
