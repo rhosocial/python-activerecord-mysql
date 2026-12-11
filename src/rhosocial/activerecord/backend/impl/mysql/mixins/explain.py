@@ -39,7 +39,7 @@ class MySQLExplainMixin:
 
     # --- format words ---------------------------------------------------
     def supports_explain_format_text(self) -> bool:
-        """Whether FORMAT=TEXT is supported (every MySQL version)."""
+        """Whether a human-readable text plan is available (every MySQL version)."""
         return True
 
     def supports_explain_format_json(self) -> bool:
@@ -126,12 +126,18 @@ class MySQLExplainMixin:
                     # JSON, so the ANALYZE request wins and no FORMAT clause
                     # is rendered.
                     pass
+                elif fmt_name.upper() == "TEXT":
+                    # TEXT is the default output, not a format name MySQL
+                    # parses. ANALYZE's default is the TREE report; the
+                    # classic table is spelled TRADITIONAL from 9.0.
+                    if not options.analyze:
+                        needs_traditional_format = self.version >= (9, 0, 0)
+                elif options.analyze and fmt_name.upper() == "TRADITIONAL":
+                    raise UnsupportedFeatureError(self.name, "EXPLAIN ANALYZE FORMAT=TRADITIONAL")
                 else:
                     probe = self._EXPLAIN_FORMAT_PROBES.get(fmt_name.upper())
                     if probe is None or not getattr(self, probe)():
-                        raise UnsupportedFeatureError(
-                            self.name, f"EXPLAIN FORMAT={fmt_name.upper()}"
-                        )
+                        raise UnsupportedFeatureError(self.name, f"EXPLAIN FORMAT={fmt_name.upper()}")
                     parts.append(f"FORMAT={fmt_name.upper()}")
             elif options.type is not None and options.type == ExplainType.QUERY_PLAN:
                 pass

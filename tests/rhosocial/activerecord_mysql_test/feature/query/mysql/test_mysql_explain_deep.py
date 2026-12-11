@@ -329,12 +329,31 @@ class TestMySQLExplainConstruction:
         assert sql == f"EXPLAIN FORMAT=JSON {_BASE_SQL}"
         assert params == ()
 
+    def test_analyze_refuses_the_traditional_format(self):
+        """MySQL rejects ANALYZE with FORMAT=TRADITIONAL; we refuse first."""
+        dialect = MySQLDialect(version=(8, 0, 18))
+        with pytest.raises(UnsupportedFeatureError):
+            _render(
+                dialect,
+                ExplainOptions(analyze=True, format=ExplainFormat.TRADITIONAL),
+            )
+
     def test_tree_format_renders_when_supported(self):
         dialect = MySQLDialect(version=(8, 0, 18))
         assert dialect.supports_explain_format_tree() is True
         sql, params = _render(dialect, ExplainOptions(format=ExplainFormat.TREE))
         assert sql == f"EXPLAIN FORMAT=TREE {_BASE_SQL}"
         assert params == ()
+
+    def test_text_format_never_renders_the_word_text(self):
+        """``FORMAT=TEXT`` is not a MySQL format name; 8.0 uses the bare form."""
+        dialect = MySQLDialect(version=(8, 0, 18))
+        sql, _ = _render(dialect, ExplainOptions(format=ExplainFormat.TEXT))
+        assert sql == f"EXPLAIN {_BASE_SQL}"
+        # MySQL 9's bare EXPLAIN defaults to TREE, so text means TRADITIONAL.
+        dialect9 = MySQLDialect(version=(9, 0, 0))
+        sql9, _ = _render(dialect9, ExplainOptions(format=ExplainFormat.TEXT))
+        assert sql9 == f"EXPLAIN FORMAT=TRADITIONAL {_BASE_SQL}"
 
     def test_query_plan_type_renders_without_extra_clause(self):
         """QUERY_PLAN is a generic type; MySQL maps it to a plain EXPLAIN."""
