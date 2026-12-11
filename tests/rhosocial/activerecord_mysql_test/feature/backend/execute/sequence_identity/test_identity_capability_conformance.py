@@ -23,7 +23,7 @@ helper's third outcome, NOT_RENDERED, is asserted deliberately rather than
 treated as a skip: on MySQL, refusing an identity request is the designed
 answer, and it must stay distinct from "rendered but rejected".
 """
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 
 import pytest
 
@@ -53,14 +53,14 @@ def _auto_increment_column(dialect, name="id"):
     return ColumnDefinition(
         dialect,
         name,
-        integer_auto_increment_parts(dialect, IntegerType(dialect))[0],
+        TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType(dialect))[0],
         constraints=[
             ColumnConstraint(
                 dialect,
                 branch=ColumnPrimaryKeyConstraint(dialect)
             )
         ],
-     attributes=integer_auto_increment_parts(dialect, IntegerType(dialect))[1])
+     attributes=TableMigrationManager.integer_auto_increment_parts(dialect, IntegerType(dialect))[1])
 
 
 class _DeclinedAutoIncrementDialect(MySQLDialect):

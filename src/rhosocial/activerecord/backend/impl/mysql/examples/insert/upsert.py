@@ -7,7 +7,7 @@ This example demonstrates:
 3. Affected rows tracking
 4. UPSERT with multiple values
 """
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 
 # ============================================================
 # SECTION: Setup (necessary for execution, reference only)
@@ -68,12 +68,12 @@ if __name__ == "__main__":
         columns=[
             ColumnDefinition(
                 "id",
-                integer_auto_increment_parts(None, "INT")[0],
+                TableMigrationManager.integer_auto_increment_parts(None, "INT")[0],
                 constraints=[
                     ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
                     ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                 ],
-             attributes=integer_auto_increment_parts(None, "INT")[1]),
+             attributes=TableMigrationManager.integer_auto_increment_parts(None, "INT")[1]),
             ColumnDefinition(
                 "username",
                 "VARCHAR(100)",

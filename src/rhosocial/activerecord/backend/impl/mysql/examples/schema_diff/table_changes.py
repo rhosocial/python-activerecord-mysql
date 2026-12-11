@@ -3,7 +3,7 @@ Schema diff: detect table-level changes (add, remove, modify).
 
 Supported versions: MySQL 5.6+
 """
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 
 # ============================================================
 # SECTION: Setup (necessary for execution, reference only)
@@ -62,11 +62,11 @@ if __name__ == "__main__":
     # Create one table, drop another (if it existed)
     expr = CreateTableStatement(
         dialect=dialect, table=Table(dialect, "users"), columns=[
-            ColumnDefinition(dialect, "id"[0], integer_auto_increment_parts(None, IntegerType(dialect))[0],
+            ColumnDefinition(dialect, "id"[0], TableMigrationManager.integer_auto_increment_parts(None, IntegerType(dialect))[0],
                 constraints=[
                     ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                     ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
-                ], attributes=integer_auto_increment_parts(None, IntegerType(dialect))[1]),
+                ], attributes=TableMigrationManager.integer_auto_increment_parts(None, IntegerType(dialect))[1]),
             ColumnDefinition(dialect, "name", VarCharType(dialect, 100)),
         ]
     )
@@ -74,11 +74,11 @@ if __name__ == "__main__":
     backend.execute(sql, params)
     expr = CreateTableStatement(
         dialect=dialect, table=Table(dialect, "orders"), columns=[
-            ColumnDefinition(dialect, "id"[0], integer_auto_increment_parts(None, IntegerType(dialect))[0],
+            ColumnDefinition(dialect, "id"[0], TableMigrationManager.integer_auto_increment_parts(None, IntegerType(dialect))[0],
                 constraints=[
                     ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                     ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
-                ], attributes=integer_auto_increment_parts(None, IntegerType(dialect))[1]),
+                ], attributes=TableMigrationManager.integer_auto_increment_parts(None, IntegerType(dialect))[1]),
             ColumnDefinition(dialect, "user_id", IntegerType(dialect)),
             ColumnDefinition(dialect, "amount", DecimalType(dialect, 10, 2)),
         ]

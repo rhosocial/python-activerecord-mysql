@@ -31,7 +31,7 @@ from rhosocial.activerecord.backend.suggestion import (
 )
 from rhosocial.activerecord.backend.suggestion import definitions as suggestion_values
 from rhosocial.activerecord.backend.suggestion import protocols as suggestion_protocols
-from rhosocial.activerecord.base.derivation import partition_suggestion_outcome
+from rhosocial.activerecord.migration.manager import TableMigrationManager
 
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts import (
@@ -188,7 +188,7 @@ def test_protocol_surface_and_structural_resolution_agree(dialect):
             strategy=PartitionStrategy.RANGE,
             requested=(),
         )
-        resolution = partition_suggestion_outcome(dialect, request)
+        resolution = TableMigrationManager.partition_suggestion_outcome(dialect, request)
         assert resolution.implemented is offered, operation
         if offered:
             assert type(resolution.answer) is _value_class(operation), operation

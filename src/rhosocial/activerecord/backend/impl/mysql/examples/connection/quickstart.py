@@ -7,7 +7,7 @@ This example demonstrates:
 3. How to execute expression-based queries
 4. How to access query results and handle transactions
 """
-from rhosocial.activerecord.base.derivation import integer_auto_increment_parts  # noqa: E402
+from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
 
 # ============================================================
 # SECTION: Connection Setup
@@ -70,12 +70,12 @@ if __name__ == "__main__":
             columns=[
                 ColumnDefinition(
                     "id",
-                    integer_auto_increment_parts(None, "INT")[0],
+                    TableMigrationManager.integer_auto_increment_parts(None, "INT")[0],
                     constraints=[
                         ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
                         ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                     ],
-                 attributes=integer_auto_increment_parts(None, "INT")[1]),
+                 attributes=TableMigrationManager.integer_auto_increment_parts(None, "INT")[1]),
                 ColumnDefinition(
                     "name",
                     "VARCHAR(100)",
@@ -93,12 +93,12 @@ if __name__ == "__main__":
             columns=[
                 ColumnDefinition(
                     "id",
-                    integer_auto_increment_parts(None, "INT")[0],
+                    TableMigrationManager.integer_auto_increment_parts(None, "INT")[0],
                     constraints=[
                         ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
                         ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                     ],
-                 attributes=integer_auto_increment_parts(None, "INT")[1]),
+                 attributes=TableMigrationManager.integer_auto_increment_parts(None, "INT")[1]),
                 ColumnDefinition(
                     "message",
                     "VARCHAR(255)",
