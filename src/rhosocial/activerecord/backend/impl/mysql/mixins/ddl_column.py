@@ -16,6 +16,22 @@ class MySQLDDLColumnMixin:
     #: statements and questions; the module aggregates them.
     __capability_kind__ = "container"
 
+    def supports_alter_column_type(self) -> bool:
+        """Whether MySQL accepts the SQL-standard ``ALTER COLUMN ... SET DATA TYPE``.
+
+        It does not: MySQL spells a type change as ``MODIFY COLUMN`` with the
+        complete column definition. The intent "a type can be changed" is
+        answered True by ``supports_modify_column``; this probe names the
+        standard spelling the shared ``AlterColumnAction`` node renders, so it
+        answers False here and the formatter refuses instead of emitting
+        grammar MySQL rejects.
+        """
+        return False
+
+    def supports_alter_column_default(self) -> bool:
+        """MySQL spells defaults ``ALTER COLUMN c SET DEFAULT`` / ``DROP DEFAULT``."""
+        return True
+
     def supports_rename_column(self) -> bool:
         """Whether ``ALTER TABLE ... RENAME COLUMN`` is supported.
 
@@ -193,5 +209,15 @@ class MySQLDDLColumnMixin:
                         return f"ALTER COLUMN {col_name} SET DEFAULT {self.inline_sql_literal(new_value.value)}", ()
                 return f"ALTER COLUMN {col_name} SET DEFAULT {value_sql}", tuple(value_params)
             return f"ALTER COLUMN {col_name} SET DEFAULT {self.inline_sql_literal(new_value)}", ()
+
+        if operation == "SET DATA TYPE":
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER COLUMN SET DATA TYPE",
+                "MySQL spells a type change as MODIFY COLUMN with the complete "
+                "column definition; ALTER COLUMN ... SET DATA TYPE is not MySQL "
+                "grammar. The alter-table suggestion emits MODIFY COLUMN from "
+                "the full declaration, which preserves nullability and defaults.",
+            )
 
         return super().format_alter_column_action(expr)
