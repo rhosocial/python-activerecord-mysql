@@ -55,6 +55,7 @@ from .specific_data_type_suggestion import MySQLSpecificDataTypeSuggestionMixin
 from .substitute_type_suggestion import MySQLSubstituteTypeSuggestionMixin
 from .table_constraint_change_suggestion import MySQLTableConstraintChangeSuggestionMixin
 from .table_index_change_suggestion import MySQLTableIndexChangeSuggestionMixin
+from .table_reshape_suggestion import MySQLTableReshapeSuggestionMixin
 from .table_options_suggestion import (
     MySQLStorageEngineSuggestionMixin,
     MySQLTextEncodingSuggestionMixin,
@@ -105,6 +106,7 @@ __all__ = [
     "MySQLSubstituteTypeSuggestionMixin",
     "MySQLTableConstraintChangeSuggestionMixin",
     "MySQLTableIndexChangeSuggestionMixin",
+    "MySQLTableReshapeSuggestionMixin",
     "MySQLStorageEngineSuggestionMixin",
     "MySQLTextEncodingSuggestionMixin",
 ]
