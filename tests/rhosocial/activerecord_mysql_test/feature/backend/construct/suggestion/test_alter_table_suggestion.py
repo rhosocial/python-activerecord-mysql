@@ -5,6 +5,11 @@ Offline only: a dialect and expression references, no connection.
 """
 
 from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnDefinition,
+    IndexDefinition,
+)
+from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts.table_options import (
     MySQLCreateTableOptions,
@@ -50,13 +55,28 @@ def test_in_place_plan_orders_drop_before_add_and_keeps_index_after_column():
         table=_table(dialect),
         columns=(
             ColumnChangeShape("legacy", TableObjectOperation.DROP),
-            ColumnChangeShape("code", TableObjectOperation.CREATE),
+            ColumnChangeShape(
+                "code",
+                TableObjectOperation.CREATE,
+                new_declaration=ColumnDefinition(
+                    dialect, "code", IntegerType(dialect)
+                ),
+            ),
         ),
-        indexes=(IndexChangeShape("idx_code", TableObjectOperation.CREATE),),
+        indexes=(
+            IndexChangeShape(
+                "idx_code",
+                TableObjectOperation.CREATE,
+                declaration=IndexDefinition(
+                    dialect, name="idx_code", columns=["code"]
+                ),
+            ),
+        ),
     )
     answer = dialect.suggest_alter_table(request)
     assert answer.status is SuggestionAnswerStatus.SATISFIED
-    assert answer.state is SuggestionValueState.ABSORBED
+    assert answer.state is SuggestionValueState.VALUED
+    assert len(answer.statements) == 3
     assert answer.step_roles == (
         AlterStepRole.DROP_COLUMN,
         AlterStepRole.ADD_COLUMN,
@@ -127,6 +147,9 @@ def test_a_backfill_marks_the_plan_incomplete():
             ColumnChangeShape(
                 "code",
                 TableObjectOperation.CREATE,
+                new_declaration=ColumnDefinition(
+                    _dialect(), "code", IntegerType(_dialect())
+                ),
                 needs_backfill=True,
             ),
         ),
