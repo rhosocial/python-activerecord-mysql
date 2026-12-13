@@ -11,7 +11,9 @@ from rhosocial.activerecord.backend.expression import (
     ColumnConstraint,
     ColumnDefinition,
     ColumnPrimaryKeyConstraint,
+    ComparisonPredicate,
     CreateTableStatement,
+    Parameter,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
@@ -83,7 +85,7 @@ def _reshape_request(dialect, declaration, **kwargs):
     )
 
 
-def _split_request(dialect, declarations):
+def _split_request(dialect, declarations, rules=None):
     return TableReshapeRequest(
         ReshapeMode.SPLIT,
         (Table(dialect, "orders"),),
@@ -91,11 +93,11 @@ def _split_request(dialect, declarations):
         target_declarations=declarations,
         staging_names=("orders_2024__staging", "orders_2025__staging"),
         backup_names=("orders__bak",),
-        split_rules=(object(), object()),
+        split_rules=rules or (object(), object()),
     )
 
 
-def _merge_request(dialect, declaration):
+def _merge_request(dialect, declaration, rules=None):
     return TableReshapeRequest(
         ReshapeMode.MERGE,
         (Table(dialect, "orders_2024"), Table(dialect, "orders_2025")),
@@ -103,7 +105,7 @@ def _merge_request(dialect, declaration):
         target_declarations=(declaration,),
         staging_names=("orders__staging",),
         backup_names=("orders_2024__bak", "orders_2025__bak"),
-        merge_rules=(object(), object()),
+        merge_rules=rules or (object(), object()),
     )
 
 
@@ -478,6 +480,52 @@ class TestSplitAndMerge:
             "RENAME TABLE `orders__staging` TO `orders`",
             (),
         )
+
+    def test_split_copies_carry_each_branch_rule_as_its_source_filter(self):
+        dialect = _dialect()
+        left = ComparisonPredicate(
+            dialect, "=", Column(dialect, "year"), Parameter(dialect, 2024)
+        )
+        right = ComparisonPredicate(
+            dialect, "=", Column(dialect, "year"), Parameter(dialect, 2025)
+        )
+        request = _split_request(
+            dialect,
+            (_declaration(dialect, "orders_2024"), _declaration(dialect, "orders_2025")),
+            rules=(left, right),
+        )
+        answer = dialect.suggest_table_reshape(request)
+
+        assert [copy.source_filter for copy in answer.copies] == [left, right]
+
+    def test_merge_copies_carry_each_source_rule_as_its_source_filter(self):
+        dialect = _dialect()
+        first = ComparisonPredicate(
+            dialect, ">=", Column(dialect, "year"), Parameter(dialect, 2024)
+        )
+        second = ComparisonPredicate(
+            dialect, ">=", Column(dialect, "year"), Parameter(dialect, 2025)
+        )
+        request = _merge_request(
+            dialect, _declaration(dialect, "orders"), rules=(first, second)
+        )
+        answer = dialect.suggest_table_reshape(request)
+
+        assert [copy.source_filter for copy in answer.copies] == [first, second]
+
+    def test_opaque_rules_leave_the_source_filter_unset(self):
+        dialect = _dialect()
+        answer = dialect.suggest_table_reshape(
+            _split_request(
+                dialect,
+                (
+                    _declaration(dialect, "orders_2024"),
+                    _declaration(dialect, "orders_2025"),
+                ),
+            )
+        )
+
+        assert all(copy.source_filter is None for copy in answer.copies)
 
 
 class TestValuedInvariants:
