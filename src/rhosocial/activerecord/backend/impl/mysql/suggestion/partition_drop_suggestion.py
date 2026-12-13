@@ -6,7 +6,12 @@ RANGE/LIST table. HASH/KEY shrink via COALESCE PARTITION (coalesce operation),
 so they answer explicit refusal. One operation, one protocol, one method.
 """
 
-from ....suggestion import PartitionDropSuggestion, PartitionOperation, PartitionProperty, PartitionRequest
+from ....suggestion import (
+    PartitionDropRequest,
+    PartitionDropSuggestion,
+    PartitionOperation,
+    PartitionProperty,
+)
 from ..expression.query_parts.partition import MySQLDropPartitionExpression
 from ._common import (
     _LIST,
@@ -24,7 +29,7 @@ __all__ = ["MySQLPartitionDropSuggestionMixin"]
 class MySQLPartitionDropSuggestionMixin(MySQLPartitionSuggestionBase):
     """Suggest ``ALTER TABLE ... DROP PARTITION`` for named RANGE/LIST partitions."""
 
-    def suggest_partition_drop(self, request: PartitionRequest):
+    def suggest_partition_drop(self, request: PartitionDropRequest) -> PartitionDropSuggestion:
         """Suggest ``ALTER TABLE ... DROP PARTITION`` for named partitions."""
         word = _word(request.strategy)
         table = self._suggestion_table(request.table)

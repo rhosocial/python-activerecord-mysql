@@ -21,7 +21,7 @@ from dataclasses import replace
 
 from ....suggestion import (
     ChangePointFallback,
-    PartitionRequest,
+    PartitionRemovePartitioningRequest,
     PartitionSchemeChangeSuggestion,
 )
 from ._change_projection import partition_strategy
@@ -128,6 +128,6 @@ class MySQLPartitionSchemeChangeSuggestionMixin:
                 alternatives=_REBUILD,
             )
         answer = self.suggest_partition_remove_partitioning(
-            PartitionRequest.for_remove_partitioning(strategy, table=point.table_name)
+            PartitionRemovePartitioningRequest(strategy=strategy, table=point.table_name)
         )
         return replace(point, operations=answer.operations if answer.is_actionable else None)

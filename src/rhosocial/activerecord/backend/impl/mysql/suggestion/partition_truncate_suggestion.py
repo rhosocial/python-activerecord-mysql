@@ -5,7 +5,12 @@ Suggests ``ALTER TABLE ... TRUNCATE PARTITION`` for the named partitions of a
 RANGE/LIST table. One operation, one protocol, one method.
 """
 
-from ....suggestion import PartitionOperation, PartitionProperty, PartitionRequest, PartitionTruncateSuggestion
+from ....suggestion import (
+    PartitionOperation,
+    PartitionProperty,
+    PartitionTruncateRequest,
+    PartitionTruncateSuggestion,
+)
 from ..expression.query_parts.partition import MySQLTruncatePartitionExpression
 from ._common import (
     _LIST,
@@ -23,7 +28,7 @@ __all__ = ["MySQLPartitionTruncateSuggestionMixin"]
 class MySQLPartitionTruncateSuggestionMixin(MySQLPartitionSuggestionBase):
     """Suggest ``ALTER TABLE ... TRUNCATE PARTITION`` for named partitions."""
 
-    def suggest_partition_truncate(self, request: PartitionRequest):
+    def suggest_partition_truncate(self, request: PartitionTruncateRequest) -> PartitionTruncateSuggestion:
         """Suggest ``ALTER TABLE ... TRUNCATE PARTITION`` for named partitions."""
         word = _word(request.strategy)
         table = self._suggestion_table(request.table)

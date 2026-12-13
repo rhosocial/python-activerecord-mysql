@@ -6,7 +6,7 @@ from __future__ import annotations
 from ....suggestion import (
     PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
+    PartitionRetentionRequest,
     PartitionRetentionSuggestion,
 )
 from ..expression.query_parts.partition import MySQLDropPartitionExpression
@@ -37,7 +37,7 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
     """Drop expired RANGE partitions while preserving at least one partition."""
 
     def suggest_partition_retention(
-        self, request: PartitionRequest
+        self, request: PartitionRetentionRequest
     ) -> PartitionRetentionSuggestion:
         table = self._suggestion_table(request.table)
         word = _word(request.strategy)

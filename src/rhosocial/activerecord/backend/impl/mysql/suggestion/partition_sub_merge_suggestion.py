@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from ....suggestion import (
     PartitionProperty,
-    PartitionRequest,
+    PartitionSubMergeRequest,
     PartitionSubMergeSuggestion,
 )
 from ..expression.query_parts.partition import MySQLReorganizePartitionExpression
@@ -24,7 +24,7 @@ __all__ = ["MySQLPartitionSubMergeSuggestionMixin"]
 class MySQLPartitionSubMergeSuggestionMixin(MySQLPartitionSuggestionBase):
     """Merge parent definitions carrying their consolidated subpartitions."""
 
-    def suggest_partition_sub_merge(self, request: PartitionRequest) -> PartitionSubMergeSuggestion:
+    def suggest_partition_sub_merge(self, request: PartitionSubMergeRequest) -> PartitionSubMergeSuggestion:
         table = self._suggestion_table(request.table)
         if table is None:
             return _refused(

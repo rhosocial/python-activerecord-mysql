@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from ....suggestion import PartitionCheckSuggestion, PartitionRequest
+from ....suggestion import PartitionCheckRequest, PartitionCheckSuggestion
 from ..expression.query_parts.partition import MySQLCheckPartitionExpression
 from ._common import MySQLPartitionSuggestionBase, _named_partition_suggestion
 
@@ -13,7 +13,7 @@ __all__ = ["MySQLPartitionCheckSuggestionMixin"]
 class MySQLPartitionCheckSuggestionMixin(MySQLPartitionSuggestionBase):
     """Check named partitions' data and index consistency."""
 
-    def suggest_partition_check(self, request: PartitionRequest) -> PartitionCheckSuggestion:
+    def suggest_partition_check(self, request: PartitionCheckRequest) -> PartitionCheckSuggestion:
         return _named_partition_suggestion(
             self,
             request,

@@ -28,30 +28,16 @@ __all__ = ["MySQLDropTableSuggestionMixin"]
 class MySQLDropTableSuggestionMixin:
     """Render the supplied table reference as one inline DROP TABLE statement."""
 
-    def suggest_drop_table(self, request) -> DropTableSuggestion:
-        # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, so every fact beyond ``table`` is read defensively.
+    def suggest_drop_table(self, request: DropTableRequest) -> DropTableSuggestion:
         table = request.table
-        if isinstance(request, DropTableRequest):
-            if_exists = request.if_exists
-            cascade = request.cascade
-            restrict = request.restrict
-            purge = request.purge
-        else:
-            # The partition table-drop adapter reuses this method with a
-            # PartitionRequest, which names only the table.
-            if_exists = False
-            cascade = False
-            restrict = False
-            purge = False
         statement = (
             DropTableStatement(
                 self,
                 table,
-                if_exists=if_exists,
-                cascade=cascade,
-                restrict=restrict,
-                purge=purge,
+                if_exists=request.if_exists,
+                cascade=request.cascade,
+                restrict=request.restrict,
+                purge=request.purge,
             )
             if isinstance(table, Table)
             else None
@@ -72,12 +58,8 @@ class MySQLDropTableSuggestionMixin:
             },
         )
         transactional = self.supports_transactional_ddl()
-        if isinstance(request, DropTableRequest):
-            owned_sequences = tuple(request.owned_sequences or ())
-            external_sequences = tuple(request.external_sequences or ())
-        else:
-            owned_sequences = ()
-            external_sequences = ()
+        owned_sequences = tuple(request.owned_sequences or ())
+        external_sequences = tuple(request.external_sequences or ())
         dispositions = (
             sequence_dispositions(self, owned_sequences, external_sequences)
             if supported
@@ -85,16 +67,13 @@ class MySQLDropTableSuggestionMixin:
         )
         steps = ()
         if supported and has_plan_facts(request):
-            dependent = (
-                tuple(request.inbound_foreign_keys or ())
-                if isinstance(request, DropTableRequest)
-                else ()
-            )
             # MySQL has no standalone sequence object: nothing can be dropped
             # after the table, so the sequence facts only reach the report.
             steps = drop_table_steps(
-                dependent_constraints=dependent,
-                dependent_statements=dependent_constraint_statements(self, dependent),
+                dependent_constraints=request.inbound_foreign_keys,
+                dependent_statements=dependent_constraint_statements(
+                    self, request.inbound_foreign_keys
+                ),
                 table_statement=statement,
             )
         step_count = len(steps) if steps else 1

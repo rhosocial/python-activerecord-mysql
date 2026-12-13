@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from ....suggestion import PartitionOperation, PartitionRebuildSuggestion, PartitionRequest
+from ....suggestion import PartitionOperation, PartitionRebuildRequest, PartitionRebuildSuggestion
 from ..expression.query_parts.partition import MySQLRebuildPartitionExpression
 from ._common import MySQLPartitionSuggestionBase, _named_partition_suggestion
 
@@ -13,7 +13,9 @@ __all__ = ["MySQLPartitionRebuildSuggestionMixin"]
 class MySQLPartitionRebuildSuggestionMixin(MySQLPartitionSuggestionBase):
     """Rebuild named partitions' storage."""
 
-    def suggest_partition_rebuild(self, request: PartitionRequest) -> PartitionRebuildSuggestion:
+    def suggest_partition_rebuild(
+        self, request: PartitionRebuildRequest
+    ) -> PartitionRebuildSuggestion:
         return _named_partition_suggestion(
             self,
             request,

@@ -6,8 +6,8 @@ from __future__ import annotations
 from ....suggestion import (
     PartitionOperation,
     PartitionProperty,
+    PartitionRemovePartitioningRequest,
     PartitionRemovePartitioningSuggestion,
-    PartitionRequest,
 )
 from ..expression.query_parts.partition import MySQLRemovePartitioningExpression
 from ._common import MySQLPartitionSuggestionBase, _refused, _valued
@@ -19,7 +19,7 @@ class MySQLPartitionRemovePartitioningSuggestionMixin(MySQLPartitionSuggestionBa
     """Remove partitioning in place while retaining the table."""
 
     def suggest_partition_remove_partitioning(
-        self, request: PartitionRequest
+        self, request: PartitionRemovePartitioningRequest
     ) -> PartitionRemovePartitioningSuggestion:
         table = self._suggestion_table(request.table)
         if table is None:

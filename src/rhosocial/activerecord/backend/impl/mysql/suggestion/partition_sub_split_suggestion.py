@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from ....suggestion import (
     PartitionProperty,
-    PartitionRequest,
+    PartitionSubSplitRequest,
     PartitionSubSplitSuggestion,
 )
 from ..expression.query_parts.partition import MySQLReorganizePartitionExpression
@@ -24,7 +24,7 @@ __all__ = ["MySQLPartitionSubSplitSuggestionMixin"]
 class MySQLPartitionSubSplitSuggestionMixin(MySQLPartitionSuggestionBase):
     """Rewrite a parent partition definition with its new subpartitions."""
 
-    def suggest_partition_sub_split(self, request: PartitionRequest) -> PartitionSubSplitSuggestion:
+    def suggest_partition_sub_split(self, request: PartitionSubSplitRequest) -> PartitionSubSplitSuggestion:
         table = self._suggestion_table(request.table)
         if table is None:
             return _refused(

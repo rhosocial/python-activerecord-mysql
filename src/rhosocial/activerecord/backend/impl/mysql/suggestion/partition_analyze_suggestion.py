@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from ....suggestion import PartitionAnalyzeSuggestion, PartitionRequest
+from ....suggestion import PartitionAnalyzeRequest, PartitionAnalyzeSuggestion
 from ..expression.query_parts.partition import MySQLAnalyzePartitionExpression
 from ._common import MySQLPartitionSuggestionBase, _named_partition_suggestion
 
@@ -13,7 +13,9 @@ __all__ = ["MySQLPartitionAnalyzeSuggestionMixin"]
 class MySQLPartitionAnalyzeSuggestionMixin(MySQLPartitionSuggestionBase):
     """Refresh statistics for named partitions."""
 
-    def suggest_partition_analyze(self, request: PartitionRequest) -> PartitionAnalyzeSuggestion:
+    def suggest_partition_analyze(
+        self, request: PartitionAnalyzeRequest
+    ) -> PartitionAnalyzeSuggestion:
         return _named_partition_suggestion(
             self,
             request,

@@ -196,10 +196,8 @@ class MySQLPartitionSuggestionBase:
         return None
 
     def _partition_names(self, request: Any) -> Optional[List[str]]:
-        """Return explicit names, falling back to a single source name."""
+        """Return the explicit partition names carried by the request."""
         raw = request.names or None
-        if raw is None:
-            raw = [request.source] if request.source else None
         return [str(name) for name in raw] if raw else None
 
     @staticmethod

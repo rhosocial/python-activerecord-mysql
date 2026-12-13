@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from ....suggestion import (
     PartitionProperty,
-    PartitionRequest,
+    PartitionSplitRequest,
     PartitionSplitSuggestion,
 )
 from ..expression.query_parts.partition import MySQLReorganizePartitionExpression
@@ -24,7 +24,7 @@ __all__ = ["MySQLPartitionSplitSuggestionMixin"]
 class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
     """Split a RANGE/LIST partition with ``REORGANIZE PARTITION``."""
 
-    def suggest_partition_split(self, request: PartitionRequest) -> PartitionSplitSuggestion:
+    def suggest_partition_split(self, request: PartitionSplitRequest) -> PartitionSplitSuggestion:
         table = self._suggestion_table(request.table)
         if table is None:
             reason = "no target table was named in the request"

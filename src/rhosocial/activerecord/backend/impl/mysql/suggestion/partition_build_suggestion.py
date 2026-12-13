@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from ....suggestion import PartitionBuildSuggestion, PartitionProperty, PartitionRequest
+from ....suggestion import PartitionBuildRequest, PartitionBuildSuggestion, PartitionProperty
 from ..expression.query_parts.partition import (
     MySQLPartitionByHash,
     MySQLPartitionByKey,
@@ -40,7 +40,7 @@ _RANGE_CLAUSES = {
 class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
     """Spell ``PARTITION BY`` and an optional ``SUBPARTITION BY`` clause."""
 
-    def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: PartitionBuildRequest) -> PartitionBuildSuggestion:
         word = _word(request.strategy)
         definitions = self._suggestion_definitions(request.definitions)
         if word in _RANGE | _LIST and (

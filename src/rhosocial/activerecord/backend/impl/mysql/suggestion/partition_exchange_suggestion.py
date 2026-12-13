@@ -4,10 +4,10 @@
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionExchangeRequest,
     PartitionExchangeSuggestion,
     PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
 )
 from ..expression.query_parts.partition import MySQLExchangePartitionExpression
 from ._common import (
@@ -23,7 +23,9 @@ __all__ = ["MySQLPartitionExchangeSuggestionMixin"]
 class MySQLPartitionExchangeSuggestionMixin(MySQLPartitionSuggestionBase):
     """Exchange one partition with a standalone table."""
 
-    def suggest_partition_exchange(self, request: PartitionRequest) -> PartitionExchangeSuggestion:
+    def suggest_partition_exchange(
+        self, request: PartitionExchangeRequest
+    ) -> PartitionExchangeSuggestion:
         table = self._suggestion_table(request.table)
         target = self._suggestion_table(self._one_target(request.target))
         if table is None or target is None:

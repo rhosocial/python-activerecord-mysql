@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from ....suggestion import PartitionRepairSuggestion, PartitionRequest
+from ....suggestion import PartitionRepairRequest, PartitionRepairSuggestion
 from ..expression.query_parts.partition import MySQLRepairPartitionExpression
 from ._common import MySQLPartitionSuggestionBase, _named_partition_suggestion
 
@@ -13,7 +13,9 @@ __all__ = ["MySQLPartitionRepairSuggestionMixin"]
 class MySQLPartitionRepairSuggestionMixin(MySQLPartitionSuggestionBase):
     """Repair named partitions."""
 
-    def suggest_partition_repair(self, request: PartitionRequest) -> PartitionRepairSuggestion:
+    def suggest_partition_repair(
+        self, request: PartitionRepairRequest
+    ) -> PartitionRepairSuggestion:
         return _named_partition_suggestion(
             self,
             request,

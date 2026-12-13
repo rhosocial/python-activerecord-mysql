@@ -19,8 +19,8 @@ from rhosocial.activerecord.backend.suggestion import (
     DropTableRequest,
     FailurePolicy,
     IndexShape,
+    PartitionBuildRequest,
     PartitionProperty,
-    PartitionRequest,
     PartitionStrategy,
     SequenceDisposition,
     SuggestionAnswerStatus,
@@ -111,7 +111,7 @@ class TestCreatePlan:
 
     def test_partition_clause_is_inline_not_a_child_step(self):
         dialect = _dialect()
-        partition = PartitionRequest.for_build(
+        partition = PartitionBuildRequest(
             PartitionStrategy.RANGE,
             keys=("id",),
             requested=(PartitionProperty.TABLE,),

@@ -4,10 +4,10 @@
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionAddRequest,
     PartitionAddSuggestion,
     PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
 )
 from ..expression.query_parts.partition import (
     MySQLAddPartitionExpression,
@@ -28,7 +28,7 @@ __all__ = ["MySQLPartitionAddSuggestionMixin"]
 class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
     """Append a RANGE/LIST partition or reorganize one into replacements."""
 
-    def suggest_partition_add(self, request: PartitionRequest) -> PartitionAddSuggestion:
+    def suggest_partition_add(self, request: PartitionAddRequest) -> PartitionAddSuggestion:
         table = self._suggestion_table(request.table)
         if table is None:
             reason = "no target table was named in the request"

@@ -6,7 +6,12 @@ the partition into a plain table, then dropping the partition. One operation,
 one protocol, one method.
 """
 
-from ....suggestion import PartitionDetachSuggestion, PartitionOperation, PartitionProperty, PartitionRequest
+from ....suggestion import (
+    PartitionDetachRequest,
+    PartitionDetachSuggestion,
+    PartitionOperation,
+    PartitionProperty,
+)
 from ..expression.query_parts.partition import (
     MySQLDropPartitionExpression,
     MySQLExchangePartitionExpression,
@@ -27,7 +32,7 @@ __all__ = ["MySQLPartitionDetachSuggestionMixin"]
 class MySQLPartitionDetachSuggestionMixin(MySQLPartitionSuggestionBase):
     """Suggest EXCHANGE + DROP PARTITION to detach a partition."""
 
-    def suggest_partition_detach(self, request: PartitionRequest):
+    def suggest_partition_detach(self, request: PartitionDetachRequest) -> PartitionDetachSuggestion:
         """Suggest the EXCHANGE-then-DROP chain for a partition detach."""
         word = _word(request.strategy)
         table = self._suggestion_table(request.table)
@@ -79,6 +84,28 @@ class MySQLPartitionDetachSuggestionMixin(MySQLPartitionSuggestionBase):
                 alternatives=(PartitionOperation.BUILD,),
                 honoured=honoured,
                 reasons={PartitionProperty.NAMES: reason},
+            )
+        if not self.supports_drop_partition():
+            reason = "this server does not support DROP PARTITION"
+            return _refused(
+                request,
+                PartitionDetachSuggestion,
+                alternatives=(PartitionOperation.EXCHANGE, PartitionOperation.DROP),
+                honoured=honoured,
+                reasons={PartitionProperty.NAMES: reason},
+            )
+        if len(names) != 1:
+            return _refused(
+                request,
+                PartitionDetachSuggestion,
+                alternatives=(PartitionOperation.EXCHANGE, PartitionOperation.DROP),
+                honoured=honoured,
+                reasons={
+                    PartitionProperty.NAMES: (
+                        "DETACH exchanges into one table, so it takes exactly one "
+                        "partition name"
+                    )
+                },
             )
         honoured.append(PartitionProperty.NAMES)
         honoured.append(PartitionProperty.TARGET)

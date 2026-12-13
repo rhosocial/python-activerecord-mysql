@@ -21,11 +21,36 @@ from rhosocial.activerecord.backend.suggestion import (
     CreateTableSuggestion,
     DropTableRequest,
     DropTableSuggestion,
+    PartitionAddRequest,
+    PartitionAnalyzeRequest,
+    PartitionAttachRequest,
+    PartitionBuildRequest,
+    PartitionCheckRequest,
+    PartitionCoalesceRequest,
+    PartitionDetachRequest,
+    PartitionDropRequest,
+    PartitionExchangeRequest,
+    PartitionMergeRequest,
+    PartitionMoveRequest,
     PartitionOperation,
+    PartitionOptimizeRequest,
     PartitionProperty,
-    PartitionRequest,
+    PartitionRebuildRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRepairRequest,
+    PartitionRetentionRequest,
+    PartitionSplitRequest,
     PartitionStrategy,
+    PartitionSubAddRequest,
+    PartitionSubCoalesceRequest,
+    PartitionSubDropRequest,
+    PartitionSubExchangeRequest,
+    PartitionSubMergeRequest,
+    PartitionSubMoveRequest,
     PartitionSubpartition,
+    PartitionSubSplitRequest,
+    PartitionTableDropRequest,
+    PartitionTruncateRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
@@ -55,6 +80,7 @@ from rhosocial.activerecord.backend.impl.mysql.expression.query_parts import (
     MySQLTruncatePartitionExpression,
 )
 
+
 @pytest.fixture
 def dialect():
     return MySQLDialect(version=(8, 0, 0))
@@ -69,16 +95,146 @@ def test_maintenance_capabilities_live_in_their_own_provider(dialect):
     assert "supports_add_partition" not in declaration
 
 
-def _suffix(operation):
-    return "".join(part.capitalize() for part in operation.value.split("_"))
+#: One request, protocol and value class per operation -- the single explicit
+#: pairing this test reads. Nothing is resolved by name at run time.
+_REQUEST_CLASSES = {
+    PartitionOperation.BUILD: PartitionBuildRequest,
+    PartitionOperation.ADD: PartitionAddRequest,
+    PartitionOperation.DROP: PartitionDropRequest,
+    PartitionOperation.TRUNCATE: PartitionTruncateRequest,
+    PartitionOperation.DETACH: PartitionDetachRequest,
+    PartitionOperation.ATTACH: PartitionAttachRequest,
+    PartitionOperation.EXCHANGE: PartitionExchangeRequest,
+    PartitionOperation.SPLIT: PartitionSplitRequest,
+    PartitionOperation.MERGE: PartitionMergeRequest,
+    PartitionOperation.COALESCE: PartitionCoalesceRequest,
+    PartitionOperation.REMOVE_PARTITIONING: PartitionRemovePartitioningRequest,
+    PartitionOperation.MOVE: PartitionMoveRequest,
+    PartitionOperation.ANALYZE: PartitionAnalyzeRequest,
+    PartitionOperation.CHECK: PartitionCheckRequest,
+    PartitionOperation.OPTIMIZE: PartitionOptimizeRequest,
+    PartitionOperation.REBUILD: PartitionRebuildRequest,
+    PartitionOperation.REPAIR: PartitionRepairRequest,
+    PartitionOperation.RETENTION: PartitionRetentionRequest,
+    PartitionOperation.TABLE_DROP: PartitionTableDropRequest,
+    PartitionOperation.SUB_ADD: PartitionSubAddRequest,
+    PartitionOperation.SUB_DROP: PartitionSubDropRequest,
+    PartitionOperation.SUB_SPLIT: PartitionSubSplitRequest,
+    PartitionOperation.SUB_MERGE: PartitionSubMergeRequest,
+    PartitionOperation.SUB_MOVE: PartitionSubMoveRequest,
+    PartitionOperation.SUB_EXCHANGE: PartitionSubExchangeRequest,
+    PartitionOperation.SUB_COALESCE: PartitionSubCoalesceRequest,
+}
+
+_PROTOCOLS = {
+    PartitionOperation.BUILD: suggestion_protocols.PartitionBuildSuggestionSupport,
+    PartitionOperation.ADD: suggestion_protocols.PartitionAddSuggestionSupport,
+    PartitionOperation.DROP: suggestion_protocols.PartitionDropSuggestionSupport,
+    PartitionOperation.TRUNCATE: suggestion_protocols.PartitionTruncateSuggestionSupport,
+    PartitionOperation.DETACH: suggestion_protocols.PartitionDetachSuggestionSupport,
+    PartitionOperation.ATTACH: suggestion_protocols.PartitionAttachSuggestionSupport,
+    PartitionOperation.EXCHANGE: suggestion_protocols.PartitionExchangeSuggestionSupport,
+    PartitionOperation.SPLIT: suggestion_protocols.PartitionSplitSuggestionSupport,
+    PartitionOperation.MERGE: suggestion_protocols.PartitionMergeSuggestionSupport,
+    PartitionOperation.COALESCE: suggestion_protocols.PartitionCoalesceSuggestionSupport,
+    PartitionOperation.REMOVE_PARTITIONING: (
+        suggestion_protocols.PartitionRemovePartitioningSuggestionSupport
+    ),
+    PartitionOperation.MOVE: suggestion_protocols.PartitionMoveSuggestionSupport,
+    PartitionOperation.ANALYZE: suggestion_protocols.PartitionAnalyzeSuggestionSupport,
+    PartitionOperation.CHECK: suggestion_protocols.PartitionCheckSuggestionSupport,
+    PartitionOperation.OPTIMIZE: suggestion_protocols.PartitionOptimizeSuggestionSupport,
+    PartitionOperation.REBUILD: suggestion_protocols.PartitionRebuildSuggestionSupport,
+    PartitionOperation.REPAIR: suggestion_protocols.PartitionRepairSuggestionSupport,
+    PartitionOperation.RETENTION: suggestion_protocols.PartitionRetentionSuggestionSupport,
+    PartitionOperation.TABLE_DROP: suggestion_protocols.PartitionTableDropSuggestionSupport,
+    PartitionOperation.SUB_ADD: suggestion_protocols.PartitionSubAddSuggestionSupport,
+    PartitionOperation.SUB_DROP: suggestion_protocols.PartitionSubDropSuggestionSupport,
+    PartitionOperation.SUB_SPLIT: suggestion_protocols.PartitionSubSplitSuggestionSupport,
+    PartitionOperation.SUB_MERGE: suggestion_protocols.PartitionSubMergeSuggestionSupport,
+    PartitionOperation.SUB_MOVE: suggestion_protocols.PartitionSubMoveSuggestionSupport,
+    PartitionOperation.SUB_EXCHANGE: suggestion_protocols.PartitionSubExchangeSuggestionSupport,
+    PartitionOperation.SUB_COALESCE: suggestion_protocols.PartitionSubCoalesceSuggestionSupport,
+}
+
+_VALUE_CLASSES = {
+    PartitionOperation.BUILD: suggestion_values.PartitionBuildSuggestion,
+    PartitionOperation.ADD: suggestion_values.PartitionAddSuggestion,
+    PartitionOperation.DROP: suggestion_values.PartitionDropSuggestion,
+    PartitionOperation.TRUNCATE: suggestion_values.PartitionTruncateSuggestion,
+    PartitionOperation.DETACH: suggestion_values.PartitionDetachSuggestion,
+    PartitionOperation.ATTACH: suggestion_values.PartitionAttachSuggestion,
+    PartitionOperation.EXCHANGE: suggestion_values.PartitionExchangeSuggestion,
+    PartitionOperation.SPLIT: suggestion_values.PartitionSplitSuggestion,
+    PartitionOperation.MERGE: suggestion_values.PartitionMergeSuggestion,
+    PartitionOperation.COALESCE: suggestion_values.PartitionCoalesceSuggestion,
+    PartitionOperation.REMOVE_PARTITIONING: (
+        suggestion_values.PartitionRemovePartitioningSuggestion
+    ),
+    PartitionOperation.MOVE: suggestion_values.PartitionMoveSuggestion,
+    PartitionOperation.ANALYZE: suggestion_values.PartitionAnalyzeSuggestion,
+    PartitionOperation.CHECK: suggestion_values.PartitionCheckSuggestion,
+    PartitionOperation.OPTIMIZE: suggestion_values.PartitionOptimizeSuggestion,
+    PartitionOperation.REBUILD: suggestion_values.PartitionRebuildSuggestion,
+    PartitionOperation.REPAIR: suggestion_values.PartitionRepairSuggestion,
+    PartitionOperation.RETENTION: suggestion_values.PartitionRetentionSuggestion,
+    PartitionOperation.TABLE_DROP: suggestion_values.PartitionTableDropSuggestion,
+    PartitionOperation.SUB_ADD: suggestion_values.PartitionSubAddSuggestion,
+    PartitionOperation.SUB_DROP: suggestion_values.PartitionSubDropSuggestion,
+    PartitionOperation.SUB_SPLIT: suggestion_values.PartitionSubSplitSuggestion,
+    PartitionOperation.SUB_MERGE: suggestion_values.PartitionSubMergeSuggestion,
+    PartitionOperation.SUB_MOVE: suggestion_values.PartitionSubMoveSuggestion,
+    PartitionOperation.SUB_EXCHANGE: suggestion_values.PartitionSubExchangeSuggestion,
+    PartitionOperation.SUB_COALESCE: suggestion_values.PartitionSubCoalesceSuggestion,
+}
 
 
 def _value_class(operation):
-    return getattr(suggestion_values, f"Partition{_suffix(operation)}Suggestion")
+    return _VALUE_CLASSES[operation]
+
+
+_METHODS = {
+    PartitionOperation.BUILD: lambda dialect: dialect.suggest_partition_build,
+    PartitionOperation.ADD: lambda dialect: dialect.suggest_partition_add,
+    PartitionOperation.DROP: lambda dialect: dialect.suggest_partition_drop,
+    PartitionOperation.TRUNCATE: lambda dialect: dialect.suggest_partition_truncate,
+    PartitionOperation.DETACH: lambda dialect: dialect.suggest_partition_detach,
+    PartitionOperation.ATTACH: lambda dialect: dialect.suggest_partition_attach,
+    PartitionOperation.EXCHANGE: lambda dialect: dialect.suggest_partition_exchange,
+    PartitionOperation.SPLIT: lambda dialect: dialect.suggest_partition_split,
+    PartitionOperation.MERGE: lambda dialect: dialect.suggest_partition_merge,
+    PartitionOperation.COALESCE: lambda dialect: dialect.suggest_partition_coalesce,
+    PartitionOperation.REMOVE_PARTITIONING: (
+        lambda dialect: dialect.suggest_partition_remove_partitioning
+    ),
+    PartitionOperation.MOVE: lambda dialect: dialect.suggest_partition_move,
+    PartitionOperation.ANALYZE: lambda dialect: dialect.suggest_partition_analyze,
+    PartitionOperation.CHECK: lambda dialect: dialect.suggest_partition_check,
+    PartitionOperation.OPTIMIZE: lambda dialect: dialect.suggest_partition_optimize,
+    PartitionOperation.REBUILD: lambda dialect: dialect.suggest_partition_rebuild,
+    PartitionOperation.REPAIR: lambda dialect: dialect.suggest_partition_repair,
+    PartitionOperation.RETENTION: lambda dialect: dialect.suggest_partition_retention,
+    PartitionOperation.TABLE_DROP: lambda dialect: dialect.suggest_partition_table_drop,
+    PartitionOperation.SUB_ADD: lambda dialect: dialect.suggest_partition_sub_add,
+    PartitionOperation.SUB_DROP: lambda dialect: dialect.suggest_partition_sub_drop,
+    PartitionOperation.SUB_SPLIT: lambda dialect: dialect.suggest_partition_sub_split,
+    PartitionOperation.SUB_MERGE: lambda dialect: dialect.suggest_partition_sub_merge,
+    PartitionOperation.SUB_MOVE: lambda dialect: dialect.suggest_partition_sub_move,
+    PartitionOperation.SUB_EXCHANGE: lambda dialect: dialect.suggest_partition_sub_exchange,
+    PartitionOperation.SUB_COALESCE: lambda dialect: dialect.suggest_partition_sub_coalesce,
+}
+
+
+def _method(dialect, operation):
+    """The operation's method, read from an explicit table (absent -> None)."""
+    try:
+        return _METHODS[operation](dialect)
+    except AttributeError:
+        return None
 
 
 def _protocol(operation):
-    return getattr(suggestion_protocols, f"Partition{_suffix(operation)}SuggestionSupport")
+    return _PROTOCOLS[operation]
 
 
 def _range(dialect, name, bound, subpartitions=()):
@@ -145,13 +301,12 @@ def _request(dialect, operation, **overrides):
     strategy = overrides.pop("strategy", strategy)
     fields = _fields(dialect, operation)
     fields.update(overrides)
-    factory = getattr(PartitionRequest, f"for_{operation.value}")
-    return factory(strategy, **fields)
+    return _REQUEST_CLASSES[operation](strategy, **fields)
 
 
 def _answer(dialect, operation, **overrides):
     request = _request(dialect, operation, **overrides)
-    return getattr(dialect, f"suggest_partition_{operation.value}")(request)
+    return _method(dialect, operation)(request)
 
 
 def _sql(answer):
@@ -160,7 +315,7 @@ def _sql(answer):
 
 def _assert_invariants(answer):
     assert dataclasses.is_dataclass(answer)
-    assert not hasattr(answer, "reason")
+    assert "reason" not in {field.name for field in dataclasses.fields(answer)}
     if answer.state is SuggestionValueState.VALUED:
         assert answer.operations
         assert answer.is_actionable
@@ -179,15 +334,10 @@ def _assert_invariants(answer):
 def test_protocol_surface_and_structural_resolution_agree(dialect):
     """Read the suggestion surface from the dialect, never from a test-side list."""
     for operation in PartitionOperation:
-        method_name = f"suggest_partition_{operation.value}"
         offered = isinstance(dialect, _protocol(operation))
-        assert offered == callable(getattr(dialect, method_name, None)), operation
+        assert offered == callable(_method(dialect, operation)), operation
 
-        request = PartitionRequest(
-            operation=operation,
-            strategy=PartitionStrategy.RANGE,
-            requested=(),
-        )
+        request = _REQUEST_CLASSES[operation](PartitionStrategy.RANGE)
         resolution = _TableDeriver.partition_suggestion_outcome(dialect, request)
         assert resolution.implemented is offered, operation
         if offered:
@@ -200,7 +350,7 @@ def test_protocol_surface_and_structural_resolution_agree(dialect):
 @pytest.mark.parametrize("operation", list(PartitionOperation), ids=lambda item: item.value)
 def test_each_offered_operation_returns_its_own_frozen_value(dialect, operation):
     if not isinstance(dialect, _protocol(operation)):
-        assert not hasattr(dialect, f"suggest_partition_{operation.value}")
+        assert _method(dialect, operation) is None
         return
     answer = _answer(dialect, operation)
     assert type(answer) is _value_class(operation)
@@ -212,10 +362,10 @@ def test_each_offered_operation_returns_its_own_frozen_value(dialect, operation)
 @pytest.mark.parametrize("operation", list(PartitionOperation), ids=lambda item: item.value)
 def test_every_answer_covers_exactly_the_requested_properties(dialect, operation):
     if not isinstance(dialect, _protocol(operation)):
-        assert not hasattr(dialect, f"suggest_partition_{operation.value}")
+        assert _method(dialect, operation) is None
         return
     request = _request(dialect, operation)
-    answer = getattr(dialect, f"suggest_partition_{operation.value}")(request)
+    answer = _method(dialect, operation)(request)
     assert answer.reports_cover(request.requested)
     assert len(answer.property_reports) == len(set(request.requested))
     assert {report.name for report in answer.property_reports} == set(request.requested)
@@ -477,6 +627,8 @@ def test_retention_without_candidates_is_absent_and_never_drops_last(dialect):
         (PartitionOperation.COALESCE, "supports_coalesce_partition", {}),
         (PartitionOperation.REMOVE_PARTITIONING, "supports_remove_partitioning", {}),
         (PartitionOperation.EXCHANGE, "supports_exchange_partition", {}),
+        (PartitionOperation.DETACH, "supports_exchange_partition", {}),
+        (PartitionOperation.DETACH, "supports_drop_partition", {}),
         (
             PartitionOperation.EXCHANGE,
             "supports_exchange_partition_with_validation",
