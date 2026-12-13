@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import List, Tuple
 
+from ....expression import BaseExpression
 from ....expression.objects import Table
 from ....expression.statements.ddl_table import (
     ColumnPrimaryKeyConstraint,
@@ -475,7 +476,7 @@ class MySQLTableReshapeSuggestionMixin:
                         source_filter=(
                             request.split_rules[position]
                             if request.split_rules
-                            and hasattr(request.split_rules[position], "to_sql")
+                            and isinstance(request.split_rules[position], BaseExpression)
                             else None
                         ),
                         identity_policy=IdentityPolicy.PRESERVE,
@@ -496,7 +497,7 @@ class MySQLTableReshapeSuggestionMixin:
                         source_filter=(
                             request.merge_rules[position]
                             if request.merge_rules
-                            and hasattr(request.merge_rules[position], "to_sql")
+                            and isinstance(request.merge_rules[position], BaseExpression)
                             else None
                         ),
                         identity_policy=IdentityPolicy.PRESERVE,
