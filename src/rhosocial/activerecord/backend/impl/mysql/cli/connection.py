@@ -116,8 +116,8 @@ def resolve_connection_config_from_args(args):
     from rhosocial.activerecord.backend.named_connection.cli import parse_params
     from rhosocial.activerecord.backend.named_connection import NamedConnectionResolver
 
-    named_conn = getattr(args, "named_connection", None)
-    conn_params = getattr(args, "connection_params", [])
+    named_conn = args.named_connection
+    conn_params = args.connection_params
 
     if conn_params:
         conn_params = parse_params(conn_params)
@@ -131,8 +131,10 @@ def resolve_connection_config_from_args(args):
         return resolver.resolve({})
 
     # Fallback to explicit connection parameters
-    # SSL parameter mapping (simplified for CLI unification)
-    ssl_param = getattr(args, "ssl", None)
+    # SSL parameter mapping (simplified for CLI unification). The info command
+    # may build a namespace without the connection flags, so the mapping is
+    # read with its declared default.
+    ssl_param = vars(args).get("ssl")
     ssl_disabled = True if ssl_param == "disabled" else False
 
     return MySQLConnectionConfig(

@@ -183,7 +183,7 @@ class MySQLBackend(
             self._version = actual_version
             self._dialect = MySQLDialect(
                 actual_version,
-                sql_mode=getattr(self.config, "sql_mode", None),
+                sql_mode=self.config.sql_mode,
             )
             self._register_mysql_adapters()
             self.log(logging.INFO, f"Adapted to MySQL server version {actual_version}")
@@ -240,13 +240,13 @@ class MySQLBackend(
                     "database": self.config.database,
                     "user": self.config.username,
                     "password": self.config.password,
-                    "charset": getattr(self.config, "charset", "utf8mb4"),
-                    "autocommit": getattr(self.config, "autocommit", True),
-                    "use_unicode": getattr(self.config, "use_unicode", True),
-                    "raise_on_warnings": getattr(self.config, "raise_on_warnings", False),
-                    "get_warnings": getattr(self.config, "get_warnings", False),
-                    "connection_timeout": getattr(self.config, "connect_timeout", 10),
-                    "sql_mode": getattr(self.config, "sql_mode", "STRICT_TRANS_TABLES"),
+                    "charset": self.config.charset,
+                    "autocommit": self.config.autocommit,
+                    "use_unicode": self.config.use_unicode,
+                    "raise_on_warnings": self.config.raise_on_warnings,
+                    "get_warnings": self.config.get_warnings,
+                    "connection_timeout": self.config.connect_timeout,
+                    "sql_mode": self.config.sql_mode,
                 }
 
                 # Add SSL parameters. Certificate material is only forwarded when it
@@ -263,43 +263,26 @@ class MySQLBackend(
                 if self.config.ssl_verify_identity:
                     conn_params["ssl_verify_identity"] = self.config.ssl_verify_identity
 
-                # Add additional parameters if they exist in config
-                # Only include parameters that are supported by mysql.connector
-                additional_params = [
-                    "auth_plugin",
-                    "init_command",
-                    "connect_timeout",
-                    "read_timeout",
-                    "write_timeout",
-                    "use_pure",
-                    "get_warnings",
-                    "buffered",
-                    "raw",
-                    "compress",
-                    "allow_local_infile",
-                    "conn_attrs",
-                    "client_flags",
-                    "unix_socket",
-                    "ssl_disabled",
-                    "tls_versions",
-                    "tls_ciphersuites",
-                    # Note: pool_pre_ping is not supported by mysql.connector
-                ]
-
-                for param in additional_params:
-                    if hasattr(self.config, param):
-                        # Skip pool-related parameters as they're not supported by mysql.connector
-                        if param.startswith("pool_"):
-                            continue
-                        value = getattr(self.config, param)
-                        # Only add the parameter if it's not None
-                        if value is not None:
-                            conn_params[param] = value
+                # Forward the declared connector options mysql.connector
+                # understands. Pool parameters are not supported by the driver.
+                optional_params = {
+                    "auth_plugin": self.config.auth_plugin,
+                    "init_command": self.config.init_command,
+                    "use_pure": self.config.use_pure,
+                    "get_warnings": self.config.get_warnings,
+                    "ssl_disabled": self.config.ssl_disabled,
+                    "tls_versions": self.config.tls_versions,
+                    "tls_ciphersuites": self.config.tls_ciphersuites,
+                }
+                for param, value in optional_params.items():
+                    # Only add the parameter if it's not None
+                    if value is not None:
+                        conn_params[param] = value
 
                 self._connection = mysql.connector.connect(**conn_params)
 
                 # Set additional session settings if specified
-                init_command = getattr(self.config, "init_command", None)
+                init_command = self.config.init_command
                 if init_command:
                     cursor = self._connection.cursor()
                     cursor.execute(init_command)
@@ -602,7 +585,7 @@ class MySQLBackend(
         # Check if we're not in an active transaction
         if not self.in_transaction:
             # For MySQL, if autocommit is disabled, we need to commit explicitly
-            if not getattr(self.config, "autocommit", True):
+            if not self.config.autocommit:
                 try:
                     self._connection.commit()
                 except Exception as exc:

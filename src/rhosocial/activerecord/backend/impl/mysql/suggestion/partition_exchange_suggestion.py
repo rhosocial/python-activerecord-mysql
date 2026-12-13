@@ -24,8 +24,8 @@ class MySQLPartitionExchangeSuggestionMixin(MySQLPartitionSuggestionBase):
     """Exchange one partition with a standalone table."""
 
     def suggest_partition_exchange(self, request: PartitionRequest) -> PartitionExchangeSuggestion:
-        table = self._suggestion_table(request)
-        target = self._suggestion_table({"table": self._one_target(request.target)})
+        table = self._suggestion_table(request.table)
+        target = self._suggestion_table(self._one_target(request.target))
         if table is None or target is None:
             honoured = []
             reasons = {}

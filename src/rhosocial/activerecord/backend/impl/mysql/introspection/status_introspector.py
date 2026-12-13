@@ -552,7 +552,7 @@ class MySQLStatusIntrospector(MySQLStatusIntrospectorMixin, AbstractStatusIntros
             for var in variables:
                 if var.variable_name == "version":
                     return str(var.value)
-        version_tuple = getattr(self._backend, "_version", (8, 0, 0))
+        version_tuple = self._backend._version
         return ".".join(str(v) for v in version_tuple)
 
     def list_configuration(self, category: Optional[StatusCategory] = None) -> List[StatusItem]:
@@ -1172,7 +1172,7 @@ class AsyncMySQLStatusIntrospector(MySQLStatusIntrospectorMixin, AsyncAbstractSt
             for var in variables:
                 if var.variable_name == "version":
                     return str(var.value)
-        version_tuple = getattr(self._backend, "_version", (8, 0, 0))
+        version_tuple = self._backend._version
         return ".".join(str(v) for v in version_tuple)
 
     async def list_configuration(self, category: Optional[StatusCategory] = None) -> List[StatusItem]:

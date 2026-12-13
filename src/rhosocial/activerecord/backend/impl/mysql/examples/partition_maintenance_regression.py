@@ -29,7 +29,8 @@ import argparse
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import Any, Iterable, List, Optional, Sequence, Tuple
+from enum import Enum
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from rhosocial.activerecord.backend.expression import (
     Column,
@@ -53,6 +54,7 @@ from rhosocial.activerecord.backend.suggestion import (
     ConstraintKind,
     ConstraintShape,
     CreateTableRequest,
+    CreateTableSuggestion,
     DropTableRequest,
     GeneratedKeyPreference,
     GeneratedKeyRequest,
@@ -107,6 +109,43 @@ OPERATIONS: Tuple[Tuple[str, str, Optional[str]], ...] = (
     ),
     ("table_drop", "suggest_partition_table_drop", None),
 )
+
+#: operation -> the suggestion method it asks, as a direct read of the dialect.
+SUGGESTION_METHODS: Dict[str, Callable[[Any], Any]] = {
+    "build": lambda dialect: dialect.suggest_partition_build,
+    "add": lambda dialect: dialect.suggest_partition_add,
+    "split": lambda dialect: dialect.suggest_partition_split,
+    "merge": lambda dialect: dialect.suggest_partition_merge,
+    "exchange": lambda dialect: dialect.suggest_partition_exchange,
+    "truncate": lambda dialect: dialect.suggest_partition_truncate,
+    "analyze": lambda dialect: dialect.suggest_partition_analyze,
+    "check": lambda dialect: dialect.suggest_partition_check,
+    "optimize": lambda dialect: dialect.suggest_partition_optimize,
+    "rebuild": lambda dialect: dialect.suggest_partition_rebuild,
+    "repair": lambda dialect: dialect.suggest_partition_repair,
+    "coalesce": lambda dialect: dialect.suggest_partition_coalesce,
+    "retention": lambda dialect: dialect.suggest_partition_retention,
+    "drop": lambda dialect: dialect.suggest_partition_drop,
+    "remove_partitioning": lambda dialect: dialect.suggest_partition_remove_partitioning,
+    "table_drop": lambda dialect: dialect.suggest_partition_table_drop,
+}
+
+#: operation -> the capability probe it reads, when it has one.
+CAPABILITY_PROBES: Dict[str, Callable[[Any], bool]] = {
+    "add": lambda dialect: dialect.supports_add_partition,
+    "split": lambda dialect: dialect.supports_split_partition,
+    "merge": lambda dialect: dialect.supports_merge_partition,
+    "exchange": lambda dialect: dialect.supports_exchange_partition,
+    "truncate": lambda dialect: dialect.supports_truncate_partition,
+    "analyze": lambda dialect: dialect.supports_analyze_partition,
+    "check": lambda dialect: dialect.supports_check_partition,
+    "optimize": lambda dialect: dialect.supports_optimize_partition,
+    "rebuild": lambda dialect: dialect.supports_rebuild_partition,
+    "repair": lambda dialect: dialect.supports_repair_partition,
+    "coalesce": lambda dialect: dialect.supports_coalesce_partition,
+    "drop": lambda dialect: dialect.supports_drop_partition,
+    "remove_partitioning": lambda dialect: dialect.supports_remove_partitioning,
+}
 
 
 @dataclass
@@ -327,15 +366,20 @@ def _apply(backend, step: Step, answer: Any, schema: str, summary: Summary) -> N
 def _run(backend, dialect, steps: Iterable[Step], apply: bool, schema: str) -> Summary:
     summary = Summary()
     for step in steps:
-        method = getattr(dialect, step.method, None)
-        if method is None:
+        try:
+            method = SUGGESTION_METHODS[step.operation](dialect)
+        except AttributeError:
             summary.unimplemented += 1
             print(f"\n[{step.operation}] {step.method} -> structurally absent")
             continue
         capable = True
         if step.probe is not None:
-            probe = getattr(dialect, step.probe, None)
-            capable = bool(probe()) if probe is not None else False
+            try:
+                probe = CAPABILITY_PROBES[step.operation](dialect)
+            except AttributeError:
+                capable = False
+            else:
+                capable = bool(probe())
             print(f"\n[{step.operation}] probe {step.probe} -> {capable}")
         answer = method(step.request)
         state = _print_answer(step, answer)
@@ -361,7 +405,7 @@ def _run(backend, dialect, steps: Iterable[Step], apply: bool, schema: str) -> S
 
 def _words(items: Iterable[Any]) -> str:
     """Render a tuple of closed-vocabulary members as words."""
-    return ", ".join(str(getattr(item, "value", item)) for item in items)
+    return ", ".join(str(item.value if isinstance(item, Enum) else item) for item in items)
 
 
 def _print_step(position: int, step: Any) -> None:
@@ -396,13 +440,13 @@ def _print_plan(title: str, answer: Any) -> None:
             _print_step(position, step)
     else:
         print("    steps: <none -- the answer is the single table statement>")
-    generated = getattr(answer, "generated_key", None)
+    generated = answer.generated_key if isinstance(answer, CreateTableSuggestion) else None
     if generated is not None:
         print(
             f"    generated key: mechanism={generated.mechanism.value} "
             f"origin={generated.origin.value} action={generated.action.value}"
         )
-        sequence = getattr(generated, "sequence", None)
+        sequence = generated.sequence
         if sequence is not None:
             print(
                 f"      sequence plan: create={sequence.create} "
@@ -521,7 +565,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     dialect = backend.dialect
     schema = config.database or ""
     print(f"connected: {config.host}:{config.port} database={schema}")
-    print(f"dialect: {dialect.name} version={getattr(dialect, 'version', None)}")
+    print(f"dialect: {dialect.name} version={dialect.version}")
     print(f"mode: {'apply' if args.apply else 'dry run'}")
     print(f"table partitioning: {dialect.supports_table_partitioning()}")
 

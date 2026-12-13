@@ -187,11 +187,7 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
             partition_sql, partition_params = self.format_partition_definition_expression(partition)
             into_sql_parts.append(partition_sql)
             params.extend(partition_params)
-        partitions = getattr(
-            expr,
-            "partitions",
-            [expr.partition] if isinstance(expr.partition, str) else list(expr.partition),
-        )
+        partitions = expr.partitions
         partition_sql = ", ".join(self.format_identifier(name) for name in partitions)
         sql = (
             f"ALTER TABLE {table_sql} REORGANIZE PARTITION "

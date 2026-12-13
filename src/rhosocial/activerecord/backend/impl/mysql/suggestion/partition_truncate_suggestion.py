@@ -26,7 +26,7 @@ class MySQLPartitionTruncateSuggestionMixin(MySQLPartitionSuggestionBase):
     def suggest_partition_truncate(self, request: PartitionRequest):
         """Suggest ``ALTER TABLE ... TRUNCATE PARTITION`` for named partitions."""
         word = _word(request.strategy)
-        table = self._suggestion_table(request)
+        table = self._suggestion_table(request.table)
         honoured = []
         if table is not None:
             honoured.append(PartitionProperty.TABLE)
@@ -65,7 +65,7 @@ class MySQLPartitionTruncateSuggestionMixin(MySQLPartitionSuggestionBase):
                 honoured=honoured,
                 reasons={PartitionProperty.NAMES: "no partition names were supplied"},
             )
-        if not getattr(self, "supports_truncate_partition", lambda: True)():
+        if not self.supports_truncate_partition():
             reason = "this server does not support TRUNCATE PARTITION"
             return _refused(
                 request,

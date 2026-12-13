@@ -1,9 +1,16 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/routine.py
-from typing import TYPE_CHECKING, Tuple
+from typing import TYPE_CHECKING, Protocol, Tuple, runtime_checkable
 
 from rhosocial.activerecord.backend.expression.objects import RoutineObject
 
 from .object_kind import require_kind
+
+
+@runtime_checkable
+class _SQLRenderable(Protocol):
+    """A value that renders itself to SQL."""
+
+    def to_sql(self) -> Tuple[str, tuple]: ...
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.impl.mysql.expression.statements import (
@@ -145,7 +152,7 @@ class MySQLRoutineMixin:
         params = []
         arg_parts = []
         for arg in expr.args:
-            if hasattr(arg, "to_sql"):
+            if isinstance(arg, _SQLRenderable):
                 sql, p = arg.to_sql()
                 arg_parts.append(sql)
                 params.extend(p)

@@ -110,9 +110,7 @@ class MySQLIntrospectorMixin(IntrospectorMixin):
     @property
     def default_schema(self) -> str:
         """Return the MySQL database name from the backend config."""
-        if hasattr(self._backend, "config") and hasattr(self._backend.config, "database"):
-            return self._backend.config.database or ""
-        return ""
+        return self._backend.config.database or ""
 
     # ------------------------------------------------------------------ #
     # Parse methods — pure Python, no I/O

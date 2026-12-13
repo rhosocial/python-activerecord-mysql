@@ -18,7 +18,7 @@ class MySQLPartitionAttachSuggestionMixin(MySQLPartitionSuggestionBase):
     """Name add plus exchange as the alternative to native attach."""
 
     def suggest_partition_attach(self, request: PartitionRequest) -> PartitionAttachSuggestion:
-        honoured = (PartitionProperty.TABLE,) if self._suggestion_table(request) else ()
+        honoured = (PartitionProperty.TABLE,) if self._suggestion_table(request.table) else ()
         return _refused(
             request,
             PartitionAttachSuggestion,

@@ -25,7 +25,7 @@ class MySQLPartitionSubSplitSuggestionMixin(MySQLPartitionSuggestionBase):
     """Rewrite a parent partition definition with its new subpartitions."""
 
     def suggest_partition_sub_split(self, request: PartitionRequest) -> PartitionSubSplitSuggestion:
-        table = self._suggestion_table(request)
+        table = self._suggestion_table(request.table)
         if table is None:
             return _refused(
                 request,
@@ -46,7 +46,7 @@ class MySQLPartitionSubSplitSuggestionMixin(MySQLPartitionSuggestionBase):
                 },
             )
         source = request.source
-        into = self._suggestion_definitions(request, "target")
+        into = self._suggestion_definitions(request.target)
         if not source or not into:
             honoured = [PartitionProperty.TABLE]
             reasons = {}

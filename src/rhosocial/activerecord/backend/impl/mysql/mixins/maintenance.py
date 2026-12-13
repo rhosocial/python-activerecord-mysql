@@ -56,8 +56,7 @@ class MySQLMaintenanceMixin:
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
-        support_method = f"supports_{operation.lower()}_table"
-        if not hasattr(self, support_method) or not getattr(self, support_method)():
+        if not self.supports_analyze_table():
             raise UnsupportedFeatureError(self.name, f"{operation} TABLE")
 
         parts = ["ANALYZE TABLE"]
@@ -79,8 +78,7 @@ class MySQLMaintenanceMixin:
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
-        support_method = f"supports_{operation.lower()}_table"
-        if not hasattr(self, support_method) or not getattr(self, support_method)():
+        if not self.supports_optimize_table():
             raise UnsupportedFeatureError(self.name, f"{operation} TABLE")
 
         parts = ["OPTIMIZE TABLE"]
@@ -102,8 +100,7 @@ class MySQLMaintenanceMixin:
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
-        support_method = f"supports_{operation.lower()}_table"
-        if not hasattr(self, support_method) or not getattr(self, support_method)():
+        if not self.supports_check_table():
             raise UnsupportedFeatureError(self.name, f"{operation} TABLE")
 
         parts = ["CHECK TABLE"]
@@ -127,8 +124,7 @@ class MySQLMaintenanceMixin:
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
-        support_method = f"supports_{operation.lower()}_table"
-        if not hasattr(self, support_method) or not getattr(self, support_method)():
+        if not self.supports_checksum_table():
             raise UnsupportedFeatureError(self.name, f"{operation} TABLE")
 
         parts = ["CHECKSUM TABLE"]
@@ -152,8 +148,7 @@ class MySQLMaintenanceMixin:
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
-        support_method = f"supports_{operation.lower()}_table"
-        if not hasattr(self, support_method) or not getattr(self, support_method)():
+        if not self.supports_repair_table():
             raise UnsupportedFeatureError(self.name, f"{operation} TABLE")
 
         parts = ["REPAIR TABLE"]

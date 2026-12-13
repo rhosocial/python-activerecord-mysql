@@ -33,8 +33,8 @@ class MySQLShowMixin:
         from .functionality import MySQLShowFunctionality
 
         # Get server version for feature adaptation
-        version = getattr(self, "_version", None)
-        if version is None and hasattr(self, "get_server_version"):
+        version = self._version
+        if version is None:
             try:
                 version = self.get_server_version()
             except Exception:
@@ -62,7 +62,5 @@ class AsyncMySQLShowMixin:
         from .functionality import AsyncMySQLShowFunctionality
 
         # Get server version for feature adaptation
-        version = getattr(self, "_version", None)
-        if version is None and hasattr(self, "_version"):
-            version = self._version
+        version = self._version
         return AsyncMySQLShowFunctionality(self, version)

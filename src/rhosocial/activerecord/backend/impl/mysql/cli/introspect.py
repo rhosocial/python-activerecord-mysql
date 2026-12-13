@@ -16,7 +16,7 @@ import asyncio
 import sys
 from dataclasses import asdict, is_dataclass
 from enum import Enum
-from typing import Any, Dict
+from typing import Any, Dict, Protocol, runtime_checkable
 
 from rhosocial.activerecord.backend.impl.mysql.backend import MySQLBackend
 from rhosocial.activerecord.backend.impl.mysql.backend.async_backend import AsyncMySQLBackend
@@ -59,6 +59,31 @@ _TYPE_CAPABILITIES = {
 }
 
 INTROSPECT_TYPES = list(_TYPE_CAPABILITIES)
+
+#: The same table as direct reads: each switch is a declared attribute of the
+#: dialect, so it is read by name instead of resolved from a string.
+_TYPE_PROBES = {
+    "tables": lambda dialect: dialect.supports_table_introspection,
+    "views": lambda dialect: dialect.supports_view_introspection,
+    "columns": lambda dialect: dialect.supports_column_introspection,
+    "indexes": lambda dialect: dialect.supports_index_introspection,
+    "foreign-keys": lambda dialect: dialect.supports_foreign_key_introspection,
+    "triggers": lambda dialect: dialect.supports_trigger_introspection,
+    "routines": lambda dialect: dialect.supports_routine_introspection,
+    "constraints": lambda dialect: dialect.supports_constraint_introspection,
+    "table-options": lambda dialect: dialect.supports_table_options_introspection,
+    "partitions": lambda dialect: dialect.supports_partition_metadata_introspection,
+    "unused-indexes": lambda dialect: dialect.supports_unused_indexes_detection,
+    "table-stats": lambda dialect: dialect.supports_table_stats,
+    "runtime": lambda dialect: dialect.supports_runtime_stats,
+    "index-stats": lambda dialect: dialect.supports_index_stats,
+    "dependencies": lambda dialect: dialect.supports_object_dependencies,
+    "ddl": lambda dialect: dialect.supports_ddl_extraction,
+    "column-profiles": lambda dialect: dialect.supports_column_data_profile,
+    "value-samples": lambda dialect: dialect.supports_column_value_sample,
+    "join-coverage": lambda dialect: dialect.supports_join_coverage,
+    "database": lambda dialect: dialect.supports_database_info,
+}
 
 #: What the optional NAME positional means for each type.
 #:
@@ -118,6 +143,16 @@ _TYPE_OPTION_FLAGS = {
     attribute: flag
     for options in _TYPE_OPTIONS.values()
     for attribute, flag, _required in options
+}
+
+#: Direct reads of the option attributes ``_TYPE_OPTIONS`` names.
+_OPTION_VALUES = {
+    "column": lambda args: args.column,
+    "limit": lambda args: args.limit,
+    "left_table": lambda args: args.left_table,
+    "left_column": lambda args: args.left_column,
+    "right_table": lambda args: args.right_table,
+    "right_column": lambda args: args.right_column,
 }
 
 
@@ -279,7 +314,7 @@ def handle(args):
     _validate_name(args)
     _validate_options(args)
 
-    named_conn = getattr(args, "named_connection", None)
+    named_conn = args.named_connection
     if not named_conn and not args.database:
         print("Error: --database is required for introspection", file=sys.stderr)
         sys.exit(1)
@@ -299,11 +334,18 @@ def handle(args):
 # ---------------------------------------------------------------------------
 
 
+@runtime_checkable
+class _ModelDumpable(Protocol):
+    """A value that serializes itself, the way a Pydantic model does."""
+
+    def model_dump(self, **kwargs: Any) -> Any: ...
+
+
 def _serialize_for_output(obj: Any) -> Any:
     """Serialize object for JSON output, handling non-serializable types."""
     if obj is None:
         return None
-    if hasattr(obj, "model_dump"):
+    if isinstance(obj, _ModelDumpable):
         try:
             result = obj.model_dump(mode="json")
             return _serialize_for_output(result)
@@ -368,7 +410,7 @@ def _validate_options(args) -> None:
     missing = [
         flag
         for attribute, flag, required in options
-        if required and not getattr(args, attribute, None)
+        if required and not _OPTION_VALUES[attribute](args)
     ]
     if missing:
         print(
@@ -381,7 +423,7 @@ def _validate_options(args) -> None:
     for attribute, flag in _TYPE_OPTION_FLAGS.items():
         if attribute in accepted:
             continue
-        if getattr(args, attribute, None) not in (None, ""):
+        if _OPTION_VALUES[attribute](args) not in (None, ""):
             print(
                 f"Error: '{args.type}' introspection takes no {flag}",
                 file=sys.stderr,
@@ -397,13 +439,19 @@ def _require_capability(args, backend) -> None:
     stub standing in for the backend (the offline CLI tests) may carry no
     dialect at all; a real one always does.
     """
-    switch = _TYPE_CAPABILITIES.get(args.type)
-    if switch is None:
+    if args.type not in _TYPE_CAPABILITIES:
         return
-    dialect = getattr(backend, "dialect", None)
+    probe = _TYPE_PROBES[args.type]
+    try:
+        dialect = backend.dialect
+    except AttributeError:
+        return
     if dialect is None:
         return
-    supported = getattr(dialect, switch, None)
+    try:
+        supported = probe(dialect)
+    except AttributeError:
+        return
     if supported is None or supported():
         return
     print(
@@ -440,7 +488,7 @@ def _value_sample_arguments(args) -> Dict[str, int]:
     number the signature already owns -- and a place no test could keep in
     step with it.
     """
-    limit = getattr(args, "limit", None)
+    limit = args.limit
     return {} if limit is None else {"limit": limit}
 
 

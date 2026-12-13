@@ -390,15 +390,15 @@ class MySQLTableReshapeSuggestionMixin:
             key: Tuple[str, ...] = ()
             if declaration is not None:
                 for column in declaration.columns:
-                    for constraint in getattr(column, "constraints", ()):
-                        if isinstance(getattr(constraint, "branch", None), ColumnPrimaryKeyConstraint):
+                    for constraint in column.constraints:
+                        if isinstance(constraint.branch, ColumnPrimaryKeyConstraint):
                             key = (column.name,)
                             break
                     if key:
                         break
                 if not key:
                     for constraint in declaration.table_constraints:
-                        branch = getattr(constraint, "branch", None)
+                        branch = constraint.branch
                         if isinstance(branch, TablePrimaryKeyConstraint):
                             key = tuple(branch.columns)
                             break

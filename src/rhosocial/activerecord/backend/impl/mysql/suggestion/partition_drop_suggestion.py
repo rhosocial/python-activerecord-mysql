@@ -27,7 +27,7 @@ class MySQLPartitionDropSuggestionMixin(MySQLPartitionSuggestionBase):
     def suggest_partition_drop(self, request: PartitionRequest):
         """Suggest ``ALTER TABLE ... DROP PARTITION`` for named partitions."""
         word = _word(request.strategy)
-        table = self._suggestion_table(request)
+        table = self._suggestion_table(request.table)
         honoured = []
         if table is not None:
             honoured.append(PartitionProperty.TABLE)
@@ -66,7 +66,7 @@ class MySQLPartitionDropSuggestionMixin(MySQLPartitionSuggestionBase):
                 honoured=honoured,
                 reasons={PartitionProperty.NAMES: "no partition names were supplied"},
             )
-        if not getattr(self, "supports_drop_partition", lambda: True)():
+        if not self.supports_drop_partition():
             reason = "this server does not support DROP PARTITION"
             return _refused(
                 request,

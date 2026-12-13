@@ -25,7 +25,7 @@ class MySQLPartitionSubMergeSuggestionMixin(MySQLPartitionSuggestionBase):
     """Merge parent definitions carrying their consolidated subpartitions."""
 
     def suggest_partition_sub_merge(self, request: PartitionRequest) -> PartitionSubMergeSuggestion:
-        table = self._suggestion_table(request)
+        table = self._suggestion_table(request.table)
         if table is None:
             return _refused(
                 request,
@@ -46,7 +46,7 @@ class MySQLPartitionSubMergeSuggestionMixin(MySQLPartitionSuggestionBase):
                 },
             )
         names = self._partition_names(request)
-        into = self._suggestion_definitions(request, "target")
+        into = self._suggestion_definitions(request.target)
         if not names or len(names) < 2 or not into:
             honoured = [PartitionProperty.TABLE]
             reasons = {}

@@ -25,7 +25,7 @@ class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
     """Split a RANGE/LIST partition with ``REORGANIZE PARTITION``."""
 
     def suggest_partition_split(self, request: PartitionRequest) -> PartitionSplitSuggestion:
-        table = self._suggestion_table(request)
+        table = self._suggestion_table(request.table)
         if table is None:
             reason = "no target table was named in the request"
             return _refused(
@@ -52,7 +52,7 @@ class MySQLPartitionSplitSuggestionMixin(MySQLPartitionSuggestionBase):
                 },
             )
         source = request.source
-        into = self._suggestion_definitions(request, "target")
+        into = self._suggestion_definitions(request.target)
         if not source or not into:
             honoured = [PartitionProperty.TABLE]
             reasons = {}

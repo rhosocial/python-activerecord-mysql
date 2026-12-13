@@ -31,7 +31,7 @@ class MySQLConcurrencyMixin:
 
             if row:
                 max_connections = int(row["Value"])
-                pool_size = getattr(self.config, "pool_size", 5) or 5
+                pool_size = self.config.pool_size or 5
                 limit = min(max_connections, pool_size)
                 self._concurrency_hint = ConcurrencyHint(
                     max_concurrency=limit,
@@ -75,7 +75,7 @@ class AsyncMySQLConcurrencyMixin:
 
             if row:
                 max_connections = int(row["Value"])
-                pool_size = getattr(self.config, "pool_size", 5) or 5
+                pool_size = self.config.pool_size or 5
                 limit = min(max_connections, pool_size)
                 self._concurrency_hint = ConcurrencyHint(
                     max_concurrency=limit,

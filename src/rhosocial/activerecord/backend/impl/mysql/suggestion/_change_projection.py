@@ -62,15 +62,16 @@ def fingerprint(value: Any) -> Any:
             isinstance(pair, (tuple, list)) and len(pair) == 2 for pair in pairs
         ):
             return ("params", tuple(sorted((str(k), fingerprint(v)) for k, v in pairs)))
-    getter = getattr(value, "get_params", None)
-    if callable(getter):
+    if isinstance(value, BaseExpression):
         try:
-            return (
-                "params",
-                tuple(sorted((str(k), fingerprint(v)) for k, v in dict(getter()).items())),
-            )
+            params = dict(value.get_params())
         except Exception:  # pragma: no cover - a node with a broken get_params
             pass
+        else:
+            return (
+                "params",
+                tuple(sorted((str(k), fingerprint(v)) for k, v in params.items())),
+            )
     if isinstance(value, (list, set, frozenset, tuple)):
         return tuple(fingerprint(item) for item in value)
     if isinstance(value, dict):
@@ -87,10 +88,9 @@ def _params(value: Any) -> Optional[Dict[str, Any]]:
         ):
             return {str(key): item for key, item in pairs}
         return None
-    getter = getattr(value, "get_params", None)
-    if callable(getter):
+    if isinstance(value, BaseExpression):
         try:
-            return dict(getter())
+            return dict(value.get_params())
         except Exception:  # pragma: no cover - a node with a broken get_params
             return None
     return None

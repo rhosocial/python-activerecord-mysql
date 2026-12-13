@@ -15,15 +15,15 @@ own decision logic plus its dedicated imports.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import Any, List, Optional, Protocol, runtime_checkable
 
 from ....expression import Column
 from ....expression.bases import BaseExpression
 from ....expression.objects import Table
 from ....expression.statements import PartitionDefinitionExpression
+from ....expression.statements.ddl_partition import PartitionClause
 from ....suggestion.definitions import (
     PartitionOperation,
     PartitionProperty,
@@ -37,8 +37,12 @@ from ..expression.query_parts.partition import (
     MySQLSubpartitionStrategy,
 )
 
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+
+@runtime_checkable
+class _CarriesValue(Protocol):
+    """An expression whose SQL meaning is one Python value."""
+
+    value: Any
 
 __all__ = [
     "MySQLPartitionSuggestionBase",
@@ -60,7 +64,9 @@ def _upper_bound_value(definition: "PartitionDefinitionExpression") -> Any:
     first = definition.less_than[0]
     if isinstance(first, MySQLPartitionMaxValue):
         return _MAXVALUE
-    return getattr(first, "value", first)
+    if isinstance(first, _CarriesValue):
+        return first.value
+    return first
 
 
 def _comparable(value: Any) -> Any:
@@ -117,27 +123,20 @@ _ALL_STRATEGIES = _RANGE | _LIST | _HASH | _KEY
 _SUBPARTITION_STRATEGIES = frozenset(member.value for member in MySQLSubpartitionStrategy)
 
 
-def _get(plan: Any, name: str, default: Any = None) -> Any:
-    """Read one field from a mapping-shaped or attribute-shaped plan."""
-    if plan is None:
-        return default
-    if isinstance(plan, Mapping):
-        return plan.get(name, default)
-    return getattr(plan, name, default)
-
-
-def _word(strategy: "PartitionByClause") -> str:
+def _word(strategy: Any) -> str:
     """Normalise a strategy (clause node, ``PartitionStrategy`` member or word).
 
-    ``.method`` (what the formatters read). A ``PartitionStrategy`` member
-    instead carries ``.value``; accepting the member and the word it spells
-    keeps an artifact round-tripping without carrying an enum object.
+    A clause node carries ``.method`` (what the formatters read), and a
+    ``PartitionStrategy`` member carries ``.value``; accepting the member and
+    the word it spells keeps an artifact round-tripping without carrying an
+    enum object.
     """
-    value = getattr(strategy, "word", None)
-    if value is None:
-        value = getattr(strategy, "method", None)
-    if value is None:
-        value = getattr(strategy, "value", strategy)
+    if isinstance(strategy, PartitionStrategy):
+        value: Any = strategy.value
+    elif isinstance(strategy, PartitionClause):
+        value = strategy.method
+    else:
+        value = strategy
     return str(value).strip().upper()
 
 
@@ -189,8 +188,7 @@ class MySQLPartitionSuggestionBase:
     in its own module and returns that operation's core value class.
     """
 
-    def _suggestion_table(self, plan: Any) -> Optional[Table]:
-        target = _get(plan, "table")
+    def _suggestion_table(self, target: Any) -> Optional[Table]:
         if isinstance(target, Table):
             return target
         if isinstance(target, str) and target.strip():
@@ -214,9 +212,8 @@ class MySQLPartitionSuggestionBase:
         return value
 
     def _suggestion_definitions(
-        self, plan: Any, name: str = "definitions"
+        self, raw: Any
     ) -> Optional[List[PartitionDefinitionExpression]]:
-        raw = _get(plan, name)
         if raw is None:
             return None
         values = list(raw)
@@ -226,8 +223,7 @@ class MySQLPartitionSuggestionBase:
             return None
         return values
 
-    def _suggestion_keys(self, plan: Any) -> Optional[List[BaseExpression]]:
-        raw = _get(plan, "keys")
+    def _suggestion_keys(self, raw: Any) -> Optional[List[BaseExpression]]:
         if raw is None:
             return None
         keys: List[BaseExpression] = []
@@ -251,7 +247,7 @@ def _named_partition_suggestion(
     alternatives=None,
 ):
     """Answer the shared ``ALTER TABLE ... <label> PARTITION`` request shape."""
-    table = dialect._suggestion_table(request)
+    table = dialect._suggestion_table(request.table)
     if table is None:
         reason = "no target table was named in the request"
         return _refused(

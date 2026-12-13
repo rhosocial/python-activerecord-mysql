@@ -42,11 +42,11 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
 
     def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
         word = _word(request.strategy)
-        definitions = self._suggestion_definitions(request)
+        definitions = self._suggestion_definitions(request.definitions)
         if word in _RANGE | _LIST and (
             self.supports_range_table_partitioning() or self.supports_list_table_partitioning()
         ):
-            keys = self._suggestion_keys(request)
+            keys = self._suggestion_keys(request.keys)
             honoured = [PartitionProperty.STRATEGY]
             reasons = {}
             if keys:
@@ -105,7 +105,7 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
                 honoured=(PartitionProperty.STRATEGY,),
                 reasons={PartitionProperty.COUNT: reason},
             )
-        keys = self._suggestion_keys(request)
+        keys = self._suggestion_keys(request.keys)
         if word in _HASH and not keys:
             reason = "HASH needs at least one key column"
             return _refused(
@@ -142,7 +142,7 @@ class MySQLPartitionBuildSuggestionMixin(MySQLPartitionSuggestionBase):
         word = _word(subpartition.strategy)
         if word not in _SUBPARTITION_STRATEGIES:
             return f"{word or 'the given'} is not a MySQL subpartition strategy"
-        keys = self._suggestion_keys(subpartition)
+        keys = self._suggestion_keys(subpartition.keys)
         if not keys:
             return "SUBPARTITION BY HASH/KEY needs at least one usable key column"
         count = subpartition.count

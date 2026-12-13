@@ -43,6 +43,10 @@ class MySQLConnectionConfig(
     # MySQL-specific connection options
     autocommit: bool = True
     init_command: Optional[str] = "SET sql_mode='STRICT_TRANS_TABLES'"
+    # Connector options that have no generic counterpart.
+    connect_timeout: Optional[int] = 10
+    use_unicode: bool = True
+    sql_mode: Optional[str] = "STRICT_TRANS_TABLES"
     # connect_timeout: int = 10
     # Not all versions of mysql-connector-python support these parameters.
     # read_timeout: int = 30
@@ -67,9 +71,12 @@ class MySQLConnectionConfig(
                 it would leave the caller believing a weaker or different TLS
                 policy is in effect.
         """
-        for field, hint in UNSUPPORTED_SSL_FIELDS.items():
-            if getattr(self, field, None):
-                raise ValueError(f"{field} is not supported by the MySQL backend. {hint}")
+        if self.ssl_mode:
+            hint = UNSUPPORTED_SSL_FIELDS["ssl_mode"]
+            raise ValueError(f"ssl_mode is not supported by the MySQL backend. {hint}")
+        if self.ssl_ciphers:
+            hint = UNSUPPORTED_SSL_FIELDS["ssl_ciphers"]
+            raise ValueError(f"ssl_ciphers is not supported by the MySQL backend. {hint}")
         return True
 
     def to_dict(self) -> Dict[str, Any]:

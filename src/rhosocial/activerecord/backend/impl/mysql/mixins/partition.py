@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/partition.py
-from typing import Any, List, Optional, Sequence, Tuple, TYPE_CHECKING
+from typing import Any, List, Optional, Sequence, Tuple, Union, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
@@ -534,7 +534,7 @@ class MySQLPartitionMixin:
         return sql, tuple(params)
 
     def format_subpartition_definition_expression(
-        self, expr: "SubpartitionDefinitionExpression"
+        self, expr: "Union[SubpartitionDefinitionExpression, PartitionDefinitionExpression]"
     ) -> Tuple[str, tuple]:
         """Format a single ``SUBPARTITION name ...`` clause.
 
@@ -548,11 +548,19 @@ class MySQLPartitionMixin:
         Raises:
             ValueError: if the definition name is empty.
         """
+        from rhosocial.activerecord.backend.expression.statements import (
+            PartitionDefinitionExpression,
+        )
+
         if not expr.name or not expr.name.strip():
             raise ValueError("subpartition name must not be empty")
         parts = ["SUBPARTITION", self.format_identifier(expr.name)]
         params: List[Any] = []
-        partition_options = getattr(expr, "options", None)
+        # Only a partition definition declares storage options; a plain
+        # subpartition definition carries none.
+        partition_options = (
+            expr.options if isinstance(expr, PartitionDefinitionExpression) else None
+        )
         if partition_options is not None:
             options_sql, options_params = self.format_partition_options_expression(
                 partition_options

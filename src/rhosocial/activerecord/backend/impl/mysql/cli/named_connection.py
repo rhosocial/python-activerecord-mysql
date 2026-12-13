@@ -29,8 +29,11 @@ def handle(args):
 
     from .output import create_provider
 
-    output_fmt = getattr(args, "output", "table")
-    ascii_borders = getattr(args, "rich_ascii", False)
+    # The named-connection subcommand has no output options of its own; it
+    # reads them from the shared namespace with their declared defaults.
+    namespace = vars(args)
+    output_fmt = namespace.get("output", "table")
+    ascii_borders = namespace.get("rich_ascii", False)
     provider = create_provider(output_fmt, ascii_borders=ascii_borders)
 
     def named_connection_resolver_factory(name):

@@ -21,7 +21,7 @@ class MySQLPartitionRemovePartitioningSuggestionMixin(MySQLPartitionSuggestionBa
     def suggest_partition_remove_partitioning(
         self, request: PartitionRequest
     ) -> PartitionRemovePartitioningSuggestion:
-        table = self._suggestion_table(request)
+        table = self._suggestion_table(request.table)
         if table is None:
             return _refused(
                 request,

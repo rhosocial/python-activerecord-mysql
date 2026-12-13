@@ -30,8 +30,8 @@ class MySQLPartitionDetachSuggestionMixin(MySQLPartitionSuggestionBase):
     def suggest_partition_detach(self, request: PartitionRequest):
         """Suggest the EXCHANGE-then-DROP chain for a partition detach."""
         word = _word(request.strategy)
-        table = self._suggestion_table(request)
-        target = self._suggestion_table({"table": self._one_target(request.target)})
+        table = self._suggestion_table(request.table)
+        target = self._suggestion_table(self._one_target(request.target))
         honoured = []
         if table is not None:
             honoured.append(PartitionProperty.TABLE)
@@ -71,7 +71,7 @@ class MySQLPartitionDetachSuggestionMixin(MySQLPartitionSuggestionBase):
                 honoured=honoured,
                 reasons={PartitionProperty.NAMES: "no partition names were supplied"},
             )
-        if not getattr(self, "supports_exchange_partition", lambda: True)():
+        if not self.supports_exchange_partition():
             reason = "this server does not support EXCHANGE PARTITION"
             return _refused(
                 request,

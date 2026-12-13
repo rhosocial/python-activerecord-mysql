@@ -39,7 +39,7 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
     def suggest_partition_retention(
         self, request: PartitionRequest
     ) -> PartitionRetentionSuggestion:
-        table = self._suggestion_table(request)
+        table = self._suggestion_table(request.table)
         word = _word(request.strategy)
         if (
             table is None
@@ -64,7 +64,7 @@ class MySQLPartitionRetentionSuggestionMixin(MySQLPartitionSuggestionBase):
                 honoured=honoured,
                 reasons=reasons,
             )
-        definitions = self._suggestion_definitions(request)
+        definitions = self._suggestion_definitions(request.definitions)
         cutoff = request.cutoff
         if not definitions or cutoff is None:
             honoured = [PartitionProperty.STRATEGY, PartitionProperty.TABLE]

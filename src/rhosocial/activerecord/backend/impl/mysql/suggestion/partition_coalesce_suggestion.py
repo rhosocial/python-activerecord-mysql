@@ -25,7 +25,7 @@ class MySQLPartitionCoalesceSuggestionMixin(MySQLPartitionSuggestionBase):
     """Shrink a HASH/KEY table by a positive partition count."""
 
     def suggest_partition_coalesce(self, request: PartitionRequest) -> PartitionCoalesceSuggestion:
-        table = self._suggestion_table(request)
+        table = self._suggestion_table(request.table)
         if table is None:
             return _refused(
                 request,

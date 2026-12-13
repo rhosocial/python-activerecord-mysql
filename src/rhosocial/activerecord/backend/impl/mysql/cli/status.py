@@ -7,7 +7,7 @@ import json
 import sys
 from dataclasses import asdict, is_dataclass
 from enum import Enum
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 from rhosocial.activerecord.backend.impl.mysql.backend import MySQLBackend
 from rhosocial.activerecord.backend.impl.mysql.backend.async_backend import AsyncMySQLBackend
@@ -91,7 +91,7 @@ def handle(args):
     """Handle the status subcommand."""
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
 
-    named_conn = getattr(args, "named_connection", None)
+    named_conn = args.named_connection
     if not named_conn and not args.database:
         print("Error: --database is required for status", file=sys.stderr)
         sys.exit(1)
@@ -111,11 +111,18 @@ def handle(args):
 # ---------------------------------------------------------------------------
 
 
+@runtime_checkable
+class _ModelDumpable(Protocol):
+    """A value that serializes itself, the way a Pydantic model does."""
+
+    def model_dump(self, **kwargs: Any) -> Any: ...
+
+
 def _serialize_for_output(obj: Any) -> Any:
     """Serialize object for JSON output, handling non-serializable types."""
     if obj is None:
         return None
-    if hasattr(obj, "model_dump"):
+    if isinstance(obj, _ModelDumpable):
         try:
             result = obj.model_dump(mode="json")
             return _serialize_for_output(result)
@@ -281,7 +288,7 @@ def _display_status_rich(status, verbose: int = 0):
     console.print(f"[bold]Vendor:[/bold] {status.server_vendor}")
 
     # Session info
-    if hasattr(status, "session") and status.session:
+    if status.session:
         session = status.session
         console.print()
         console.print("[bold green]Session[/bold green]")
@@ -303,7 +310,7 @@ def _display_status_rich(status, verbose: int = 0):
             console.print(f"  [bold]Auth Method:[/bold] {auth_method}")
 
     # Connection info
-    if hasattr(status, "connections") and status.connections:
+    if status.connections:
         conn = status.connections
         if conn.active_count is not None:
             console.print(f"[bold]Active Connections:[/bold] {conn.active_count}")

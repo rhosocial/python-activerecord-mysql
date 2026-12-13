@@ -8,11 +8,17 @@ that renders them stays in the mixins. The version windows it reads remain in
 a cycle through the mixin package at import time.
 """
 
+from typing import Any, Dict, Optional
+
 from rhosocial.activerecord.backend.suggestion.definitions import FunctionSuggestion
 
 
 class MySQLFunctionSuggestionMixin:
     """The function catalogue and the per-function version gate behind it."""
+
+    #: Version windows, overridable by the composed dialect mixin; filled
+    #: from the mixin package on first use so this module closes no cycle.
+    _MYSQL_FUNCTION_VERSIONS: Optional[Dict[str, Any]] = None
 
     def suggest_functions(self) -> "FunctionSuggestion":
         """Return the SQL function catalogue this dialect renders."""
@@ -42,7 +48,7 @@ class MySQLFunctionSuggestionMixin:
             if self._is_mysql_function_supported(func_name):
                 supported.add(func_name)
 
-        mysql_funcs = getattr(mysql_functions, "__all__", [])
+        mysql_funcs = mysql_functions.__all__
         for func_name in mysql_funcs:
             if func_name not in supported and self._is_mysql_function_supported(func_name):
                 supported.add(func_name)
@@ -57,7 +63,7 @@ class MySQLFunctionSuggestionMixin:
         server, and a version-bounded one is not claimed until a version is
         known. ``suggest_functions()`` reports the result as-is.
         """
-        table = getattr(self, "_MYSQL_FUNCTION_VERSIONS", None)
+        table = self._MYSQL_FUNCTION_VERSIONS
         if table is None:
             from ..mixins.function import MYSQL_FUNCTION_VERSIONS as table
 

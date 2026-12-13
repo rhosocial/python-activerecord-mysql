@@ -27,10 +27,10 @@ class MySQLExplainMixin:
     #: The format words MySQL's grammar accepts, mapped to their switch. A word
     #: absent here (XML, YAML, DOT, ...) is not a spelling this server parses.
     _EXPLAIN_FORMAT_PROBES = {
-        "TEXT": "supports_explain_format_text",
-        "JSON": "supports_explain_format_json",
-        "TREE": "supports_explain_format_tree",
-        "TRADITIONAL": "supports_explain_format_traditional",
+        "TEXT": lambda self: self.supports_explain_format_text(),
+        "JSON": lambda self: self.supports_explain_format_json(),
+        "TREE": lambda self: self.supports_explain_format_tree(),
+        "TRADITIONAL": lambda self: self.supports_explain_format_traditional(),
     }
 
     def supports_explain_analyze(self) -> bool:
@@ -136,7 +136,7 @@ class MySQLExplainMixin:
                     raise UnsupportedFeatureError(self.name, "EXPLAIN ANALYZE FORMAT=TRADITIONAL")
                 else:
                     probe = self._EXPLAIN_FORMAT_PROBES.get(fmt_name.upper())
-                    if probe is None or not getattr(self, probe)():
+                    if probe is None or not probe(self):
                         raise UnsupportedFeatureError(self.name, f"EXPLAIN FORMAT={fmt_name.upper()}")
                     parts.append(f"FORMAT={fmt_name.upper()}")
             elif options.type is not None and options.type == ExplainType.QUERY_PLAN:

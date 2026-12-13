@@ -413,7 +413,7 @@ class MySQLCharsetCollationMixin:
         # Read the private attribute: the public ``version`` property raises
         # ``DialectNotAdaptedException`` when no version was supplied, but
         # validation only needs the version *if* it is known.
-        return getattr(self, "_version", None)
+        return self._version
 
     # --- expression-level COLLATE ---------------------------------------
     def supports_collate_expression(self) -> bool:

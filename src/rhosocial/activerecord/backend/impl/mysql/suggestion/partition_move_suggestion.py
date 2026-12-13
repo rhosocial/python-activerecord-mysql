@@ -18,7 +18,7 @@ class MySQLPartitionMoveSuggestionMixin(MySQLPartitionSuggestionBase):
     """Offer ``REBUILD PARTITION`` in place of a native move statement."""
 
     def suggest_partition_move(self, request: PartitionRequest) -> PartitionMoveSuggestion:
-        honoured = (PartitionProperty.TABLE,) if self._suggestion_table(request) else ()
+        honoured = (PartitionProperty.TABLE,) if self._suggestion_table(request.table) else ()
         return _refused(
             request,
             PartitionMoveSuggestion,

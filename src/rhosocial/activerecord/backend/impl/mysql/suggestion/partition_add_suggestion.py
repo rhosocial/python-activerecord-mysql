@@ -29,7 +29,7 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
     """Append a RANGE/LIST partition or reorganize one into replacements."""
 
     def suggest_partition_add(self, request: PartitionRequest) -> PartitionAddSuggestion:
-        table = self._suggestion_table(request)
+        table = self._suggestion_table(request.table)
         if table is None:
             reason = "no target table was named in the request"
             return _refused(
@@ -59,7 +59,7 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
                 },
             )
         source = request.source
-        into = self._suggestion_definitions(request, "target")
+        into = self._suggestion_definitions(request.target)
         if source is not None and into:
             if not self.supports_reorganize_partition():
                 return _refused(
@@ -83,7 +83,7 @@ class MySQLPartitionAddSuggestionMixin(MySQLPartitionSuggestionBase):
                     PartitionProperty.TARGET,
                 ),
             )
-        definitions = self._suggestion_definitions(request)
+        definitions = self._suggestion_definitions(request.definitions)
         if not definitions:
             return _refused(
                 request,

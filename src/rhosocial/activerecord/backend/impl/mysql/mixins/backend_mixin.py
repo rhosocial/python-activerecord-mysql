@@ -1,6 +1,6 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/backend_mixin.py
 import logging
-from typing import Dict, List, Tuple
+from typing import Dict, List, Protocol, Tuple, runtime_checkable
 
 from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
@@ -8,6 +8,13 @@ from ..suggestion.data_adapter_suggestion import MySQLDataAdapterSuggestionMixin
 from ..suggestion.specific_data_adapter_suggestion import (
     MySQLSpecificDataAdapterSuggestionMixin,
 )
+
+
+@runtime_checkable
+class _HasErrno(Protocol):
+    """An exception carrying a driver error number."""
+
+    errno: int
 
 
 class MySQLBackendMixin(
@@ -86,7 +93,7 @@ class MySQLBackendMixin(
         if self._dialect is None:
             self._dialect = MySQLDialect(
                 self._version,
-                sql_mode=getattr(self.config, "sql_mode", None),
+                sql_mode=self.config.sql_mode,
             )
         return self._dialect
 
@@ -104,7 +111,7 @@ class MySQLBackendMixin(
 
     def requires_manual_commit(self) -> bool:
         """Check if manual commit is required for this database."""
-        return not getattr(self.config, "autocommit", True)
+        return not self.config.autocommit
 
     def _check_returning_compatibility(self, _returning_clause):
         """Check if RETURNING clause is compatible with this MySQL version."""
@@ -144,7 +151,7 @@ class MySQLBackendMixin(
 
     def _is_connection_error(self, error: Exception) -> bool:
         """Check if an error indicates a connection loss."""
-        if hasattr(error, "errno"):
+        if isinstance(error, _HasErrno):
             if error.errno in self.CONNECTION_ERROR_CODES:
                 return True
 
@@ -191,7 +198,7 @@ class MySQLBackendMixin(
             raise error
 
         error_msg = str(error)
-        errno = getattr(error, "errno", None)
+        errno = error.errno if isinstance(error, _HasErrno) else None
         backend = "mysql"
 
         # Deadlock and lock-wait signatures take precedence over the driver
