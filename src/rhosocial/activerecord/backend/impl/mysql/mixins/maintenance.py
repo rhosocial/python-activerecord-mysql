@@ -44,6 +44,25 @@ class MySQLMaintenanceMixin:
     def supports_repair_table(self) -> bool:
         return True
 
+    def _supports_operation(self, operation: str) -> bool:
+        """Whether this dialect has a support gate for a maintenance keyword.
+
+        The gate is keyed on the node's own ``operation``: a keyword with no
+        probe is unsupported rather than rendered as the statement whose
+        formatter happened to receive it.
+        """
+        if operation == "ANALYZE":
+            return self.supports_analyze_table()
+        if operation == "CHECK":
+            return self.supports_check_table()
+        if operation == "CHECKSUM":
+            return self.supports_checksum_table()
+        if operation == "OPTIMIZE":
+            return self.supports_optimize_table()
+        if operation == "REPAIR":
+            return self.supports_repair_table()
+        return False
+
     def format_mysql_analyze_table_statement(
         self,
         expr: "MySQLAnalyzeTableStatement",
@@ -56,7 +75,7 @@ class MySQLMaintenanceMixin:
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
-        if not self.supports_analyze_table():
+        if not self._supports_operation(operation):
             raise UnsupportedFeatureError(self.name, f"{operation} TABLE")
 
         parts = ["ANALYZE TABLE"]
@@ -78,7 +97,7 @@ class MySQLMaintenanceMixin:
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
-        if not self.supports_optimize_table():
+        if not self._supports_operation(operation):
             raise UnsupportedFeatureError(self.name, f"{operation} TABLE")
 
         parts = ["OPTIMIZE TABLE"]
@@ -100,7 +119,7 @@ class MySQLMaintenanceMixin:
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
-        if not self.supports_check_table():
+        if not self._supports_operation(operation):
             raise UnsupportedFeatureError(self.name, f"{operation} TABLE")
 
         parts = ["CHECK TABLE"]
@@ -124,7 +143,7 @@ class MySQLMaintenanceMixin:
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
-        if not self.supports_checksum_table():
+        if not self._supports_operation(operation):
             raise UnsupportedFeatureError(self.name, f"{operation} TABLE")
 
         parts = ["CHECKSUM TABLE"]
@@ -148,7 +167,7 @@ class MySQLMaintenanceMixin:
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
-        if not self.supports_repair_table():
+        if not self._supports_operation(operation):
             raise UnsupportedFeatureError(self.name, f"{operation} TABLE")
 
         parts = ["REPAIR TABLE"]

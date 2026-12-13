@@ -156,6 +156,19 @@ _OPTION_VALUES = {
 }
 
 
+def _option_value(args, attribute: str):
+    """Read one option, or None when the namespace does not carry it.
+
+    The handler is also driven with hand-built namespaces (the offline CLI
+    tests), which carry only the flags a case is about; an absent flag is
+    "not given" rather than an error.
+    """
+    try:
+        return _OPTION_VALUES[attribute](args)
+    except AttributeError:
+        return None
+
+
 
 def create_parser(subparsers):
     """Create the introspect subcommand parser."""
@@ -410,7 +423,7 @@ def _validate_options(args) -> None:
     missing = [
         flag
         for attribute, flag, required in options
-        if required and not _OPTION_VALUES[attribute](args)
+        if required and not _option_value(args, attribute)
     ]
     if missing:
         print(
@@ -423,7 +436,7 @@ def _validate_options(args) -> None:
     for attribute, flag in _TYPE_OPTION_FLAGS.items():
         if attribute in accepted:
             continue
-        if _OPTION_VALUES[attribute](args) not in (None, ""):
+        if _option_value(args, attribute) not in (None, ""):
             print(
                 f"Error: '{args.type}' introspection takes no {flag}",
                 file=sys.stderr,
