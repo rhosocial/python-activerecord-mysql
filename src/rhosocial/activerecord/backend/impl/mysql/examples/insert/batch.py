@@ -1,7 +1,7 @@
 """
 Batch insert with multiple rows.
 """
-from rhosocial.activerecord.migration.manager import TableMigrationManager  # noqa: E402
+from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
 
 # ============================================================
 # SECTION: Setup (necessary for execution, reference only)
@@ -48,12 +48,12 @@ if __name__ == "__main__":
         columns=[
             ColumnDefinition(
                 "id",
-                TableMigrationManager.integer_auto_increment_parts(None, "INT")[0],
+                _TableDeriver.integer_auto_increment_parts(None, "INT")[0],
                 constraints=[
                     ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
                     ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                 ],
-             attributes=TableMigrationManager.integer_auto_increment_parts(None, "INT")[1]),
+             attributes=_TableDeriver.integer_auto_increment_parts(None, "INT")[1]),
             ColumnDefinition("level", "VARCHAR(20)"),
             ColumnDefinition("message", "TEXT"),
             ColumnDefinition(
