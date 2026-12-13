@@ -175,7 +175,10 @@ cython_debug/
 # macOS
 **.DS_Store
 
+# Examples - but allow specific docs examples to be tracked
 examples/
+!docs/examples/
+!src/**/examples/
 
 # Configuration files - to prevent accidental commit of sensitive information
 mysql_config.yaml
@@ -198,6 +201,7 @@ local_mysql_config.example.toml
 config.toml
 config.yaml
 config.yml
+!.github/ISSUE_TEMPLATE/config.yml
 local_config.toml
 local_config.yaml
 local_config.yml
@@ -205,3 +209,13 @@ local_config.yml
 # MySQL scenario config files
 tests/config/mysql_scenarios.yaml
 tests/config/mysql_scenarios.yml
+
+# Claude Code temporary files (local only)
+.claude/tmp/
+.claude/plans/
+.claude/plan/
+# Worktrees for feature/* and fix/* branches. Never tracked: a `git add -A`
+# from the repo root would commit each branch's whole toolchain -- the venv, the
+# build directory and the test artifacts -- and the directory disappears when the
+# branch merges, so the history would keep a second copy of the source tree.
+.worktree/

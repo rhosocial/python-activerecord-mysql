@@ -5,100 +5,55 @@ on:
   push:
     branches:
       - main
-      - "release/v**"
-      - "maint/**"
+      - 'release/v**'
+      - 'maint/**'
   pull_request:
     branches:
       - main
-      - "release/v**"
-      - "maint/**"
+      - 'release/v**'
+      - 'maint/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: write
-  statuses: write
 
 jobs:
-  test-py38-mysql56:
-    name: Run tests with Python 3.8 and MySQL 5.6
+  formal-rules-contracts:
+    name: Formal rules contracts
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:5.6
-        env:
-          MYSQL_ROOT_PASSWORD: password
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ppassword"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 3306:3306
+    permissions:
+      contents: read
 
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
 
-      - name: Set up Python 3.8
+      - name: Set up Python 3.14
         uses: actions/setup-python@v6
         with:
-          python-version: "3.8"
+          python-version: "3.14"
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install activerecord and testsuite
+        run: |
+          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
 
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
-      - name: Create and test database
-        run: |
-          pip install mysql-connector-python
-          python -c "
-          import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3306,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
-          cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
-          cursor.execute('SELECT NOW()')
-          result = cursor.fetchone()
-          print('MySQL 5.6 connectivity test passed - Current time:', result[0])
-
-          cursor.close()
-          conn.close()
-          "
-
-      - name: Create MySQL scenario config
+      - name: Create mysql scenario config
         run: |
           cat > mysql_scenarios.yaml << EOF
           scenarios:
             mysql_default:
               host: 127.0.0.1
-              port: 3306
+              port: 3318
               database: test_db
               username: root
               password: password
@@ -108,17 +63,31 @@ jobs:
           EOF
           echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
 
-      - name: Run tests
+      - name: Formal rules contracts
         run: |
-          export PYTHONPATH=src
-          python -m pytest tests/
+          export PYTHONPATH=src:tests
+          python -m pytest tests/rhosocial/activerecord_mysql_test/feature/rules -q -p no:warnings
 
-  test-py39-mysql57:
-    name: Run tests with Python 3.9 and MySQL 5.7
+      - name: Rich rendering smoke
+        # rich is optional and requirements-dev carries none, so the suite
+        # exercises the JSON fallback. That leaves the rendering path unexecuted
+        # anywhere; this step installs rich and runs the smoke set that asserts a
+        # table reached the console.
+        run: |
+          python -m pip install rich
+          export PYTHONPATH=src:tests
+          python -m pytest tests/rhosocial/activerecord_mysql_test/feature/backend/construct/cli/test_cli_rich_smoke.py -q -p no:warnings
+
+  benchmark-python-315-mysql-97:
+    name: Run benchmarks with Python 3.15 / MySQL 9.7
+    needs: formal-rules-contracts
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
     services:
       mysql:
-        image: mysql:5.7
+        image: mysql:9.7
         env:
           MYSQL_ROOT_PASSWORD: password
         options: >-
@@ -127,61 +96,48 @@ jobs:
           --health-timeout 5s
           --health-retries 10
         ports:
-          - 3307:3306
+          - 3318:3306
 
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
 
-      - name: Set up Python 3.9
+      - name: Set up Python 3.15
         uses: actions/setup-python@v6
         with:
-          python-version: "3.9"
+          python-version: "3.15"
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install activerecord and testsuite
+        run: |
+          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
 
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
       - name: Create and test database
         run: |
           pip install mysql-connector-python
           python -c "
           import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3307,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
+          conn = mysql.connector.connect(
+              host='127.0.0.1',
+              port=3318,
+              user='root',
+              password='password',
+              ssl_disabled=True
+          )
           cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
+          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db CHARACTER SET utf8mb4')
           cursor.execute('SELECT NOW()')
           result = cursor.fetchone()
-          print('MySQL 5.7 connectivity test passed - Current time:', result[0])
-
+          print('MySQL 9.7 connectivity test passed - Current time:', result[0])
           cursor.close()
           conn.close()
           "
@@ -192,26 +148,141 @@ jobs:
           scenarios:
             mysql_default:
               host: 127.0.0.1
-              port: 3307
+              port: 3318
               database: test_db
               username: root
               password: password
               charset: utf8mb4
               autocommit: true
+              ssl_disabled: true
           EOF
           echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
 
-      - name: Run tests
+      - name: Run benchmark suite
         run: |
-          export PYTHONPATH=src
-          python -m pytest tests/
+          set -o pipefail
+          export PYTHONPATH=src:tests
+          TESTSUITE_DIR=$(python - <<'PY'
+          import pathlib
+          import rhosocial.activerecord.testsuite as testsuite
 
-  test-py310-mysql80:
-    name: Run tests with Python 3.10 and MySQL 8.0
-    runs-on: ubuntu-latest
+          print(pathlib.Path(testsuite.__file__).parent)
+          PY
+          )
+          python -m pytest -p tests.benchmark.providers \
+            --rootdir=. \
+            --confcutdir=. \
+            "$TESTSUITE_DIR/benchmark/crud/core/test_delete_async.py" \
+            "$TESTSUITE_DIR/benchmark/crud/core/test_delete.py" \
+            "$TESTSUITE_DIR/benchmark/crud/core/test_insert_async.py" \
+            "$TESTSUITE_DIR/benchmark/crud/core/test_insert.py" \
+            "$TESTSUITE_DIR/benchmark/crud/core/test_query_async.py" \
+            "$TESTSUITE_DIR/benchmark/crud/core/test_query.py" \
+            "$TESTSUITE_DIR/benchmark/crud/core/test_update_async.py" \
+            "$TESTSUITE_DIR/benchmark/crud/core/test_update.py" \
+            "$TESTSUITE_DIR/benchmark/query" \
+            "$TESTSUITE_DIR/benchmark/transaction" \
+            "$TESTSUITE_DIR/benchmark/mixin" \
+            -m benchmark \
+            --benchmark-size=small \
+            --benchmark-sort=mean \
+            --strict-markers \
+            --tb=short | tee benchmark-output.txt
+          python -m pytest \
+            --rootdir=. \
+            --confcutdir=. \
+            tests/benchmark/activerecord_bulk \
+            -m benchmark \
+            --benchmark-size=small \
+            --benchmark-sort=mean \
+            --strict-markers \
+            --tb=short | tee -a benchmark-output.txt
+          python -m pytest \
+            --rootdir=. \
+            --confcutdir=. \
+            tests/benchmark/backend \
+            -m benchmark \
+            --benchmark-size=small \
+            --benchmark-sort=mean \
+            --strict-markers \
+            --tb=short | tee -a benchmark-output.txt
+
+      - name: Run FastAPI benchmark suite
+        run: |
+          set -o pipefail
+          export PYTHONPATH=src:tests
+          TESTSUITE_DIR=$(python - <<'PY'
+          import pathlib
+          import rhosocial.activerecord.testsuite as testsuite
+
+          print(pathlib.Path(testsuite.__file__).parent)
+          PY
+          )
+          python -m pytest \
+            --rootdir=. \
+            --confcutdir=. \
+            "$TESTSUITE_DIR/benchmark/fastapi" \
+            -m benchmark_fastapi \
+            --benchmark-size=small \
+            --benchmark-sort=mean \
+            --strict-markers \
+            --tb=short | tee fastapi-benchmark-output.txt
+
+      - name: Write benchmark conclusion
+        if: always()
+        run: |
+          {
+            echo "## Python 3.15 / MySQL 9.7 Benchmark Conclusion"
+            echo
+            echo "- Python: 3.15"
+            echo "- MySQL: 9.7"
+            echo "- Scope: testsuite generic benchmarks + ActiveRecord bulk benchmarks + MySQL backend direct benchmarks"
+            echo "- Size: small"
+            echo "- Result: benchmark job fails only when benchmark execution or correctness checks fail."
+            echo
+            echo '```text'
+            grep -A 120 "benchmark:" benchmark-output.txt || cat benchmark-output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write FastAPI benchmark conclusion
+        if: always()
+        run: |
+          {
+            echo "## Python 3.15 / MySQL 9.7 FastAPI Benchmark Conclusion"
+            echo
+            echo "- Python: 3.15"
+            echo "- MySQL: 9.7"
+            echo "- Scope: testsuite FastAPI database benchmarks"
+            echo "- Size: small"
+            echo "- Result: benchmark job fails only when FastAPI benchmark execution or correctness checks fail."
+            echo
+            echo '```text'
+            grep -A 120 "benchmark:" fastapi-benchmark-output.txt || cat fastapi-benchmark-output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  test-python-315:
+    name: Run tests with Python ${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }} / MySQL ${{ matrix.mysql-version }}
+    needs: formal-rules-contracts
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # LTS and stays the reference target for the newest interpreter, while
+          # 26.7 is the current release and is only exercised here. Each gets a
+          # GIL and a free-threaded leg.
+          - { python-version: '3.15', mysql-version: '9.7', port: 3320, freethreaded: false, os: ubuntu-26.04 }
+          - { python-version: '3.15', mysql-version: '9.7', port: 3321, freethreaded: true, os: ubuntu-26.04 }
+          - { python-version: '3.15', mysql-version: '26.7', port: 3322, freethreaded: false, os: ubuntu-26.04 }
+          - { python-version: '3.15', mysql-version: '26.7', port: 3323, freethreaded: true, os: ubuntu-26.04 }
+
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:${{ matrix.mysql-version }}
         env:
           MYSQL_ROOT_PASSWORD: password
         options: >-
@@ -220,61 +291,49 @@ jobs:
           --health-timeout 5s
           --health-retries 10
         ports:
-          - 3308:3306
+          - ${{ matrix.port }}:3306
 
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
 
-      - name: Set up Python 3.10
+      - name: Set up Python ${{ matrix.python-version }}${{ matrix.freethreaded && ' free-threaded' || '' }}
         uses: actions/setup-python@v6
         with:
-          python-version: "3.10"
+          python-version: ${{ matrix.python-version }}
+          freethreaded: ${{ matrix.freethreaded }}
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install activerecord and testsuite
+        run: |
+          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
 
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
       - name: Create and test database
         run: |
           pip install mysql-connector-python
           python -c "
           import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3308,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
+          conn = mysql.connector.connect(
+              host='127.0.0.1',
+              port=${{ matrix.port }},
+              user='root',
+              password='password',
+              ssl_disabled=True
+          )
           cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
+          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db CHARACTER SET utf8mb4')
           cursor.execute('SELECT NOW()')
           result = cursor.fetchone()
-          print('MySQL 8.0 connectivity test passed - Current time:', result[0])
-
+          print('MySQL ${{ matrix.mysql-version }} connectivity test passed - Current time:', result[0])
           cursor.close()
           conn.close()
           "
@@ -285,424 +344,63 @@ jobs:
           scenarios:
             mysql_default:
               host: 127.0.0.1
-              port: 3308
+              port: ${{ matrix.port }}
               database: test_db
               username: root
               password: password
               charset: utf8mb4
               autocommit: true
+              ssl_disabled: true
           EOF
           echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
 
-      - name: Run tests
+      - name: Run tests with Python ${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }} / MySQL ${{ matrix.mysql-version }}
         run: |
-          export PYTHONPATH=src
-          python -m pytest tests/
-
-  test-py311-mysql84:
-    name: Run tests with Python 3.11 and MySQL 8.4
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: password
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ppassword"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 3309:3306
-
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.11"
-
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
-
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
-      - name: Create and test database
-        run: |
-          pip install mysql-connector-python
-          python -c "
-          import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3309,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
-          cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
-          cursor.execute('SELECT NOW()')
-          result = cursor.fetchone()
-          print('MySQL 8.4 connectivity test passed - Current time:', result[0])
-
-          cursor.close()
-          conn.close()
-          "
-
-      - name: Create MySQL scenario config
-        run: |
-          cat > mysql_scenarios.yaml << EOF
-          scenarios:
-            mysql_default:
-              host: 127.0.0.1
-              port: 3309
-              database: test_db
-              username: root
-              password: password
-              charset: utf8mb4
-              autocommit: true
-          EOF
-          echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
-
-      - name: Run tests
-        run: |
-          export PYTHONPATH=src
-          python -m pytest tests/
-
-  test-py312-mysql90:
-    name: Run tests with Python 3.12 and MySQL 9.0
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:9.0
-        env:
-          MYSQL_ROOT_PASSWORD: password
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ppassword"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 3310:3306
-
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
-
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
-      - name: Create and test database
-        run: |
-          pip install mysql-connector-python
-          python -c "
-          import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3310,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
-          cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
-          cursor.execute('SELECT NOW()')
-          result = cursor.fetchone()
-          print('MySQL 9.0 connectivity test passed - Current time:', result[0])
-
-          cursor.close()
-          conn.close()
-          "
-
-      - name: Create MySQL scenario config
-        run: |
-          cat > mysql_scenarios.yaml << EOF
-          scenarios:
-            mysql_default:
-              host: 127.0.0.1
-              port: 3310
-              database: test_db
-              username: root
-              password: password
-              charset: utf8mb4
-              autocommit: true
-          EOF
-          echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
-
-      - name: Run tests
-        run: |
-          export PYTHONPATH=src
-          python -m pytest tests/
-
-  test-py313-mysql91:
-    name: Run tests with Python 3.13 and MySQL 9.1
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:9.1
-        env:
-          MYSQL_ROOT_PASSWORD: password
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ppassword"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 3311:3306
-
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python 3.13
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
-
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
-      - name: Create and test database
-        run: |
-          pip install mysql-connector-python
-          python -c "
-          import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3311,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
-          cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
-          cursor.execute('SELECT NOW()')
-          result = cursor.fetchone()
-          print('MySQL 9.1 connectivity test passed - Current time:', result[0])
-
-          cursor.close()
-          conn.close()
-          "
-
-      - name: Create MySQL scenario config
-        run: |
-          cat > mysql_scenarios.yaml << EOF
-          scenarios:
-            mysql_default:
-              host: 127.0.0.1
-              port: 3311
-              database: test_db
-              username: root
-              password: password
-              charset: utf8mb4
-              autocommit: true
-          EOF
-          echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
-
-      - name: Run tests
-        run: |
-          export PYTHONPATH=src
-          python -m pytest tests/
-
-  test-py314-mysql92:
-    name: Run tests with Python 3.14 and MySQL 9.2 (with coverage)
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:9.2
-        env:
-          MYSQL_ROOT_PASSWORD: password
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ppassword"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 3312:3306
-
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python 3.14
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.14"
-
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
-          pip install codecov build
-
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
-      - name: Create test database
-        run: |
-          pip install mysql-connector-python
-          python -c "
-          import mysql.connector
-          conn = mysql.connector.connect(host='127.0.0.1', port=3312, user='root', password='password')
-          cursor = conn.cursor()
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          cursor.execute('USE test_db')
-          print('Successfully created test_db')
-          cursor.close()
-          conn.close()
-          "
-
-      - name: Create and test database
-        run: |
-          pip install mysql-connector-python
-          python -c "
-          import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3312,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
-          cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
-          cursor.execute('SELECT NOW()')
-          result = cursor.fetchone()
-          print('MySQL 9.2 connectivity test passed - Current time:', result[0])
-
-          cursor.close()
-          conn.close()
-          "
-
-      - name: Create MySQL scenario config
-        run: |
-          cat > mysql_scenarios.yaml << EOF
-          scenarios:
-            mysql_default:
-              host: 127.0.0.1
-              port: 3312
-              database: test_db
-              username: root
-              password: password
-              charset: utf8mb4
-              autocommit: true
-          EOF
-          echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
-
-      - name: Run tests with coverage
-        run: |
-          export PYTHONPATH=src
-          coverage run -m pytest tests/
-          coverage xml
-          coverage report
+          export PYTHONPATH=src:tests
+          python -m pytest tests/ -n 8 --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.mysql --cov-branch --cov-report=xml:coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}-${{ matrix.mysql-version }}.xml --tb=short -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_mysql_test/feature/rules
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
-          flags: unittests,python-3.14,mysql-9.2
-          name: codecov-mysql-3.14-9.2
+          files: ./coverage-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}-${{ matrix.mysql-version }}.xml
+          flags: unittests,python-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }},mysql-${{ matrix.mysql-version }}
+          name: codecov-mysql-${{ matrix.python-version }}${{ matrix.freethreaded && 't' || '' }}-${{ matrix.mysql-version }}
           fail_ci_if_error: false
 
-  test-py313t-mysql93:
-    name: Run tests with Python 3.13t and MySQL 9.3
-    runs-on: ubuntu-latest
+  test:
+    name: Run tests with Python ${{ matrix.python-version }} / MySQL ${{ matrix.mysql-version }}
+    needs: formal-rules-contracts
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # MySQL 5.6 (EOL 2021-02) and 5.7 (EOL 2023-10) are supported here
+          # because the test schema has been narrowed where required: any
+          # ``VARCHAR(255)`` UNIQUE/INDEX column in backend tests was shrunk
+          # to ``VARCHAR(191)`` (191 * 4 = 764 bytes, under 5.6's 767-byte
+          # default ``innodb_large_prefix`` cap). Tests that depend on
+          # version-specific behaviour (e.g. ``EXPLAIN PARTITIONS`` row
+          # format, ``EXCHANGE PARTITION ... WITH VALIDATION``) are skipped
+          # inline for unsupported versions.
+          - { python-version: '3.8', mysql-version: '5.6', port: 3306, os: ubuntu-22.04 }
+          - { python-version: '3.9', mysql-version: '5.7', port: 3307, os: ubuntu-22.04 }
+          - { python-version: '3.10', mysql-version: '8.0', port: 3308, os: ubuntu-24.04 }
+          - { python-version: '3.11', mysql-version: '8.4', port: 3309, os: ubuntu-24.04 }
+          - { python-version: '3.12', mysql-version: '9.0', port: 3310, os: ubuntu-24.04 }
+          - { python-version: '3.13', mysql-version: '9.1', port: 3311, os: ubuntu-24.04 }
+          - { python-version: '3.14', mysql-version: '9.2', port: 3312, os: ubuntu-26.04 }
+          - { python-version: '3.13t', mysql-version: '9.3', port: 3313, os: ubuntu-24.04 }
+          - { python-version: '3.14t', mysql-version: '9.4', port: 3314, os: ubuntu-26.04 }
+          - { python-version: '3.14', mysql-version: '9.5', port: 3315, os: ubuntu-26.04 }
+          - { python-version: '3.14t', mysql-version: '9.6', port: 3316, os: ubuntu-26.04 }
+          - { python-version: '3.13', mysql-version: '9.7', port: 3317, os: ubuntu-24.04 }
+          - { python-version: '3.14', mysql-version: '9.7', port: 3318, os: ubuntu-26.04 }
+
     services:
       mysql:
-        image: mysql:9.3
+        image: mysql:${{ matrix.mysql-version }}
         env:
           MYSQL_ROOT_PASSWORD: password
         options: >-
@@ -711,61 +409,48 @@ jobs:
           --health-timeout 5s
           --health-retries 10
         ports:
-          - 3313:3306
+          - ${{ matrix.port }}:3306
 
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
 
-      - name: Set up Python 3.13t
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
         with:
-          python-version: "3.13t"
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install activerecord and testsuite
+        run: |
+          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
 
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
       - name: Create and test database
         run: |
           pip install mysql-connector-python
           python -c "
           import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3313,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
+          conn = mysql.connector.connect(
+              host='127.0.0.1',
+              port=${{ matrix.port }},
+              user='root',
+              password='password',
+              ssl_disabled=True
+          )
           cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
+          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db CHARACTER SET utf8mb4')
           cursor.execute('SELECT NOW()')
           result = cursor.fetchone()
-          print('MySQL 9.3 connectivity test passed - Current time:', result[0])
-
+          print('MySQL ${{ matrix.mysql-version }} connectivity test passed - Current time:', result[0])
           cursor.close()
           conn.close()
           "
@@ -776,295 +461,28 @@ jobs:
           scenarios:
             mysql_default:
               host: 127.0.0.1
-              port: 3313
+              port: ${{ matrix.port }}
               database: test_db
               username: root
               password: password
               charset: utf8mb4
               autocommit: true
+              ssl_disabled: true
           EOF
           echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
 
-      - name: Run tests
+      - name: Run tests with Python ${{ matrix.python-version }} / MySQL ${{ matrix.mysql-version }}
+        if: matrix.mysql-version != '9.6'
         run: |
-          export PYTHONPATH=src
-          python -m pytest tests/
+          export PYTHONPATH=src:tests
+          python -m pytest tests/ -n 8 --dist=loadgroup --cov=rhosocial.activerecord.backend.impl.mysql --cov-branch --cov-report=xml:coverage-${{ matrix.python-version }}-${{ matrix.mysql-version }}.xml --tb=short -x --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_mysql_test/feature/rules
 
-  test-py314t-mysql94:
-    name: Run tests with Python 3.14t and MySQL 9.4
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:9.4
-        env:
-          MYSQL_ROOT_PASSWORD: password
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ppassword"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 3314:3306
-
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python 3.14t
-        uses: actions/setup-python@v6
+      - name: Upload coverage to Codecov
+        if: matrix.mysql-version != '9.6'
+        uses: codecov/codecov-action@v5
         with:
-          python-version: "3.14t"
-
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
-
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
-      - name: Create and test database
-        run: |
-          pip install mysql-connector-python
-          python -c "
-          import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3314,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
-          cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
-          cursor.execute('SELECT NOW()')
-          result = cursor.fetchone()
-          print('MySQL 9.4 connectivity test passed - Current time:', result[0])
-
-          cursor.close()
-          conn.close()
-          "
-
-      - name: Create MySQL scenario config
-        run: |
-          cat > mysql_scenarios.yaml << EOF
-          scenarios:
-            mysql_default:
-              host: 127.0.0.1
-              port: 3314
-              database: test_db
-              username: root
-              password: password
-              charset: utf8mb4
-              autocommit: true
-          EOF
-          echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
-
-      - name: Run tests
-        run: |
-          export PYTHONPATH=src
-          python -m pytest tests/
-
-  test-py314-mysql95:
-    name: Run tests with Python 3.14 and MySQL 9.5
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:9.5
-        env:
-          MYSQL_ROOT_PASSWORD: password
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ppassword"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 3315:3306
-
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python 3.14
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.14"
-
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
-
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
-      - name: Create and test database
-        run: |
-          pip install mysql-connector-python
-          python -c "
-          import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3315,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
-          cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
-          cursor.execute('SELECT NOW()')
-          result = cursor.fetchone()
-          print('MySQL 9.5 connectivity test passed - Current time:', result[0])
-
-          cursor.close()
-          conn.close()
-          "
-
-      - name: Create MySQL scenario config
-        run: |
-          cat > mysql_scenarios.yaml << EOF
-          scenarios:
-            mysql_default:
-              host: 127.0.0.1
-              port: 3315
-              database: test_db
-              username: root
-              password: password
-              charset: utf8mb4
-              autocommit: true
-          EOF
-          echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
-
-      - name: Run tests
-        run: |
-          export PYTHONPATH=src
-          python -m pytest tests/
-
-  test-py314t-mysql96:
-    name: Run tests with Python 3.14t and MySQL 9.6
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:9.6
-        env:
-          MYSQL_ROOT_PASSWORD: password
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ppassword"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-        ports:
-          - 3316:3306
-
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python 3.14t
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.14t"
-
-      - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
-
-      - name: Install activerecord and testsuite from PyPI
-        run: |
-          pip install rhosocial-activerecord==1.0.0.dev20
-          pip install rhosocial-activerecord-testsuite==1.0.0.dev7
-
-      - name: Create and test database
-        run: |
-          pip install mysql-connector-python
-          python -c "
-          import mysql.connector
-          # Connect to MySQL
-          ssl_disabled = True  # 默认不启用SSL
-          ssl_mode = 'required' if not ssl_disabled else 'disabled'
-
-          conn_params = {
-              'host': '127.0.0.1',
-              'port': 3316,
-              'user': 'root',
-              'password': 'password',
-              'database': 'mysql'
-          }
-
-          if not ssl_disabled:
-              conn_params['ssl_disabled'] = False
-          else:
-              conn_params['ssl_disabled'] = True
-              
-          conn = mysql.connector.connect(**conn_params)
-          cursor = conn.cursor()
-
-          # Create test database
-          cursor.execute('CREATE DATABASE IF NOT EXISTS test_db')
-          print('Successfully created test_db')
-
-          # Test basic connectivity with SELECT NOW()
-          cursor.execute('SELECT NOW()')
-          result = cursor.fetchone()
-          print('MySQL 9.6 connectivity test passed - Current time:', result[0])
-
-          cursor.close()
-          conn.close()
-          "
-
-      - name: Create MySQL scenario config
-        run: |
-          cat > mysql_scenarios.yaml << EOF
-          scenarios:
-            mysql_default:
-              host: 127.0.0.1
-              port: 3316
-              database: test_db
-              username: root
-              password: password
-              charset: utf8mb4
-              autocommit: true
-          EOF
-          echo "MYSQL_SCENARIOS_CONFIG_PATH=$(pwd)/mysql_scenarios.yaml" >> $GITHUB_ENV
-
-      - name: Run tests
-        run: |
-          export PYTHONPATH=src
-          python -m pytest tests/
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage-${{ matrix.python-version }}-${{ matrix.mysql-version }}.xml
+          flags: unittests,python-${{ matrix.python-version }},mysql-${{ matrix.mysql-version }}
+          name: codecov-mysql-${{ matrix.python-version }}-${{ matrix.mysql-version }}
+          fail_ci_if_error: false

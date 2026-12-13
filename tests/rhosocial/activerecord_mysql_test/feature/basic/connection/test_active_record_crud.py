@@ -1,0 +1,11 @@
+# tests/rhosocial/activerecord_mysql_test/feature/basic/connection/test_active_record_crud.py
+"""
+Basic ActiveRecord CRUD Test Module for MySQL backend.
+
+This module imports and runs the shared tests from the testsuite package,
+ensuring MySQL backend compatibility for connection pool CRUD operations.
+"""
+
+
+# Import shared tests from testsuite package
+from rhosocial.activerecord.testsuite.feature.basic.connection.test_active_record_crud import *  # noqa: F403

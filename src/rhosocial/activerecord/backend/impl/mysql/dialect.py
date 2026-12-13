@@ -3,156 +3,410 @@
 MySQL backend SQL dialect implementation.
 
 This dialect implements protocols for features that MySQL actually supports,
-based on the MySQL version provided at initialization.
+based on the MySQL version provided at initialization. Each ``*Support``
+protocol is satisfied structurally -- by exposing the methods it declares --
+rather than by inheriting it: a ``runtime_checkable`` protocol already answers
+``isinstance`` for a structural match, so inheriting one would only add
+ellipsis stubs to the MRO.
 """
+
 from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
-from rhosocial.activerecord.backend.dialect.protocols import (
-    CTESupport,
-    FilterClauseSupport,
-    WindowFunctionSupport,
-    JSONSupport,
-    ReturningSupport,
-    AdvancedGroupingSupport,
-    ArraySupport,
-    ExplainSupport,
-    GraphSupport,
-    LockingSupport,
-    MergeSupport,
-    OrderedSetAggregationSupport,
-    QualifyClauseSupport,
-    TemporalTableSupport,
-    UpsertSupport,
-    LateralJoinSupport,
-    WildcardSupport,
-    JoinSupport,
-    ViewSupport,
-    SchemaSupport,
-    IndexSupport,
-    SequenceSupport,
-    TableSupport,
-    IntrospectionSupport,
-)
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.dialect.mixins import (
+    # Named objects: each *NameMixin inherits NamespaceMixin, so they precede it.
+    RelationSourceMixin,
+    NamespaceMixin,
+    TableObjectMixin,
+    ViewObjectMixin,
+    MaterializedViewObjectMixin,
+    ForeignTableObjectMixin,
+    IndexObjectMixin,
+    SequenceObjectMixin,
+    TriggerObjectMixin,
+    RoutineObjectMixin,
+    TypeObjectMixin,
+    SynonymObjectMixin,
+    SchemaNameMixin,
+    DatabaseNameMixin,
+    PropertyGraphNameMixin,
+    CollationMixin,
     CTEMixin,
-    FilterClauseMixin,
+
     WindowFunctionMixin,
     JSONMixin,
-    ReturningMixin,
-    AdvancedGroupingMixin,
+
     ArrayMixin,
     ExplainMixin,
     GraphMixin,
-    LockingMixin,
+
     MergeMixin,
-    OrderedSetAggregationMixin,
-    QualifyClauseMixin,
+
     TemporalTableMixin,
     UpsertMixin,
     LateralJoinMixin,
     JoinMixin,
     ViewMixin,
-    SchemaMixin,
     IndexMixin,
-    SequenceMixin,
     TableMixin,
+    ConstraintMixin,
+    TruncateMixin,
+    LpadMixin,
+    RepeatMixin,
+    RpadMixin,
+    TrimMixin,
     IntrospectionMixin,
+    PartitionMixin,
+    SubpartitionMaintenanceMixin,
+    PredicateMixin,
+    ExpressionMixin,
+    DateTimeMixin,
+    DQLMixin,
+    DMLMixin,
+    DDLColumnMixin,
+    ColumnAttributeMixin,
+    AutoIncrementColumnMixin,
+    IdentityColumnMixin,
+    UserDefinedTypeMixin,
+    DomainMixin,
+    TransactionControlMixin,
+    SetOperationMixin,
 )
-from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from .protocols import (
-    MySQLTriggerSupport,
-    MySQLTableSupport,
-    MySQLSetTypeSupport,
-    MySQLJSONFunctionSupport,
-    MySQLSpatialSupport,
-    MySQLVectorSupport,
+from .suggestion import (
+    MySQLBatchLimitsSuggestionMixin,
+    MySQLColumnReorderSuggestionMixin,
+    MySQLCreateTableLayoutSuggestionMixin,
+    MySQLCreateTableSuggestionMixin,
+    MySQLDropTableSuggestionMixin,
+    MySQLAlterTableSuggestionMixin,
+    MySQLPartitionAddSuggestionMixin,
+    MySQLPartitionAnalyzeSuggestionMixin,
+    MySQLPartitionAttachSuggestionMixin,
+    MySQLPartitionBuildSuggestionMixin,
+    MySQLPartitionCheckSuggestionMixin,
+    MySQLPartitionCoalesceSuggestionMixin,
+    MySQLPartitionDetachSuggestionMixin,
+    MySQLPartitionDropSuggestionMixin,
+    MySQLPartitionExchangeSuggestionMixin,
+    MySQLPartitionMoveSuggestionMixin,
+    MySQLPartitionOptimizeSuggestionMixin,
+    MySQLPartitionRebuildSuggestionMixin,
+    MySQLPartitionRemovePartitioningSuggestionMixin,
+    MySQLPartitionRepairSuggestionMixin,
+    MySQLPartitionRetentionSuggestionMixin,
+    MySQLPartitionSchemeChangeSuggestionMixin,
+    MySQLPartitionSplitSuggestionMixin,
+    MySQLPartitionSubMergeSuggestionMixin,
+    MySQLPartitionSubSplitSuggestionMixin,
+    MySQLPartitionTableDropSuggestionMixin,
+    MySQLPartitionTruncateSuggestionMixin,
+    MySQLStringConcatenationSuggestionMixin,
+    MySQLDataTypeSuggestionsMixin,
+    MySQLDMLReturningSuggestionMixin,
+    MySQLExplainFormatSuggestionMixin,
+    MySQLGeneratedKeySuggestionMixin,
+    MySQLIndexTypeSuggestionMixin,
+    MySQLTableConstraintChangeSuggestionMixin,
+    MySQLTableIndexChangeSuggestionMixin,
+    MySQLTableReshapeSuggestionMixin,
+    MySQLStorageEngineSuggestionMixin,
+    MySQLTextEncodingSuggestionMixin,
 )
 from .mixins import (
+    MySQLNamespaceMixin,
+    MySQLTransactionMixin,
+    MySQLDMLOperationMixin,
+    MySQLFullTextSearchMixin,
     MySQLTriggerMixin,
     MySQLTableMixin,
+    MySQLAlterTableOptionsMixin,
     MySQLSetTypeMixin,
     MySQLJSONFunctionMixin,
     MySQLSpatialMixin,
     MySQLVectorMixin,
     MySQLIntrospectionMixin,
+    MySQLLockingMixin,
+    MySQLModifyColumnMixin,
+    MySQLJsonDualityViewMixin,
+    MySQLIndexMixin,
+    MySQLOptimizerHintMixin,
+    MySQLPartitionMixin,
+    MySQLPartitionMaintenanceMixin,
+    MySQLPartitionSelectionMixin,
+    MySQLTypeSupportMixin,
+    MySQLRenameTableMixin,
+    MySQLTruncateMixin,
+    MySQLMaintenanceMixin,
+    MySQLRoutineMixin,
+    MySQLTableStatementMixin,
+    MySQLAlterTableModifierMixin,
+    MySQLLoadXMLLMixin,
+    MySQLAdminCommandMixin,
+    MySQLDateTimeMixin,
+    MySQLCharsetCollationMixin,
+    MySQLCTEMixin,
+    MySQLWindowMixin,
+    MySQLGroupingMixin,
+    MySQLExplainMixin,
+    MySQLDQLMixin,
+    MySQLJoinMixin,
+    MySQLSetOperationMixin,
+    MySQLDDLColumnMixin,
+    MySQLViewMixin,
+    MySQLSchemaMixin,
+    MySQLDatabaseMixin,
+    MySQLConstraintMixin,
+    MySQLGeneratedColumnMixin,
+    MySQLFunctionMixin,
+    MySQLColumnTypeMixin,
+    MySQLLiteralValueMixin,
 )
+from .mixins.object_kind import require_kind
+from .reserved_words import MYSQL_RESERVED_WORDS
 from .show.dialect import MySQLShowDialectMixin
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import (
-        CreateTableExpression, CreateViewExpression, DropViewExpression,
-        ColumnDefinition, TableConstraint, IndexDefinition,
+        InsertStatement,
     )
 
 
 class MySQLDialect(
+    # Backend suggestions first: no core mixin may shadow their answers. Each
+    # supported partition operation has its own mixin and method. Their shared
+    # plan-reading base appears once in the C3 linearisation after the mixins.
+    MySQLCreateTableSuggestionMixin,
+    MySQLDropTableSuggestionMixin,
+    MySQLAlterTableSuggestionMixin,
+    MySQLPartitionAddSuggestionMixin,
+    MySQLPartitionAnalyzeSuggestionMixin,
+    MySQLPartitionAttachSuggestionMixin,
+    MySQLPartitionBuildSuggestionMixin,
+    MySQLPartitionCheckSuggestionMixin,
+    MySQLPartitionCoalesceSuggestionMixin,
+    MySQLPartitionDetachSuggestionMixin,
+    MySQLPartitionDropSuggestionMixin,
+    MySQLPartitionExchangeSuggestionMixin,
+    MySQLPartitionMoveSuggestionMixin,
+    MySQLPartitionOptimizeSuggestionMixin,
+    MySQLPartitionRebuildSuggestionMixin,
+    MySQLPartitionRemovePartitioningSuggestionMixin,
+    MySQLPartitionRepairSuggestionMixin,
+    MySQLPartitionRetentionSuggestionMixin,
+    MySQLPartitionSplitSuggestionMixin,
+    MySQLPartitionSubMergeSuggestionMixin,
+    MySQLPartitionSubSplitSuggestionMixin,
+    MySQLPartitionTableDropSuggestionMixin,
+    MySQLPartitionTruncateSuggestionMixin,
+    MySQLDMLReturningSuggestionMixin,
+    MySQLGeneratedKeySuggestionMixin,
+    MySQLExplainFormatSuggestionMixin,
+    MySQLIndexTypeSuggestionMixin,
+    MySQLCreateTableLayoutSuggestionMixin,
+    MySQLStorageEngineSuggestionMixin,
+    MySQLTextEncodingSuggestionMixin,
+    # Batch limits only add a method (nothing in core or the bases defines
+    # ``suggest_batch_limits``), so their position is free; they stay with the
+    # backend's other suggestions.
+    MySQLBatchLimitsSuggestionMixin,
+    # The four migration change points: column reorder, constraint/index
+    # change and partition-scheme change. Their answers are backend-owned
+    # suggestion mixins too, so they stay ahead of every core/base mixin; the
+    # partition-scheme mixin delegates to the table-alter suggestion above.
+    MySQLColumnReorderSuggestionMixin,
+    MySQLTableConstraintChangeSuggestionMixin,
+    MySQLTableIndexChangeSuggestionMixin,
+    MySQLTableReshapeSuggestionMixin,
+    MySQLPartitionSchemeChangeSuggestionMixin,
+    # The bases below come in bundles: a backend mixin, then the core bundle
+    # it stands in for. The backend's answer has to come first -- a mixin
+    # placed after the class it overrides never wins -- so a new mixin goes
+    # immediately before the core mixin it overrides, and the pairing is read
+    # off the list. Two positions sit outside that pairing and are called out
+    # where they occur: a mixin that overrides a method ``SQLDialectBase``
+    # defines has to precede the base, and a mixin that subclasses a core
+    # mixin has to precede it too (C3: a subclass precedes its base).
+    # MySQL's tier-2 value literals (bytes X'...' and the quoted UUID text)
+    # override format_literal, and this is the one base that defines it, so
+    # the mixin is placed ahead of SQLDialectBase: a mixin placed after the
+    # class it overrides never wins. Everything else about this mixin is the
+    # base's own tiering, which super() reaches.
+    MySQLLiteralValueMixin,
     SQLDialectBase,
-    # Include mixins for features that MySQL supports (with version-dependent implementations)
+    # MySQL's own namespace rules first, and before NamespaceMixin for the C3
+    # reason: MySQLNamespaceMixin overrides supports_catalog,
+    # supports_catalog_qualification, validate_namespace and
+    # format_qualified_name, so it has to precede the mixin that supplies the
+    # defaults it replaces. It comes before the *NameMixin classes too, because
+    # those inherit NamespaceMixin and would otherwise win.
+    MySQLNamespaceMixin,
+    # MySQLTableStatementMixin comes before RelationSourceMixin, and not for
+    # tidiness: both declare supports_values_table_constructor. Core's
+    # RelationSourceMixin answers False because SQL Server has no VALUES table
+    # source; this backend's answers from the MySQL version, since VALUES as a
+    # table value constructor arrived in 8.0.19. Only the first in the list wins,
+    # so with RelationSourceMixin first this backend reported False at every
+    # version and `VALUES ROW(...)` was reported unsupported on a server that
+    # has supported it since 8.0.19.
+    MySQLTableStatementMixin,
+    # Named objects: a statement now holds a schema object and asks it for its
+    # own SQL, so each kind needs a formatter here. The *NameMixin classes all
+    # derive from NamespaceMixin and therefore precede it (C3).
+    RelationSourceMixin,
+    TableObjectMixin,
+    ViewObjectMixin,
+    MaterializedViewObjectMixin,
+    ForeignTableObjectMixin,
+    IndexObjectMixin,
+    SequenceObjectMixin,
+    TriggerObjectMixin,
+    RoutineObjectMixin,
+    TypeObjectMixin,
+    SynonymObjectMixin,
+    SchemaNameMixin,
+    DatabaseNameMixin,
+    PropertyGraphNameMixin,
+    NamespaceMixin,
+    # MySQL-specific mixins (before generic mixins to override methods)
+    MySQLDateTimeMixin,
+    MySQLCharsetCollationMixin,
+    MySQLCTEMixin,
+    MySQLWindowMixin,
+    MySQLGroupingMixin,
+    MySQLExplainMixin,
+    MySQLDQLMixin,
+    MySQLJoinMixin,
+    MySQLSetOperationMixin,
+    MySQLDDLColumnMixin,
+    MySQLViewMixin,
+    MySQLSchemaMixin,
+    MySQLDatabaseMixin,
+    MySQLConstraintMixin,
+    MySQLGeneratedColumnMixin,
+    # Column types. The MySQL half states its own eighteen-entry table; there
+    # is no generic table in core to compose, so it stands alone in C3. Nothing
+    # else in this list can answer the column-type protocol, so it may move as
+    # a unit without disturbing the order around it -- which is the reason for
+    # not standing it next to MySQLTypeSupportMixin further down, where a
+    # mistake would reorder the DDL formatters too. (The class attribute is
+    # the version-independent answer; the one version-gated refusal lives in
+    # MySQLColumnTypeMixin.suggested_column_types, so a dialect built at one
+    # version cannot leak its answer into one built at another.)
+    MySQLColumnTypeMixin,
+    # The two auto-increment mechanisms are separate mixins, and their order
+    # here is load-bearing. MySQLGeneratedColumnMixin declares the
+    # parameterless AUTO_INCREMENT marker True; AutoIncrementColumnMixin supplies
+    # the fail-closed default and the formatter that consults the probe, so it
+    # must come after the MySQL declaration for the True to win. IdentityColumnMixin
+    # supplies the SQL-standard identity clause's probes and formatter; MySQL
+    # has no GENERATED ... AS IDENTITY grammar (every version measured refuses
+    # it), so every one of its probes inherits the False default and an
+    # identity request is refused by name. Mixing the mixin in, rather than
+    # keeping a local format_identity_clause override, is what stops ALWAYS and
+    # start/increment from being silently dropped into a bare AUTO_INCREMENT.
+    AutoIncrementColumnMixin,
+    IdentityColumnMixin,
+    MySQLFunctionMixin,
+    # ``TRIM``/``LPAD``/``RPAD``/``REPEAT`` are nodes with default formatters,
+    # and MySQL spells all four natively (``TRIM([BOTH|LEADING|TRAILING] [chars]
+    # FROM str)``, ``LPAD(str,len,padstr)``, ``RPAD``, ``REPEAT``), so the shared
+    # defaults are the answer here and no override is needed.
+    LpadMixin,
+    RepeatMixin,
+    RpadMixin,
+    TrimMixin,
+    # Generic mixins
+    CollationMixin,
     CTEMixin,
-    FilterClauseMixin,
+
     WindowFunctionMixin,
+    MySQLJSONFunctionMixin,
     JSONMixin,
-    ReturningMixin, # MySQL doesn't support RETURNING, but we'll override to indicate this
-    AdvancedGroupingMixin,
+
     ArrayMixin,
     ExplainMixin,
     GraphMixin,
-    LockingMixin,
+    MySQLLockingMixin,
+
     MergeMixin,
-    OrderedSetAggregationMixin,
-    QualifyClauseMixin,
+
     TemporalTableMixin,
+    MySQLFullTextSearchMixin,
+    MySQLTriggerMixin,
+    MySQLDMLOperationMixin,
     UpsertMixin,
-    LateralJoinMixin, # MySQL 8.0.14+ supports LATERAL
+    LateralJoinMixin,
     JoinMixin,
     ViewMixin,
-    SchemaMixin,
+    # MySQLIndexMixin must precede core's IndexMixin: it replaces the CREATE
+    # INDEX formatter to put ``USING <type>`` after the key parts, which is
+    # where MySQL's grammar reads it.
+    MySQLIndexMixin,
     IndexMixin,
-    SequenceMixin,
-    TableMixin,
-    # MySQL-specific mixins (before generic IntrospectionMixin to override methods)
-    MySQLTriggerMixin,
+    # No SequenceMixin here, and its absence is deliberate rather than an
+    # oversight: MySQL has no sequence object. It numbers rows with AUTO_INCREMENT
+    # columns, so CREATE / DROP / ALTER SEQUENCE is not a statement the server
+    # parses -- and the core formatters never consult supports_sequence(), so
+    # inheriting them would render well-formed SQL MySQL would refuse rather
+    # than refuse it here. Leaving the mixin out makes the absence structural:
+    # the dispatch finds no formatter and raises UnsupportedFeatureError naming
+    # the dialect and the statement. SequenceObjectMixin above is kept, and is a
+    # separate job: it names the object, so a Sequence is still accepted as an
+    # identifier and Sequence(dialect, "s").to_sql() keeps rendering.
+    MySQLPartitionMixin,
+    MySQLPartitionMaintenanceMixin,
+    MySQLPartitionSelectionMixin,
+    PartitionMixin,
+    SubpartitionMaintenanceMixin,
+    MySQLTransactionMixin,
+    # MySQLAlterTableModifierMixin comes before core's TableMixin: it renders
+    # MySQL's own ALTER TABLE node and delegates the unmodified case to that
+    # mixin's format_alter_table_statement through super().
+    MySQLAlterTableModifierMixin,
+    MySQLAlterTableOptionsMixin,
     MySQLTableMixin,
+    MySQLRenameTableMixin,
+    TableMixin,
+    MySQLTruncateMixin,
+    TruncateMixin,
+    ConstraintMixin,
     MySQLSetTypeMixin,
-    MySQLJSONFunctionMixin,
     MySQLSpatialMixin,
-    MySQLVectorMixin,  # MySQL 9.0+ VECTOR type support
-    MySQLIntrospectionMixin,  # Must be before IntrospectionMixin
-    MySQLShowDialectMixin,  # MySQL SHOW commands
+    MySQLVectorMixin,
+    MySQLIntrospectionMixin,
+    MySQLShowDialectMixin,
+    MySQLModifyColumnMixin,
+    MySQLJsonDualityViewMixin,
+    MySQLStringConcatenationSuggestionMixin,
+    MySQLDataTypeSuggestionsMixin,
+    MySQLTypeSupportMixin,
+    UserDefinedTypeMixin,
+    DomainMixin,
+    MySQLOptimizerHintMixin,
+    MySQLMaintenanceMixin,
+    MySQLRoutineMixin,
+    MySQLLoadXMLLMixin,
+    MySQLAdminCommandMixin,
     IntrospectionMixin,
-    # Protocols for type checking
-    CTESupport,
-    FilterClauseSupport,
-    WindowFunctionSupport,
-    JSONSupport,
-    ReturningSupport,
-    AdvancedGroupingSupport,
-    ArraySupport,
-    ExplainSupport,
-    GraphSupport,
-    LockingSupport,
-    MergeSupport,
-    OrderedSetAggregationSupport,
-    QualifyClauseSupport,
-    TemporalTableSupport,
-    UpsertSupport,
-    LateralJoinSupport,
-    WildcardSupport,
-    JoinSupport,
-    ViewSupport,
-    SchemaSupport,
-    IndexSupport,
-    SequenceSupport,
-    TableSupport,
-    IntrospectionSupport,
-    # MySQL-specific protocols
-    MySQLTriggerSupport,
-    MySQLTableSupport,
-    MySQLSetTypeSupport,
-    MySQLJSONFunctionSupport,
-    MySQLSpatialSupport,
-    MySQLVectorSupport,  # MySQL 9.0+ VECTOR type support
+    PredicateMixin,
+    ExpressionMixin,
+    DateTimeMixin,
+    DQLMixin,
+    DMLMixin,
+    DDLColumnMixin,
+    ColumnAttributeMixin,
+    TransactionControlMixin,
+    SetOperationMixin,
+    # No AlterTableModifierMixin here: the generic mixin was folded into
+    # TableMixin, which is above and carries its probes. The reason that entry
+    # existed is still the reason it is absent now -- the probes must come from
+    # a mixin's own methods, not a protocol's stub methods, or
+    # supports_add_column_if_not_exists() and its siblings resolve to None,
+    # which the suite rejects as a non-boolean. MySQL's own answer to
+    # supports_drop_constraint_if_exists() lives in MySQLConstraintMixin, which
+    # precedes TableMixin, so its False keeps winning over the generic default.
 ):
     """
     MySQL dialect implementation that adapts to the MySQL version.
@@ -169,15 +423,40 @@ class MySQLDialect(
     - MERGE statement (not supported, use ON DUPLICATE KEY UPDATE or REPLACE)
     """
 
-    def __init__(self, version: Tuple[int, int, int] = (8, 0, 0)):
+    #: The composition skeleton is a catch-all: the switches written here
+    #: (upsert/on-conflict spelling, JSON arrows, ALTER index actions, ...) are
+    #: leftovers of the mixin split, not one capability question.
+    __capability_kind__ = "container"
+
+    def __init__(self, version: Optional[Tuple[int, int, int]] = None,
+                 sql_mode: Optional[str] = None):
         """
         Initialize MySQL dialect with specific version.
 
         Args:
-            version: MySQL version tuple (major, minor, patch)
+            version: MySQL version tuple (major, minor, patch).
+                If None, the dialect must be adapted via
+                backend.introspect_and_adapt() before version-dependent
+                features can be used.
+            sql_mode: MySQL SQL mode string (e.g. "STRICT_TRANS_TABLES" or
+                "...NO_BACKSLASH_ESCAPES"). Controls whether string literal
+                escaping must double backslashes.
         """
-        self.version = version
         super().__init__()
+        self._reserved_words = MYSQL_RESERVED_WORDS
+        if version is not None:
+            self.version = version
+        self.sql_mode = sql_mode or "STRICT_TRANS_TABLES"
+
+    @property
+    def no_backslash_escapes(self) -> bool:
+        """Whether ``NO_BACKSLASH_ESCAPES`` is in the active SQL mode.
+
+        When active, backslash is a literal character (not an escape), so
+        string literals must NOT double backslashes; only single quotes need
+        doubling.
+        """
+        return "NO_BACKSLASH_ESCAPES" in self.sql_mode.upper()
 
     def get_parameter_placeholder(self, position: int = 0) -> str:
         """MySQL uses '%s' for placeholders."""
@@ -187,111 +466,157 @@ class MySQLDialect(
         """Return the MySQL version this dialect is configured for."""
         return self.version
 
-    # region Protocol Support Checks based on version
-    def supports_basic_cte(self) -> bool:
-        """Basic CTEs are supported since MySQL 8.0.0."""
-        return self.version >= (8, 0, 0)
+    def supports_drop_column(self) -> bool:
+        """MySQL supports ``ALTER TABLE ... DROP COLUMN`` on every version."""
+        return True
 
-    def supports_recursive_cte(self) -> bool:
-        """Recursive CTEs are supported since MySQL 8.0.0."""
-        return self.version >= (8, 0, 0)
+    def supports_alter_table_index_actions(self) -> bool:
+        """MySQL supports ``ALTER TABLE ... ADD/DROP INDEX`` on every version."""
+        return True
 
-    def supports_materialized_cte(self) -> bool:
-        """MySQL does not support MATERIALIZED hint for CTEs."""
+    def supports_transactional_ddl(self) -> bool:
+        """MySQL commits each DDL statement implicitly."""
         return False
 
-    def supports_returning_clause(self) -> bool:
-        """MySQL does not support RETURNING clause."""
-        return False
+    def validate_transactional_ddl_gate(self, expr: object) -> bool:
+        """One check: DDL participates in the enclosing transaction. Returns True or raises."""
+        if not self.supports_transactional_ddl():
+            raise UnsupportedFeatureError(
+                self.name,
+                "transactional DDL",
+                suggestion=(
+                    "MySQL commits each DDL statement implicitly, so a DDL "
+                    "change cannot be rolled back with the surrounding transaction."
+                ),
+            )
+        return True
 
-    def supports_window_functions(self) -> bool:
-        """Window functions are supported since MySQL 8.0.0."""
-        return self.version >= (8, 0, 0)
+    def validate_database_assigned_integer_column_gate(self, expr: object) -> bool:
+        """One check: an integer column's value may come from the database."""
+        if not self.supports_database_assigned_integer_column():
+            raise UnsupportedFeatureError(
+                self.name,
+                "database-assigned integer columns",
+            )
+        return True
 
-    def supports_window_frame_clause(self) -> bool:
-        """Whether window frame clauses (ROWS/RANGE) are supported, since MySQL 8.0.0."""
-        return self.version >= (8, 0, 0)
+    #: Server and session parameters recorded during adaptation.
+    #:
+    #: They are not capabilities: an operator can change them, so no version
+    #: decides them. ``introspect_and_adapt`` reads them from the live session
+    #: and records the answers here.
+    _server_parameters: Dict[str, Any] = {}
 
-    def supports_filter_clause(self) -> bool:
-        """FILTER clause for aggregate functions is not supported in MySQL."""
-        return False  # MySQL does not support FILTER clause
+    def set_server_parameters(self, values: Dict[str, Any]) -> None:
+        """Record what the live server reported about itself."""
+        self._server_parameters = dict(values)
 
-    def supports_json_type(self) -> bool:
-        """JSON is supported since MySQL 5.7.8."""
-        return self.version >= (5, 7, 8)
+    def server_parameters(self) -> Dict[str, Any]:
+        """Every parameter value recorded, keyed by its MySQL name."""
+        return dict(self._server_parameters)
 
-    def get_json_access_operator(self) -> str:
-        """MySQL uses '->' for JSON access (shorthand for JSON_EXTRACT)."""
-        return "->"
+    def explicit_defaults_for_timestamp(self) -> bool:
+        """Whether TIMESTAMP columns hold only what a statement wrote.
 
-    def supports_json_table(self) -> bool:
-        """MySQL does not have a direct JSON_TABLE equivalent, but has JSON functions."""
-        return False  # MySQL doesn't have JSON_TABLE function
+        The session's recorded value wins (MySQL reports ``ON`` / ``OFF``). When
+        no session was read, this answers the server's **measured default**:
+        implicit before 8.0.2, explicit from 8.0.2 on -- measured on 5.6.51,
+        5.7.44 and 8.4.13, each with its factory settings.
+        """
+        recorded = self._server_parameters.get("explicit_defaults_for_timestamp")
+        if recorded is not None:
+            return self._flag(recorded)
+        return self.version_at_least((8, 0, 2))
 
-    def supports_rollup(self) -> bool:
-        """ROLLUP is supported using WITH ROLLUP syntax since early MySQL versions."""
-        return True  # Supported since MySQL 4.0.0
+    def auto_increment_increment(self) -> Optional[int]:
+        """The session's ``auto_increment_increment``, or ``None`` when unread.
 
-    def supports_cube(self) -> bool:
-        """CUBE is not supported in MySQL."""
-        return False  # MySQL does not support CUBE
+        A generated key advances by this step, so a batch's keys follow from the
+        one ``LAST_INSERT_ID`` reports only when the step is known. Like the
+        other session parameters it is recorded by ``introspect_and_adapt``;
+        a session that never answered leaves it unknown, and an unknown step
+        is never assumed to be 1.
+        """
+        recorded = self._server_parameters.get("auto_increment_increment")
+        if recorded is None:
+            return None
+        try:
+            step = int(str(recorded).strip())
+        except (TypeError, ValueError):
+            return None
+        return step if step >= 1 else None
 
-    def supports_grouping_sets(self) -> bool:
-        """GROUPING SETS is not supported in MySQL."""
-        return False  # MySQL does not support GROUPING SETS
+    def sql_mode(self) -> Optional[str]:
+        """The session's ``sql_mode``, as MySQL spells it."""
+        return self._server_parameters.get("sql_mode")
 
-    def supports_array_type(self) -> bool:
-        """MySQL does not have native array types."""
-        return False  # MySQL does not have native arrays
+    @staticmethod
+    def _flag(value: Any) -> bool:
+        """Read MySQL's boolean spelling: ``ON`` / ``1`` are true."""
+        return str(value).strip().upper() in ("ON", "1", "TRUE")
 
-    def supports_array_constructor(self) -> bool:
-        """MySQL does not support ARRAY constructor."""
-        return False  # MySQL does not have ARRAY constructor
+    def create_schema_differ(self):
+        """Return the MySQL schema differ (ordinal-position aware)."""
+        from rhosocial.activerecord.backend.impl.mysql.schema.differ import (
+            MySQLSchemaDiffer,
+        )
 
-    def supports_array_access(self) -> bool:
-        """MySQL does not support native array subscript access."""
-        return False  # MySQL does not have native arrays
+        return MySQLSchemaDiffer()
 
-    def supports_explain_analyze(self) -> bool:
-        """Whether EXPLAIN ANALYZE is supported."""
-        # MySQL 8.0.18+ supports ANALYZE
-        return self.version >= (8, 0, 18)
+    def escape_sql_string(self, value: str) -> str:
+        """Escape string for MySQL with backslash support.
 
-    def supports_explain_format(self, format_type: str) -> bool:
-        """Check if specific EXPLAIN format is supported."""
-        format_type_upper = format_type.upper()
-        # MySQL supports TEXT, JSON formats; TREE format added in 8.0.16
-        if format_type_upper == "TEXT":
-            return True
-        elif format_type_upper == "JSON":
-            return self.version >= (5, 6, 5)  # JSON format since 5.6.5
-        elif format_type_upper == "TREE":
-            return self.version >= (8, 0, 16)  # TREE format since 8.0.16
-        else:
-            return False
+        MySQL default SQL mode (STRICT_TRANS_TABLES) treats backslash as an
+        escape character, so backslashes are doubled. Under
+        ``NO_BACKSLASH_ESCAPES`` backslash is a literal character and must
+        NOT be doubled (only single quotes are doubled). Single quotes are
+        always escaped by doubling regardless of SQL mode.
 
-    def supports_graph_match(self) -> bool:
-        """Whether graph query MATCH clause is supported."""
-        # MySQL doesn't have native MATCH clause like some other systems
-        return False
+        Args:
+            value: The string value to escape
 
-    def supports_for_update_skip_locked(self) -> bool:
-        """Whether FOR UPDATE SKIP LOCKED is supported."""
-        return self.version >= (8, 0, 1)  # Supported since 8.0.1
+        Returns:
+            Escaped string safe for use in MySQL SQL statements
+        """
+        if not self.no_backslash_escapes:
+            value = value.replace("\\", "\\\\")
+        value = value.replace("'", "''")
+        return value
 
-    def supports_merge_statement(self) -> bool:
-        """Whether MERGE statement is supported."""
-        return False  # MySQL does not support MERGE, use ON DUPLICATE KEY UPDATE
+    def _escape_identifier_atom(self, identifier: str) -> str:
+        """Double backticks in a declared identifier atom before quoting."""
+        return identifier.replace("`", "``")
 
-    def supports_temporal_tables(self) -> bool:
-        """Whether temporal tables are supported."""
-        # MySQL doesn't have built-in temporal tables
-        return False
+    def format_identifier(self, identifier: str, need_quote: bool = True) -> str:
+        """
+        Format identifier using MySQL's backtick quoting mechanism.
 
-    def supports_qualify_clause(self) -> bool:
-        """Whether QUALIFY clause is supported."""
-        # MySQL doesn't have QUALIFY clause (though can be simulated with subqueries)
-        return False
+        Args:
+            identifier: Raw identifier string
+            need_quote: Whether to quote the identifier. Default True.
+                When False, the identifier is returned as-is without escaping.
+
+        Returns:
+            Quoted identifier with escaped internal backticks
+        """
+        if not need_quote:
+            if self.is_reserved_word(identifier):
+                import warnings
+                from rhosocial.activerecord.backend.warnings import IdentifierQuotingWarning
+                warnings.warn(
+                    f"Identifier '{identifier}' is a reserved word in {self.name} "
+                    f"and may cause SQL errors without quoting.",
+                    IdentifierQuotingWarning,
+                    stacklevel=2,
+                )
+            return identifier
+        # Escape any internal backticks by doubling them
+        escaped = self._escape_identifier_atom(identifier)
+        return f"`{escaped}`"
+
+    def supports_json_arrow_operators(self) -> bool:
+        """Check if MySQL version supports -> and ->> operators."""
+        return self.version_at_least((5, 7, 9))
 
     def supports_upsert(self) -> bool:
         """Whether UPSERT (ON DUPLICATE KEY UPDATE) is supported."""
@@ -306,623 +631,113 @@ class MySQLDialect(
         """
         return "ON DUPLICATE KEY"
 
-    def supports_lateral_join(self) -> bool:
-        """Whether LATERAL joins are supported."""
-        return self.version >= (8, 0, 14)  # LATERAL joins added in 8.0.14
+    def supports_on_conflict_clause(self) -> bool:
+        """Whether INSERT can carry an ON CONFLICT style clause.
 
-    def supports_ordered_set_aggregation(self) -> bool:
-        """Whether ordered-set aggregate functions are supported."""
-        return False  # MySQL does not support WITHIN GROUP (ORDER BY ...) syntax
-
-    def supports_inner_join(self) -> bool:
-        """INNER JOIN is supported."""
+        MySQL expresses upsert via ON DUPLICATE KEY UPDATE.
+        """
         return True
 
-    def supports_left_join(self) -> bool:
-        """LEFT JOIN is supported."""
-        return True
-
-    def supports_right_join(self) -> bool:
-        """RIGHT JOIN is supported."""
-        return True
-
-    def supports_full_join(self) -> bool:
-        """FULL JOIN is not directly supported (can be simulated with UNION)."""
+    def supports_multiple_on_conflict_clauses(self) -> bool:
+        """MySQL's ON DUPLICATE KEY UPDATE allows only a single clause."""
         return False
 
-    def supports_cross_join(self) -> bool:
-        """CROSS JOIN is supported."""
-        return True
+    def format_insert_statement(self, expr: "InsertStatement") -> Tuple[str, tuple]:
+        """Format INSERT statement with MySQL-specific options.
 
-    def supports_natural_join(self) -> bool:
-        """NATURAL JOIN is supported."""
-        return True
+        Extends the base implementation to support the typed flags on
+        ``MySQLInsertExpression``:
+        - ``ignore=True`` → ``INSERT IGNORE``
+        - ``replace=True`` → ``REPLACE INTO``
 
-    def supports_wildcard(self) -> bool:
-        """Wildcard (*) is supported."""
-        return True
-    # endregion
-
-    # region Set Operation Support
-    def supports_union(self) -> bool:
-        """UNION is supported."""
-        return True
-
-    def supports_union_all(self) -> bool:
-        """UNION ALL is supported."""
-        return True
-
-    def supports_intersect(self) -> bool:
-        """INTERSECT is supported since MySQL 8.0.31."""
-        return self.version >= (8, 0, 31)
-
-    def supports_except(self) -> bool:
-        """EXCEPT is supported since MySQL 8.0.31."""
-        return self.version >= (8, 0, 31)
-
-    def supports_set_operation_order_by(self) -> bool:
-        """Set operations support ORDER BY."""
-        return True
-
-    def supports_set_operation_limit_offset(self) -> bool:
-        """Set operations support LIMIT and OFFSET."""
-        return True
-
-    def supports_set_operation_for_update(self) -> bool:
-        """Set operations support FOR UPDATE."""
-        return True
-    # endregion
-
-    def format_identifier(self, identifier: str) -> str:
-        """
-        Format identifier using MySQL's backtick quoting mechanism.
+        The flags are this backend's own derived-node contract, so they are
+        read off ``MySQLInsertExpression`` by type; a plain core
+        ``InsertStatement`` spells neither and renders a plain ``INSERT``.
+        Their mutual-exclusion rules are enforced by the derived node's
+        constructor, not here.
 
         Args:
-            identifier: Raw identifier string
-
-        Returns:
-            Quoted identifier with escaped internal backticks
-        """
-        # Escape any internal backticks by doubling them
-        escaped = identifier.replace('`', '``')
-        return f"`{escaped}`"
-
-    def format_limit_offset(self, limit: Optional[int] = None,
-                            offset: Optional[int] = None) -> Tuple[Optional[str], List[Any]]:
-        """
-        Format LIMIT and OFFSET clause for MySQL.
-        
-        MySQL requires LIMIT when using OFFSET.
-        """
-        params = []
-        sql_parts = []
-
-        if limit is not None:
-            sql_parts.append("LIMIT %s")
-            params.append(limit)
-        
-        if offset is not None:
-            if limit is None:
-                # MySQL requires LIMIT when using OFFSET, use a very large number
-                sql_parts.append("LIMIT %s")
-                params.append(18446744073709551615)  # MySQL maximum value for BIGINT UNSIGNED
-            sql_parts.append("OFFSET %s")
-            params.append(offset)
-
-        if not sql_parts:
-            return None, []
-
-        return " ".join(sql_parts), params
-
-    def supports_json_arrow_operators(self) -> bool:
-        """Check if MySQL version supports -> and ->> operators."""
-        # -> and ->> operators were added in MySQL 5.7.9
-        return self.version >= (5, 7, 9)
-
-    # region View Support
-    def supports_or_replace_view(self) -> bool:
-        """Whether CREATE OR REPLACE VIEW is supported."""
-        return True  # MySQL supports OR REPLACE
-
-    def supports_temporary_view(self) -> bool:
-        """Whether TEMPORARY views are supported."""
-        return True  # MySQL supports TEMPORARY views
-
-    def supports_materialized_view(self) -> bool:
-        """Whether materialized views are supported."""
-        return False  # MySQL does not support materialized views
-
-    def supports_if_exists_view(self) -> bool:
-        """Whether DROP VIEW IF EXISTS is supported."""
-        return True  # MySQL supports IF EXISTS
-
-    def supports_view_check_option(self) -> bool:
-        """Whether WITH CHECK OPTION is supported."""
-        return True  # MySQL supports WITH CHECK OPTION
-
-    def supports_cascade_view(self) -> bool:
-        """Whether DROP VIEW CASCADE is supported."""
-        return False  # MySQL does not support CASCADE for views
-
-    def format_create_view_statement(
-        self, expr: "CreateViewExpression"
-    ) -> Tuple[str, tuple]:
-        """Format CREATE VIEW statement for MySQL."""
-        parts = ["CREATE"]
-
-        if expr.temporary:
-            parts.append("TEMPORARY")
-
-        if expr.replace:
-            parts.append("OR REPLACE")
-
-        parts.append("VIEW")
-        parts.append(self.format_identifier(expr.view_name))
-
-        if expr.column_aliases:
-            cols = ', '.join(self.format_identifier(c) for c in expr.column_aliases)
-            parts.append(f"({cols})")
-
-        query_sql, query_params = expr.query.to_sql()
-        parts.append(f"AS {query_sql}")
-
-        if expr.options and expr.options.check_option:
-            check_option = expr.options.check_option.value
-            parts.append(f"WITH {check_option} CHECK OPTION")
-
-        return ' '.join(parts), query_params
-
-    def format_drop_view_statement(
-        self, expr: "DropViewExpression"
-    ) -> Tuple[str, tuple]:
-        """Format DROP VIEW statement for MySQL."""
-        parts = ["DROP VIEW"]
-        if expr.if_exists:
-            parts.append("IF EXISTS")
-        parts.append(self.format_identifier(expr.view_name))
-        return ' '.join(parts), ()
-    # endregion
-
-    # region Schema Support
-    def supports_create_schema(self) -> bool:
-        """Whether CREATE SCHEMA is supported."""
-        return True  # MySQL supports CREATE SCHEMA (alias for CREATE DATABASE)
-
-    def supports_drop_schema(self) -> bool:
-        """Whether DROP SCHEMA is supported."""
-        return True  # MySQL supports DROP SCHEMA (alias for DROP DATABASE)
-
-    def supports_schema_if_not_exists(self) -> bool:
-        """Whether CREATE SCHEMA IF NOT EXISTS is supported."""
-        return True
-
-    def supports_schema_if_exists(self) -> bool:
-        """Whether DROP SCHEMA IF EXISTS is supported."""
-        return True
-    # endregion
-
-    # region Index Support
-    def supports_create_index(self) -> bool:
-        """Whether CREATE INDEX is supported."""
-        return True
-
-    def supports_drop_index(self) -> bool:
-        """Whether DROP INDEX is supported."""
-        return True
-
-    def supports_unique_index(self) -> bool:
-        """Whether UNIQUE indexes are supported."""
-        return True
-
-    def supports_index_if_not_exists(self) -> bool:
-        """Whether CREATE INDEX IF NOT EXISTS is supported."""
-        return False  # MySQL does not support IF NOT EXISTS for indexes
-
-    def supports_index_if_exists(self) -> bool:
-        """Whether DROP INDEX IF EXISTS is supported."""
-        return False  # MySQL does not support IF EXISTS for indexes
-    # endregion
-
-    # region Sequence Support
-    def supports_create_sequence(self) -> bool:
-        """Whether CREATE SEQUENCE is supported."""
-        return False # MySQL does not support sequences (uses AUTO_INCREMENT)
-
-    def supports_drop_sequence(self) -> bool:
-        """Whether DROP SEQUENCE is supported."""
-        return False
-    # endregion
-
-    # region Table Support
-    def supports_if_not_exists_table(self) -> bool:
-        """Whether CREATE TABLE IF NOT EXISTS is supported."""
-        return True
-
-    def supports_if_exists_table(self) -> bool:
-        """Whether DROP TABLE IF EXISTS is supported."""
-        return True
-
-    def supports_temporary_table(self) -> bool:
-        """Whether TEMPORARY tables are supported."""
-        return True
-
-    def supports_table_partitioning(self) -> bool:
-        """Whether table partitioning is supported."""
-        return True  # MySQL supports partitioning
-
-    def format_create_table_statement(
-        self, expr: "CreateTableExpression"
-    ) -> Tuple[str, tuple]:
-        """
-        Format CREATE TABLE statement for MySQL.
-
-        This method handles MySQL-specific syntax including:
-        - LIKE syntax (copying table structure)
-        - Inline index definitions
-        - Storage options (ENGINE, CHARSET, COLLATE)
-        - Table-level comments
-        - AUTO_INCREMENT in column definitions
-
-        Args:
-            expr: CreateTableExpression instance
+            expr: InsertStatement instance
 
         Returns:
             Tuple of (SQL string, parameters tuple)
-        """
-        # Check for LIKE syntax in dialect_options (highest priority)
-        if 'like_table' in expr.dialect_options:
-            return self._format_create_table_like(expr)
 
-        # Build standard CREATE TABLE statement
-        from rhosocial.activerecord.backend.expression.statements import (
-            ColumnConstraintType, TableConstraintType
-        )
+        Raises:
+            TypeError: If ``expr.into`` is not a Table. Checked here rather than
+                in the constructor because the dialect is known at render time
+                and not necessarily at construction time, and a View or a
+                Sequence in the INTO slot renders through its own formatter --
+                a well-formed INSERT writing to something the caller never
+                named.
+        """
+        # Perform strict parameter validation
+        if self.strict_validation:
+            expr.validate(strict=True)
+
+        require_kind(expr.into, Table, "InsertStatement.into")
+
+        is_replace = is_ignore = False
+        from .expression.statements.dml import MySQLInsertExpression
+
+        if isinstance(expr, MySQLInsertExpression):
+            is_replace = expr.replace
+            is_ignore = expr.ignore
 
         all_params: List[Any] = []
+        table_sql, table_params = expr.into.to_sql()
+        all_params.extend(table_params)
+        if expr.partition is not None:
+            partition_sql, partition_params = self.format_insert_partition_selection(
+                expr.partition
+            )
+            table_sql = f"{table_sql} {partition_sql}"
+            all_params.extend(partition_params)
 
-        # Build CREATE TABLE header
-        parts = ["CREATE TABLE"]
-        if expr.temporary:
-            parts.append("TEMPORARY")
-        if expr.if_not_exists:
-            parts.append("IF NOT EXISTS")
-        parts.append(self.format_identifier(expr.table_name))
-
-        # Build column definitions
-        column_parts = []
-        for col_def in expr.columns:
-            col_sql, col_params = self._format_column_definition_mysql(col_def, ColumnConstraintType)
-            column_parts.append(col_sql)
-            all_params.extend(col_params)
-
-        # Build table constraints
-        for t_const in expr.table_constraints:
-            const_sql, const_params = self._format_table_constraint_mysql(t_const, TableConstraintType)
-            column_parts.append(const_sql)
-            all_params.extend(const_params)
-
-        # Build inline indexes (MySQL-specific)
-        for idx_def in expr.indexes:
-            idx_sql = self._format_inline_index_mysql(idx_def)
-            column_parts.append(idx_sql)
-
-        # Combine all parts
-        parts.append(f"({', '.join(column_parts)})")
-
-        # Add storage options (MySQL-specific format)
-        if expr.storage_options:
-            storage_sql = self._format_storage_options_mysql(expr.storage_options)
-            if storage_sql:
-                parts.append(storage_sql)
-
-        # Add table-level comment (from dialect_options)
-        if 'comment' in expr.dialect_options:
-            parts.append(f"COMMENT '{expr.dialect_options['comment']}'")
-
-        return ' '.join(parts), tuple(all_params)
-
-    def _format_create_table_like(self, expr: "CreateTableExpression") -> Tuple[str, tuple]:
-        """Format CREATE TABLE ... LIKE statement."""
-        like_table = expr.dialect_options['like_table']
-
-        parts = ["CREATE TABLE"]
-        if expr.temporary:
-            parts.append("TEMPORARY")
-        if expr.if_not_exists:
-            parts.append("IF NOT EXISTS")
-        parts.append(self.format_identifier(expr.table_name))
-
-        # Handle schema-qualified table name
-        if isinstance(like_table, tuple):
-            schema, table = like_table
-            like_table_str = f"{self.format_identifier(schema)}.{self.format_identifier(table)}"
+        # Build INSERT or REPLACE clause
+        if is_replace:
+            parts = ["REPLACE INTO"]
         else:
-            like_table_str = self.format_identifier(like_table)
+            parts = ["INSERT"]
+            if is_ignore:
+                parts.append("IGNORE")
+            parts.append("INTO")
+        parts.append(table_sql)
 
-        parts.append(f"LIKE {like_table_str}")
-        return ' '.join(parts), ()
+        columns_sql = ""
+        if expr.columns:
+            columns_sql = "(" + ", ".join([self.format_identifier(c) for c in expr.columns]) + ")"
+            parts.append(columns_sql)
 
-    def _format_column_definition_mysql(
-        self,
-        col_def: "ColumnDefinition",
-        ColumnConstraintType
-    ) -> Tuple[str, List[Any]]:
-        """Format a single column definition with MySQL-specific syntax."""
-        parts = [self.format_identifier(col_def.name), col_def.data_type]
-        params: List[Any] = []
+        # Format source (VALUES, SELECT, or DEFAULT VALUES)
+        from rhosocial.activerecord.backend.expression.statements import DefaultValuesSource, ValuesSource, SelectSource
 
-        # Build constraint parts
-        constraint_parts = []
-        for constraint in col_def.constraints:
-            if constraint.constraint_type == ColumnConstraintType.PRIMARY_KEY:
-                constraint_parts.append("PRIMARY KEY")
-            elif constraint.constraint_type == ColumnConstraintType.NOT_NULL:
-                constraint_parts.append("NOT NULL")
-            elif constraint.constraint_type == ColumnConstraintType.UNIQUE:
-                constraint_parts.append("UNIQUE")
-            elif constraint.constraint_type == ColumnConstraintType.DEFAULT:
-                if constraint.default_value is not None:
-                    constraint_parts.append(f"DEFAULT {constraint.default_value}")
-            elif constraint.constraint_type == ColumnConstraintType.NULL:
-                constraint_parts.append("NULL")
+        if isinstance(expr.source, DefaultValuesSource):
+            parts.append("DEFAULT VALUES")
+        elif isinstance(expr.source, ValuesSource):
+            # A cell is either an expression or a bare host value, and the
+            # base formatter owns that judgement in one place -- the local
+            # loop this used to be wrote ``val.to_sql()`` per cell and could
+            # not accept a bare value at all.
+            values_sql, values_params = self.format_insert_values_source(expr.source)
+            parts.append(values_sql)
+            all_params.extend(values_params)
+        elif isinstance(expr.source, SelectSource):
+            s_sql, s_params = expr.source.select_query.to_sql()
+            parts.append(s_sql)
+            all_params.extend(s_params)
 
-            # Handle AUTO_INCREMENT (MySQL-specific)
-            if constraint.is_auto_increment:
-                constraint_parts.append("AUTO_INCREMENT")
+        sql = " ".join(parts)
 
-        if constraint_parts:
-            parts.append(' '.join(constraint_parts))
+        # Handle ON CONFLICT (ON DUPLICATE KEY UPDATE for MySQL)
+        if expr.on_conflict:
+            conflict_sql, conflict_params = self.format_on_conflict_clauses(expr)
+            sql += f" {conflict_sql}"
+            all_params.extend(conflict_params)
 
-        # Add column comment (MySQL-specific)
-        if col_def.comment:
-            parts.append(f"COMMENT '{col_def.comment}'")
+        # Note: MySQL does not support RETURNING clause
+        if expr.returning:
+            from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-        return ' '.join(parts), params
+            raise UnsupportedFeatureError(self.name, "RETURNING clause (MySQL does not support RETURNING)")
 
-    def _format_table_constraint_mysql(
-        self,
-        t_const: "TableConstraint",
-        TableConstraintType
-    ) -> Tuple[str, List[Any]]:
-        """Format a table-level constraint."""
-        parts = []
-        params: List[Any] = []
-
-        if t_const.name:
-            parts.append(f"CONSTRAINT {self.format_identifier(t_const.name)}")
-
-        if t_const.constraint_type == TableConstraintType.PRIMARY_KEY:
-            if t_const.columns:
-                cols_str = ', '.join(self.format_identifier(c) for c in t_const.columns)
-                parts.append(f"PRIMARY KEY ({cols_str})")
-        elif t_const.constraint_type == TableConstraintType.UNIQUE:
-            if t_const.columns:
-                cols_str = ', '.join(self.format_identifier(c) for c in t_const.columns)
-                parts.append(f"UNIQUE ({cols_str})")
-        elif t_const.constraint_type == TableConstraintType.FOREIGN_KEY:
-            if t_const.columns and t_const.foreign_key_table and t_const.foreign_key_columns:
-                cols_str = ', '.join(self.format_identifier(c) for c in t_const.columns)
-                ref_cols_str = ', '.join(
-                    self.format_identifier(c) for c in t_const.foreign_key_columns
-                )
-                ref_table = self.format_identifier(t_const.foreign_key_table)
-                parts.append(
-                    f"FOREIGN KEY ({cols_str}) REFERENCES {ref_table} ({ref_cols_str})"
-                )
-
-        return ' '.join(parts), params
-
-    def _format_inline_index_mysql(self, idx_def: "IndexDefinition") -> str:
-        """Format an inline index definition (MySQL-specific)."""
-        parts = []
-
-        if idx_def.unique:
-            parts.append("UNIQUE")
-
-        parts.append("INDEX")
-        parts.append(self.format_identifier(idx_def.name))
-
-        cols_str = ', '.join(self.format_identifier(c) for c in idx_def.columns)
-        parts.append(f"({cols_str})")
-
-        # MySQL USING syntax for index type
-        if idx_def.type:
-            parts.append(f"USING {idx_def.type}")
-
-        return ' '.join(parts)
-
-    def _format_storage_options_mysql(self, storage_options: Dict[str, Any]) -> str:
-        """
-        Format storage options for MySQL.
-
-        Args:
-            storage_options: Dict with keys like 'ENGINE', 'DEFAULT CHARSET', 'COLLATE'
-
-        Returns:
-            Formatted storage options string (e.g., "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")
-        """
-        parts = []
-        for key, value in storage_options.items():
-            if isinstance(value, str):
-                parts.append(f"{key}={value}")
-            else:
-                parts.append(f"{key}={value}")
-        return ' '.join(parts)
-    # endregion
-
-    # region Trigger Support (MySQL-specific)
-    def supports_trigger(self) -> bool:
-        return True
-
-    def supports_create_trigger(self) -> bool:
-        return True
-
-    def supports_drop_trigger(self) -> bool:
-        return True
-
-    def supports_instead_of_trigger(self) -> bool:
-        return False
-
-    def supports_statement_trigger(self) -> bool:
-        return False
-
-    def supports_trigger_referencing(self) -> bool:
-        return False
-
-    def supports_trigger_when(self) -> bool:
-        return False
-
-    def supports_trigger_if_not_exists(self) -> bool:
-        return True
-
-    def format_create_trigger_statement(
-        self,
-        expr
-    ):
-        """Format CREATE TRIGGER statement (MySQL syntax).
-
-        MySQL differences from SQL:1999:
-        - Does not support INSTEAD OF triggers
-        - Does not support FOR EACH STATEMENT
-        - Does not support WHEN condition
-        - Does not support REFERENCING clause
-        - Uses trigger body directly instead of function call
-        """
-        if not self.supports_trigger():
-            raise UnsupportedFeatureError(self.name, "triggers")
-
-        if expr.timing.value == "INSTEAD OF":
-            raise UnsupportedFeatureError(
-                self.name,
-                "INSTEAD OF triggers (MySQL does not support this feature)"
-            )
-
-        if expr.level and expr.level.value == "FOR EACH STATEMENT":
-            raise UnsupportedFeatureError(
-                self.name,
-                "FOR EACH STATEMENT triggers (MySQL only supports FOR EACH ROW)"
-            )
-
-        if expr.condition:
-            raise UnsupportedFeatureError(
-                self.name,
-                "WHEN condition in triggers (MySQL does not support this feature)"
-            )
-
-        if expr.referencing:
-            raise UnsupportedFeatureError(
-                self.name,
-                "REFERENCING clause in triggers (MySQL does not support this feature)"
-            )
-
-        if len(expr.events) > 1:
-            raise UnsupportedFeatureError(
-                self.name,
-                "multiple trigger events (MySQL only supports single event)"
-            )
-
-        if expr.update_columns:
-            raise UnsupportedFeatureError(
-                self.name,
-                "UPDATE OF column_list (MySQL does not support this syntax)"
-            )
-
-        parts = ["CREATE TRIGGER"]
-
-        if expr.if_not_exists and self.supports_trigger_if_not_exists():
-            parts.append("IF NOT EXISTS")
-
-        parts.append(self.format_identifier(expr.trigger_name))
-
-        parts.append(expr.timing.value)
-
-        if expr.events:
-            parts.append(expr.events[0].value)
-
-        parts.append("ON")
-        parts.append(self.format_identifier(expr.table_name))
-
-        parts.append("FOR EACH ROW")
-
-        if expr.function_name:
-            parts.append("CALL")
-            parts.append(self.format_identifier(expr.function_name))
-
-        return " ".join(parts), ()
-
-    def format_drop_trigger_statement(
-        self,
-        expr
-    ):
-        """Format DROP TRIGGER statement (MySQL syntax)."""
-        if not self.supports_trigger():
-            raise UnsupportedFeatureError(self.name, "triggers")
-
-        parts = ["DROP TRIGGER"]
-
-        if expr.if_exists:
-            parts.append("IF EXISTS")
-
-        parts.append(self.format_identifier(expr.trigger_name))
-
-        return " ".join(parts), ()
-    # endregion
-    
-    # region FULLTEXT Index Support
-    def supports_fulltext_index(self) -> bool:
-        """MySQL 5.6+ supports FULLTEXT for InnoDB."""
-        return self.version >= (5, 6, 0)
-    
-    def supports_fulltext_parser(self) -> bool:
-        """MySQL supports FULLTEXT parser plugins."""
-        return self.version >= (5, 1, 0)
-    
-    def supports_fulltext_query_expansion(self) -> bool:
-        """MySQL supports QUERY EXPANSION."""
-        return True  # All versions with FULLTEXT support this
-
-    # endregion
-
-    # region MySQL 8.0 Index Features
-    def supports_invisible_index(self) -> bool:
-        """Whether INVISIBLE indexes are supported.
-
-        MySQL 8.0+ supports invisible indexes that are not used by the optimizer.
-        """
-        return self.version >= (8, 0, 0)
-
-    def supports_descending_index(self) -> bool:
-        """Whether descending indexes are supported.
-
-        MySQL 8.0+ supports true descending indexes (not just reverse scans).
-        """
-        return self.version >= (8, 0, 0)
-
-    def supports_functional_index(self) -> bool:
-        """Whether functional (expression) indexes are supported.
-
-        MySQL 8.0+ supports indexes on expressions (functional indexes).
-        """
-        return self.version >= (8, 0, 0)
-
-    def supports_check_constraint(self) -> bool:
-        """Whether CHECK constraints are enforced.
-
-        MySQL 8.0.16+ enforces CHECK constraints (before that, they were parsed but ignored).
-        """
-        return self.version >= (8, 0, 16)
-
-    def supports_generated_column(self) -> bool:
-        """Whether generated (computed) columns are supported.
-
-        MySQL 5.7+ supports generated columns (STORED and VIRTUAL).
-        """
-        return self.version >= (5, 7, 0)
-
-    def supports_default_column_value_expression(self) -> bool:
-        """Whether DEFAULT column values can use expressions.
-
-        MySQL 8.0+ supports expressions in DEFAULT column values.
-        """
-        return self.version >= (8, 0, 0)
-    # endregion
+        return sql, tuple(all_params)

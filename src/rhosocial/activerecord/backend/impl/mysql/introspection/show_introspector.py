@@ -7,47 +7,47 @@ Provides MySQL-specific SHOW commands as sub-introspectors accessible via
 keeping the class I/O-free except for the executor calls.
 
 Design principle: Sync and Async are separate and cannot coexist.
-- SyncShowIntrospector: for synchronous backends (method names without _async suffix)
+- ShowIntrospector: for synchronous backends (method names without _async suffix)
 - AsyncShowIntrospector: for asynchronous backends (method names without _async suffix)
 """
 
 from typing import Any, Dict, List, Optional
 
 from rhosocial.activerecord.backend.introspection.executor import (
-    SyncIntrospectorExecutor,
+    IntrospectorExecutor,
     AsyncIntrospectorExecutor,
 )
-from ..show.expressions import (
-    ShowCreateTableExpression,
-    ShowCreateViewExpression,
-    ShowColumnsExpression,
-    ShowIndexExpression,
-    ShowTablesExpression,
-    ShowDatabasesExpression,
-    ShowTableStatusExpression,
-    ShowTriggersExpression,
-    ShowCreateTriggerExpression,
-    ShowVariablesExpression,
-    ShowStatusExpression,
-    ShowProcessListExpression,
-    ShowWarningsExpression,
-    ShowErrorsExpression,
-    ShowEnginesExpression,
-    ShowCharsetExpression,
-    ShowCollationExpression,
-    ShowGrantsExpression,
-    ShowPluginsExpression,
+from ..expression.statements.show import (
+    MySQLShowCreateTableStatement,
+    MySQLShowCreateViewStatement,
+    MySQLShowColumnsStatement,
+    MySQLShowIndexStatement,
+    MySQLShowTablesStatement,
+    MySQLShowDatabasesStatement,
+    MySQLShowTableStatusStatement,
+    MySQLShowTriggersStatement,
+    MySQLShowCreateTriggerStatement,
+    MySQLShowVariablesStatement,
+    MySQLShowStatusStatement,
+    MySQLShowProcessListStatement,
+    MySQLShowWarningsStatement,
+    MySQLShowErrorsStatement,
+    MySQLShowEnginesStatement,
+    MySQLShowCharsetStatement,
+    MySQLShowCollationStatement,
+    MySQLShowGrantsStatement,
+    MySQLShowPluginsStatement,
 )
 
 
 class ShowMixin:
     """Mixin providing shared SHOW command logic.
 
-    Both SyncShowIntrospector and AsyncShowIntrospector inherit
+    Both ShowIntrospector and AsyncShowIntrospector inherit
     from this mixin to share:
     - Dialect access
     - SQL generation helpers
-    - _parse_* static methods
+    - parse_* static methods
     """
 
     @property
@@ -60,8 +60,9 @@ class ShowMixin:
     # ------------------------------------------------------------------ #
 
     @staticmethod
-    def _parse_create_table(rows: List[Dict], table_name: str):
+    def parse_create_table(rows: List[Dict], table_name: str):
         from ..show.types import ShowCreateTableResult
+
         if not rows:
             return None
         row = rows[0]
@@ -71,8 +72,9 @@ class ShowMixin:
         )
 
     @staticmethod
-    def _parse_create_view(rows: List[Dict], view_name: str):
+    def parse_create_view(rows: List[Dict], view_name: str):
         from ..show.types import ShowCreateViewResult
+
         if not rows:
             return None
         row = rows[0]
@@ -84,8 +86,9 @@ class ShowMixin:
         )
 
     @staticmethod
-    def _parse_columns(rows: List[Dict]):
+    def parse_columns(rows: List[Dict]):
         from ..show.types import ShowColumnResult
+
         columns = []
         for row in rows:
             col = ShowColumnResult(
@@ -103,8 +106,9 @@ class ShowMixin:
         return columns
 
     @staticmethod
-    def _parse_indexes(rows: List[Dict]):
+    def parse_indexes(rows: List[Dict]):
         from ..show.types import ShowIndexResult
+
         return [
             ShowIndexResult(
                 table=row.get("Table", row.get("TABLE_NAME")),
@@ -117,7 +121,7 @@ class ShowMixin:
                 sub_part=row.get("Sub_part", row.get("SUB_PART")),
                 packed=row.get("Packed", row.get("PACKED")),
                 null=row.get("Null", row.get("NULLABLE")),
-                index_type=row.get("Index_type", row.get("INDEX_TYPE"), "BTREE"),
+                index_type=row.get("Index_type") or row.get("INDEX_TYPE") or "BTREE",
                 comment=row.get("Comment", row.get("INDEX_COMMENT")),
                 index_comment=row.get("Index_comment", row.get("INDEX_COMMENT")),
                 visible=row.get("Visible", row.get("IS_VISIBLE")),
@@ -127,8 +131,9 @@ class ShowMixin:
         ]
 
     @staticmethod
-    def _parse_tables(rows: List[Dict]):
+    def parse_tables(rows: List[Dict]):
         from ..show.types import ShowTableResult
+
         result = []
         for row in rows:
             if len(row) == 1:
@@ -140,13 +145,15 @@ class ShowMixin:
         return result
 
     @staticmethod
-    def _parse_databases(rows: List[Dict]):
+    def parse_databases(rows: List[Dict]):
         from ..show.types import ShowDatabaseResult
+
         return [ShowDatabaseResult(name=row.get("Database")) for row in rows]
 
     @staticmethod
-    def _parse_table_status(rows: List[Dict]):
+    def parse_table_status(rows: List[Dict]):
         from ..show.types import ShowTableStatusResult
+
         return [
             ShowTableStatusResult(
                 name=row.get("Name"),
@@ -172,8 +179,9 @@ class ShowMixin:
         ]
 
     @staticmethod
-    def _parse_triggers(rows: List[Dict]):
+    def parse_triggers(rows: List[Dict]):
         from ..show.types import ShowTriggerResult
+
         return [
             ShowTriggerResult(
                 trigger=row.get("Trigger", row.get("TRIGGER_NAME")),
@@ -192,8 +200,9 @@ class ShowMixin:
         ]
 
     @staticmethod
-    def _parse_create_trigger(rows: List[Dict], trigger_name: str):
+    def parse_create_trigger(rows: List[Dict], trigger_name: str):
         from ..show.types import ShowCreateTriggerResult
+
         if not rows:
             return None
         row = rows[0]
@@ -206,24 +215,21 @@ class ShowMixin:
         )
 
     @staticmethod
-    def _parse_variables(rows: List[Dict]):
+    def parse_variables(rows: List[Dict]):
         from ..show.types import ShowVariableResult
-        return [
-            ShowVariableResult(variable_name=row.get("Variable_name"), value=row.get("Value"))
-            for row in rows
-        ]
+
+        return [ShowVariableResult(variable_name=row.get("Variable_name"), value=row.get("Value")) for row in rows]
 
     @staticmethod
-    def _parse_status(rows: List[Dict]):
+    def parse_status(rows: List[Dict]):
         from ..show.types import ShowStatusResult
-        return [
-            ShowStatusResult(variable_name=row.get("Variable_name"), value=row.get("Value"))
-            for row in rows
-        ]
+
+        return [ShowStatusResult(variable_name=row.get("Variable_name"), value=row.get("Value")) for row in rows]
 
     @staticmethod
-    def _parse_processlist(rows: List[Dict]):
+    def parse_processlist(rows: List[Dict]):
         from ..show.types import ShowProcessListResult
+
         return [
             ShowProcessListResult(
                 id=row.get("Id", row.get("ID")),
@@ -239,16 +245,17 @@ class ShowMixin:
         ]
 
     @staticmethod
-    def _parse_warnings(rows: List[Dict]):
+    def parse_warnings(rows: List[Dict]):
         from ..show.types import ShowWarningResult
+
         return [
-            ShowWarningResult(level=row.get("Level"), code=row.get("Code"), message=row.get("Message"))
-            for row in rows
+            ShowWarningResult(level=row.get("Level"), code=row.get("Code"), message=row.get("Message")) for row in rows
         ]
 
     @staticmethod
-    def _parse_engines(rows: List[Dict]):
+    def parse_engines(rows: List[Dict]):
         from ..show.types import ShowEngineResult
+
         return [
             ShowEngineResult(
                 engine=row.get("Engine"),
@@ -261,8 +268,9 @@ class ShowMixin:
         ]
 
     @staticmethod
-    def _parse_charset(rows: List[Dict]):
+    def parse_charset(rows: List[Dict]):
         from ..show.types import ShowCharsetResult
+
         return [
             ShowCharsetResult(
                 charset=row.get("Charset"),
@@ -274,8 +282,9 @@ class ShowMixin:
         ]
 
     @staticmethod
-    def _parse_collation(rows: List[Dict]):
+    def parse_collation(rows: List[Dict]):
         from ..show.types import ShowCollationResult
+
         return [
             ShowCollationResult(
                 collation=row.get("Collation"),
@@ -289,13 +298,15 @@ class ShowMixin:
         ]
 
     @staticmethod
-    def _parse_grants(rows: List[Dict]):
+    def parse_grants(rows: List[Dict]):
         from ..show.types import ShowGrantResult
+
         return [ShowGrantResult(grants=row.get("Grants for")) for row in rows]
 
     @staticmethod
-    def _parse_plugins(rows: List[Dict]):
+    def parse_plugins(rows: List[Dict]):
         from ..show.types import ShowPluginResult
+
         return [
             ShowPluginResult(
                 name=row.get("Name"),
@@ -308,7 +319,7 @@ class ShowMixin:
         ]
 
 
-class SyncShowIntrospector(ShowMixin):
+class ShowIntrospector(ShowMixin):
     """Synchronous SHOW command sub-introspector for MySQL backends.
 
     All methods are synchronous. Method names do NOT have an _async suffix.
@@ -320,7 +331,7 @@ class SyncShowIntrospector(ShowMixin):
         variables = backend.introspector.show.variables(like="max_%")
     """
 
-    def __init__(self, backend: Any, executor: SyncIntrospectorExecutor) -> None:
+    def __init__(self, backend: Any, executor: IntrospectorExecutor) -> None:
         self._backend = backend
         self._executor = executor
 
@@ -334,19 +345,15 @@ class SyncShowIntrospector(ShowMixin):
 
     def create_table(self, table_name: str, schema: Optional[str] = None):
         """Get CREATE TABLE statement for a table."""
-        expr = ShowCreateTableExpression(self.dialect, table_name)
-        if schema:
-            expr.schema(schema)
+        expr = MySQLShowCreateTableStatement(self.dialect, table_name, schema=schema)
         sql, params = expr.to_sql()
-        return self._parse_create_table(self._exec(sql, params), table_name)
+        return self.parse_create_table(self._exec(sql, params), table_name)
 
     def create_view(self, view_name: str, schema: Optional[str] = None):
         """Get CREATE VIEW statement for a view."""
-        expr = ShowCreateViewExpression(self.dialect, view_name)
-        if schema:
-            expr.schema(schema)
+        expr = MySQLShowCreateViewStatement(self.dialect, view_name, schema=schema)
         sql, params = expr.to_sql()
-        return self._parse_create_view(self._exec(sql, params), view_name)
+        return self.parse_create_view(self._exec(sql, params), view_name)
 
     def columns(
         self,
@@ -356,23 +363,17 @@ class SyncShowIntrospector(ShowMixin):
         like: Optional[str] = None,
     ):
         """Get column information for a table."""
-        expr = ShowColumnsExpression(self.dialect, table_name)
-        if schema:
-            expr.schema(schema)
-        if full:
-            expr.full()
-        if like:
-            expr.like(like)
+        expr = MySQLShowColumnsStatement(
+            self.dialect, table_name, schema=schema, full=full, like_pattern=like
+        )
         sql, params = expr.to_sql()
-        return self._parse_columns(self._exec(sql, params))
+        return self.parse_columns(self._exec(sql, params))
 
     def indexes(self, table_name: str, schema: Optional[str] = None):
         """Get index information for a table."""
-        expr = ShowIndexExpression(self.dialect, table_name)
-        if schema:
-            expr.schema(schema)
+        expr = MySQLShowIndexStatement(self.dialect, table_name, schema=schema)
         sql, params = expr.to_sql()
-        return self._parse_indexes(self._exec(sql, params))
+        return self.parse_indexes(self._exec(sql, params))
 
     def tables(
         self,
@@ -381,131 +382,93 @@ class SyncShowIntrospector(ShowMixin):
         full: bool = False,
     ):
         """List tables in the database."""
-        expr = ShowTablesExpression(self.dialect)
-        if schema:
-            expr.schema(schema)
-        if like:
-            expr.like(like)
-        if full:
-            expr.full()
+        expr = MySQLShowTablesStatement(self.dialect, schema=schema, full=full, like_pattern=like)
         sql, params = expr.to_sql()
-        return self._parse_tables(self._exec(sql, params))
+        return self.parse_tables(self._exec(sql, params))
 
     def databases(self, like: Optional[str] = None):
         """List databases."""
-        expr = ShowDatabasesExpression(self.dialect)
-        if like:
-            expr.like(like)
+        expr = MySQLShowDatabasesStatement(self.dialect, like_pattern=like)
         sql, params = expr.to_sql()
-        return self._parse_databases(self._exec(sql, params))
+        return self.parse_databases(self._exec(sql, params))
 
     def table_status(self, schema: Optional[str] = None, like: Optional[str] = None):
         """Get table status information."""
-        expr = ShowTableStatusExpression(self.dialect)
-        if schema:
-            expr.schema(schema)
-        if like:
-            expr.like(like)
+        expr = MySQLShowTableStatusStatement(self.dialect, schema=schema, like_pattern=like)
         sql, params = expr.to_sql()
-        return self._parse_table_status(self._exec(sql, params))
+        return self.parse_table_status(self._exec(sql, params))
 
     def triggers(self, schema: Optional[str] = None, table_name: Optional[str] = None):
         """List triggers."""
-        expr = ShowTriggersExpression(self.dialect)
-        if schema:
-            expr.schema(schema)
-        if table_name:
-            expr.for_table(table_name)
+        expr = MySQLShowTriggersStatement(self.dialect, schema=schema, table_name=table_name)
         sql, params = expr.to_sql()
-        return self._parse_triggers(self._exec(sql, params))
+        return self.parse_triggers(self._exec(sql, params))
 
     def create_trigger(self, trigger_name: str, schema: Optional[str] = None):
         """Get CREATE TRIGGER statement."""
-        expr = ShowCreateTriggerExpression(self.dialect, trigger_name)
-        if schema:
-            expr.schema(schema)
+        expr = MySQLShowCreateTriggerStatement(self.dialect, trigger_name, schema=schema)
         sql, params = expr.to_sql()
-        return self._parse_create_trigger(self._exec(sql, params), trigger_name)
+        return self.parse_create_trigger(self._exec(sql, params), trigger_name)
 
     def variables(self, like: Optional[str] = None, session: bool = True):
         """Show server variables."""
-        expr = ShowVariablesExpression(self.dialect)
-        if like:
-            expr.like(like)
-        if not session:
-            expr.global_vars()
+        expr = MySQLShowVariablesStatement(self.dialect, like_pattern=like, session=session)
         sql, params = expr.to_sql()
-        return self._parse_variables(self._exec(sql, params))
+        return self.parse_variables(self._exec(sql, params))
 
     def status(self, like: Optional[str] = None, session: bool = True):
         """Show server status."""
-        expr = ShowStatusExpression(self.dialect)
-        if like:
-            expr.like(like)
-        if not session:
-            expr.global_status()
+        expr = MySQLShowStatusStatement(self.dialect, like_pattern=like, session=session)
         sql, params = expr.to_sql()
-        return self._parse_status(self._exec(sql, params))
+        return self.parse_status(self._exec(sql, params))
 
     def processlist(self, full: bool = False):
         """Show process list."""
-        expr = ShowProcessListExpression(self.dialect)
-        if full:
-            expr.full()
+        expr = MySQLShowProcessListStatement(self.dialect, full=full)
         sql, params = expr.to_sql()
-        return self._parse_processlist(self._exec(sql, params))
+        return self.parse_processlist(self._exec(sql, params))
 
     def warnings(self, limit: Optional[int] = None):
         """Show warnings."""
-        expr = ShowWarningsExpression(self.dialect)
-        if limit is not None:
-            expr.limit(limit)
+        expr = MySQLShowWarningsStatement(self.dialect, limit=limit)
         sql, params = expr.to_sql()
-        return self._parse_warnings(self._exec(sql, params))
+        return self.parse_warnings(self._exec(sql, params))
 
     def errors(self, limit: Optional[int] = None):
         """Show errors."""
-        expr = ShowErrorsExpression(self.dialect)
-        if limit is not None:
-            expr.limit(limit)
+        expr = MySQLShowErrorsStatement(self.dialect, limit=limit)
         sql, params = expr.to_sql()
-        return self._parse_warnings(self._exec(sql, params))
+        return self.parse_warnings(self._exec(sql, params))
 
     def engines(self):
         """Show storage engines."""
-        expr = ShowEnginesExpression(self.dialect)
+        expr = MySQLShowEnginesStatement(self.dialect)
         sql, params = expr.to_sql()
-        return self._parse_engines(self._exec(sql, params))
+        return self.parse_engines(self._exec(sql, params))
 
     def charset(self, like: Optional[str] = None):
         """Show character sets."""
-        expr = ShowCharsetExpression(self.dialect)
-        if like:
-            expr.like(like)
+        expr = MySQLShowCharsetStatement(self.dialect, like_pattern=like)
         sql, params = expr.to_sql()
-        return self._parse_charset(self._exec(sql, params))
+        return self.parse_charset(self._exec(sql, params))
 
     def collation(self, like: Optional[str] = None):
         """Show collations."""
-        expr = ShowCollationExpression(self.dialect)
-        if like:
-            expr.like(like)
+        expr = MySQLShowCollationStatement(self.dialect, like_pattern=like)
         sql, params = expr.to_sql()
-        return self._parse_collation(self._exec(sql, params))
+        return self.parse_collation(self._exec(sql, params))
 
     def grants(self, user: Optional[str] = None, host: Optional[str] = None):
         """Show grants."""
-        expr = ShowGrantsExpression(self.dialect)
-        if user:
-            expr.for_user(user, host)
+        expr = MySQLShowGrantsStatement(self.dialect, user=user, host=host)
         sql, params = expr.to_sql()
-        return self._parse_grants(self._exec(sql, params))
+        return self.parse_grants(self._exec(sql, params))
 
     def plugins(self):
         """Show plugins."""
-        expr = ShowPluginsExpression(self.dialect)
+        expr = MySQLShowPluginsStatement(self.dialect)
         sql, params = expr.to_sql()
-        return self._parse_plugins(self._exec(sql, params))
+        return self.parse_plugins(self._exec(sql, params))
 
 
 class AsyncShowIntrospector(ShowMixin):
@@ -535,19 +498,15 @@ class AsyncShowIntrospector(ShowMixin):
 
     async def create_table(self, table_name: str, schema: Optional[str] = None):
         """Get CREATE TABLE statement for a table."""
-        expr = ShowCreateTableExpression(self.dialect, table_name)
-        if schema:
-            expr.schema(schema)
+        expr = MySQLShowCreateTableStatement(self.dialect, table_name, schema=schema)
         sql, params = expr.to_sql()
-        return self._parse_create_table(await self._exec(sql, params), table_name)
+        return self.parse_create_table(await self._exec(sql, params), table_name)
 
     async def create_view(self, view_name: str, schema: Optional[str] = None):
         """Get CREATE VIEW statement for a view."""
-        expr = ShowCreateViewExpression(self.dialect, view_name)
-        if schema:
-            expr.schema(schema)
+        expr = MySQLShowCreateViewStatement(self.dialect, view_name, schema=schema)
         sql, params = expr.to_sql()
-        return self._parse_create_view(await self._exec(sql, params), view_name)
+        return self.parse_create_view(await self._exec(sql, params), view_name)
 
     async def columns(
         self,
@@ -557,23 +516,17 @@ class AsyncShowIntrospector(ShowMixin):
         like: Optional[str] = None,
     ):
         """Get column information for a table."""
-        expr = ShowColumnsExpression(self.dialect, table_name)
-        if schema:
-            expr.schema(schema)
-        if full:
-            expr.full()
-        if like:
-            expr.like(like)
+        expr = MySQLShowColumnsStatement(
+            self.dialect, table_name, schema=schema, full=full, like_pattern=like
+        )
         sql, params = expr.to_sql()
-        return self._parse_columns(await self._exec(sql, params))
+        return self.parse_columns(await self._exec(sql, params))
 
     async def indexes(self, table_name: str, schema: Optional[str] = None):
         """Get index information for a table."""
-        expr = ShowIndexExpression(self.dialect, table_name)
-        if schema:
-            expr.schema(schema)
+        expr = MySQLShowIndexStatement(self.dialect, table_name, schema=schema)
         sql, params = expr.to_sql()
-        return self._parse_indexes(await self._exec(sql, params))
+        return self.parse_indexes(await self._exec(sql, params))
 
     async def tables(
         self,
@@ -582,128 +535,90 @@ class AsyncShowIntrospector(ShowMixin):
         full: bool = False,
     ):
         """List tables in the database."""
-        expr = ShowTablesExpression(self.dialect)
-        if schema:
-            expr.schema(schema)
-        if like:
-            expr.like(like)
-        if full:
-            expr.full()
+        expr = MySQLShowTablesStatement(self.dialect, schema=schema, full=full, like_pattern=like)
         sql, params = expr.to_sql()
-        return self._parse_tables(await self._exec(sql, params))
+        return self.parse_tables(await self._exec(sql, params))
 
     async def databases(self, like: Optional[str] = None):
         """List databases."""
-        expr = ShowDatabasesExpression(self.dialect)
-        if like:
-            expr.like(like)
+        expr = MySQLShowDatabasesStatement(self.dialect, like_pattern=like)
         sql, params = expr.to_sql()
-        return self._parse_databases(await self._exec(sql, params))
+        return self.parse_databases(await self._exec(sql, params))
 
     async def table_status(self, schema: Optional[str] = None, like: Optional[str] = None):
         """Get table status information."""
-        expr = ShowTableStatusExpression(self.dialect)
-        if schema:
-            expr.schema(schema)
-        if like:
-            expr.like(like)
+        expr = MySQLShowTableStatusStatement(self.dialect, schema=schema, like_pattern=like)
         sql, params = expr.to_sql()
-        return self._parse_table_status(await self._exec(sql, params))
+        return self.parse_table_status(await self._exec(sql, params))
 
     async def triggers(self, schema: Optional[str] = None, table_name: Optional[str] = None):
         """List triggers."""
-        expr = ShowTriggersExpression(self.dialect)
-        if schema:
-            expr.schema(schema)
-        if table_name:
-            expr.for_table(table_name)
+        expr = MySQLShowTriggersStatement(self.dialect, schema=schema, table_name=table_name)
         sql, params = expr.to_sql()
-        return self._parse_triggers(await self._exec(sql, params))
+        return self.parse_triggers(await self._exec(sql, params))
 
     async def create_trigger(self, trigger_name: str, schema: Optional[str] = None):
         """Get CREATE TRIGGER statement."""
-        expr = ShowCreateTriggerExpression(self.dialect, trigger_name)
-        if schema:
-            expr.schema(schema)
+        expr = MySQLShowCreateTriggerStatement(self.dialect, trigger_name, schema=schema)
         sql, params = expr.to_sql()
-        return self._parse_create_trigger(await self._exec(sql, params), trigger_name)
+        return self.parse_create_trigger(await self._exec(sql, params), trigger_name)
 
     async def variables(self, like: Optional[str] = None, session: bool = True):
         """Show server variables."""
-        expr = ShowVariablesExpression(self.dialect)
-        if like:
-            expr.like(like)
-        if not session:
-            expr.global_vars()
+        expr = MySQLShowVariablesStatement(self.dialect, like_pattern=like, session=session)
         sql, params = expr.to_sql()
-        return self._parse_variables(await self._exec(sql, params))
+        return self.parse_variables(await self._exec(sql, params))
 
     async def status(self, like: Optional[str] = None, session: bool = True):
         """Show server status."""
-        expr = ShowStatusExpression(self.dialect)
-        if like:
-            expr.like(like)
-        if not session:
-            expr.global_status()
+        expr = MySQLShowStatusStatement(self.dialect, like_pattern=like, session=session)
         sql, params = expr.to_sql()
-        return self._parse_status(await self._exec(sql, params))
+        return self.parse_status(await self._exec(sql, params))
 
     async def processlist(self, full: bool = False):
         """Show process list."""
-        expr = ShowProcessListExpression(self.dialect)
-        if full:
-            expr.full()
+        expr = MySQLShowProcessListStatement(self.dialect, full=full)
         sql, params = expr.to_sql()
-        return self._parse_processlist(await self._exec(sql, params))
+        return self.parse_processlist(await self._exec(sql, params))
 
     async def warnings(self, limit: Optional[int] = None):
         """Show warnings."""
-        expr = ShowWarningsExpression(self.dialect)
-        if limit is not None:
-            expr.limit(limit)
+        expr = MySQLShowWarningsStatement(self.dialect, limit=limit)
         sql, params = expr.to_sql()
-        return self._parse_warnings(await self._exec(sql, params))
+        return self.parse_warnings(await self._exec(sql, params))
 
     async def errors(self, limit: Optional[int] = None):
         """Show errors."""
-        expr = ShowErrorsExpression(self.dialect)
-        if limit is not None:
-            expr.limit(limit)
+        expr = MySQLShowErrorsStatement(self.dialect, limit=limit)
         sql, params = expr.to_sql()
-        return self._parse_warnings(await self._exec(sql, params))
+        return self.parse_warnings(await self._exec(sql, params))
 
     async def engines(self):
         """Show storage engines."""
-        expr = ShowEnginesExpression(self.dialect)
+        expr = MySQLShowEnginesStatement(self.dialect)
         sql, params = expr.to_sql()
-        return self._parse_engines(await self._exec(sql, params))
+        return self.parse_engines(await self._exec(sql, params))
 
     async def charset(self, like: Optional[str] = None):
         """Show character sets."""
-        expr = ShowCharsetExpression(self.dialect)
-        if like:
-            expr.like(like)
+        expr = MySQLShowCharsetStatement(self.dialect, like_pattern=like)
         sql, params = expr.to_sql()
-        return self._parse_charset(await self._exec(sql, params))
+        return self.parse_charset(await self._exec(sql, params))
 
     async def collation(self, like: Optional[str] = None):
         """Show collations."""
-        expr = ShowCollationExpression(self.dialect)
-        if like:
-            expr.like(like)
+        expr = MySQLShowCollationStatement(self.dialect, like_pattern=like)
         sql, params = expr.to_sql()
-        return self._parse_collation(await self._exec(sql, params))
+        return self.parse_collation(await self._exec(sql, params))
 
     async def grants(self, user: Optional[str] = None, host: Optional[str] = None):
         """Show grants."""
-        expr = ShowGrantsExpression(self.dialect)
-        if user:
-            expr.for_user(user, host)
+        expr = MySQLShowGrantsStatement(self.dialect, user=user, host=host)
         sql, params = expr.to_sql()
-        return self._parse_grants(await self._exec(sql, params))
+        return self.parse_grants(await self._exec(sql, params))
 
     async def plugins(self):
         """Show plugins."""
-        expr = ShowPluginsExpression(self.dialect)
+        expr = MySQLShowPluginsStatement(self.dialect)
         sql, params = expr.to_sql()
-        return self._parse_plugins(await self._exec(sql, params))
+        return self.parse_plugins(await self._exec(sql, params))

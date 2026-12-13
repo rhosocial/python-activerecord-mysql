@@ -3,8 +3,8 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "rhosocial_activerecord_mysql"
-version = "1.0.0.dev10"
+name = "rhosocial-activerecord-mysql"
+version = "1.0.0.dev20"
 description = "MySQL backend implementation for rhosocial-activerecord, providing a robust and optimized MySQL database support."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -25,6 +25,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python :: 3 :: Only",
     "Framework :: Pydantic",
     "Framework :: Pydantic :: 2",
@@ -35,19 +36,27 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "rhosocial-activerecord>=0.9.0,<2.0.0",
-    "mysql-connector-python>=9.0.0"
+    "rhosocial-activerecord>=1.0.0.dev30,<2.0.0",
+    # The driver raises its floor with every series, so the pin has to follow
+    # the interpreter: 9.0.0 is the last release installable on 3.8 and 9.4.0
+    # the last on 3.9. Those two are exact because no later release can ever
+    # resolve there; 3.10+ tracks the current series.
+    "mysql-connector-python==9.0.0; python_version < '3.9'",
+    "mysql-connector-python==9.4.0; python_version >= '3.9' and python_version < '3.10'",
+    "mysql-connector-python>=26.7.0; python_version >= '3.10'",
 ]
 
 [project.optional-dependencies]
 # Development dependencies
 test = [
-    "pytest>=7.0.0",
+    "pytest",
     "coverage>=7.0.0",
-    "pytest-asyncio>=0.10.0",
-    "pytest-cov>=4.0.0",
-    "rhosocial-activerecord[test]>=0.9.0,<2.0.0",
+    "pytest-asyncio",
+    "pytest-cov",
+    "rhosocial-activerecord[test]>=1.0.0.dev30,<2.0.0",
     "rhosocial-activerecord-testsuite",
+    "fastapi>=0.110",
+    "httpx>=0.27",
     "tomli; python_version < '3.11'",
 ]
 dev = [
@@ -71,6 +80,9 @@ Documentation = "https://docs.python-activerecord.dev.rho.social"
 Repository = "https://github.com/rhosocial/python-activerecord-mysql.git"
 Issues = "https://github.com/rhosocial/python-activerecord-mysql/issues"
 
+[project.scripts]
+rhosocial-activerecord-mysql = "rhosocial.activerecord.backend.impl.mysql.__main__:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 namespaces = true
@@ -79,13 +91,32 @@ namespaces = true
 minversion = "7.0"
 addopts = "-ra -q"
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = [
     "tests",
+]
+markers = [
+    "requires_protocol: marks tests requiring specific backend protocol support",
+    "requires_functions: marks tests requiring specific database functions",
+    "requires_inner_join: marks tests requiring INNER JOIN support",
+    "basic_mapped_models: marks tests for models with custom column name mappings",
+    "mysql_json: marks MySQL-specific JSON tests",
+    "benchmark_fastapi: marks FastAPI benchmark tests",
+    "benchmark: marks benchmark tests",
+    "benchmark_backend: marks backend benchmark tests",
+    "benchmark_async: marks async benchmark tests",
+    "benchmark_sync: marks sync benchmark tests",
+    "benchmark_write: marks write benchmark tests",
+    "benchmark_read: marks read benchmark tests",
+    "feature: category label for feature-area tests; changes collection grouping only, not ordering",
+    "benchmark_relation: marks relation benchmarks; changes collection grouping only, not ordering",
+
 ]
 
 [tool.coverage.run]
 source = ["rhosocial.activerecord.backend.impl.mysql"]
 branch = true
+relative_files = true
 
 [tool.coverage.report]
 exclude_lines = [
@@ -111,7 +142,7 @@ line_length = 100
 [tool.ruff]
 line-length = 120
 target-version = "py38"
-select = ["E", "F", "B"]
+select = ["E", "F", "B", "PLW0603"]
 ignore = []
 
 [tool.mypy]
