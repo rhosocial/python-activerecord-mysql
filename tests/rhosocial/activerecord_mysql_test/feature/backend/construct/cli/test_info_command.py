@@ -16,10 +16,8 @@ import json
 import pytest
 
 from rhosocial.activerecord.backend.cli import info as info_cli
-from rhosocial.activerecord.backend.cli import partition as partition_cli
 from rhosocial.activerecord.backend.impl.mysql.__main__ import parse_args
 from rhosocial.activerecord.backend.impl.mysql.cli import info as backend_info
-from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 
 
 def _run(argv):
@@ -180,14 +178,6 @@ def test_protocol_member_detail_is_hidden_by_default():
     ]
     assert all("methods" not in entry for entry in plain_entries)
     assert any("methods" in entry for entry in detailed_entries)
-
-
-# ---------------------------------------------------------------------------
-# partition
-# ---------------------------------------------------------------------------
-def test_the_partition_section_equals_the_partition_cli_payload():
-    expected = partition_cli._status_payload(MySQLDialect(version=(8, 0, 0)))
-    assert _json(["partition"])["partition"] == expected
 
 
 # ---------------------------------------------------------------------------

@@ -21,6 +21,7 @@ from rhosocial.activerecord.backend.expression import (
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.types import IntegerType
 
+from rhosocial.activerecord.base.derivation import _TableDeriver
 from rhosocial.activerecord.model import ActiveRecord
 
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
@@ -130,7 +131,7 @@ class TestSuggestionsFeedTheOptions:
     def test_a_declared_model_renders_the_recommended_values(self, dialect):
         model = _declared_model(dialect, "suggested_options_model")
         engine, encoding = _suggestions(dialect)
-        sql, params = model.migrator(dialect=dialect).create_statement().to_sql()
+        sql, params = _TableDeriver(model, dialect).create_statement().to_sql()
 
         assert f"ENGINE='{engine.engine}'" in sql
         assert f"DEFAULT CHARSET='{encoding.charset}'" in sql
