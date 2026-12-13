@@ -436,16 +436,13 @@ class TestSplitAndMerge:
         assert all(swap.is_actionable for swap in answer.swaps)
         assert all(step.statement is not None for step in answer.steps)
 
-        # The branch swaps are new-name swaps; the old table's backup is a
-        # separate SWAP_BEFORE step in the reshape plan.
-        backup_step = next(
-            step for step in answer.steps if step.role.value == "swap_before"
-        )
-        assert backup_step.statement.to_sql() == (
+        # The first branch swap backs the source up before publishing both
+        # targets, so the executor never leaves `orders` behind.
+        assert answer.swaps[0].statements[0].to_sql() == (
             "RENAME TABLE `orders` TO `orders__bak`",
             (),
         )
-        assert answer.swaps[0].statements[0].to_sql() == (
+        assert answer.swaps[0].statements[1].to_sql() == (
             "RENAME TABLE `orders_2024__staging` TO `orders_2024`",
             (),
         )
@@ -476,7 +473,7 @@ class TestSplitAndMerge:
             "RENAME TABLE `orders_2024` TO `orders_2024__bak`",
             "RENAME TABLE `orders_2025` TO `orders_2025__bak`",
         ]
-        assert answer.swaps[0].statements[0].to_sql() == (
+        assert answer.swaps[0].statements[-1].to_sql() == (
             "RENAME TABLE `orders__staging` TO `orders`",
             (),
         )

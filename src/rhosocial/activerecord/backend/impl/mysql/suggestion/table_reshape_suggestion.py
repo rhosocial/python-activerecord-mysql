@@ -21,6 +21,7 @@ backend does not have.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import List, Tuple
 
 from ....expression.objects import Table
@@ -564,11 +565,22 @@ class MySQLTableReshapeSuggestionMixin:
                     alternatives=swap.alternatives,
                     property_reports=suggestion_property_reports(requested, ()),
                 )
+            if position == 0 and backup_statements:
+                # The source backups belong to the first swap that publishes a
+                # target, so the executor (which drives swaps, not raw steps)
+                # never leaves a source table behind under its old name.
+                swap = replace(
+                    swap,
+                    steps=tuple(backup_steps) + swap.steps,
+                    statements=tuple(backup_statements) + swap.statements,
+                    rollback_statements=swap.rollback_statements
+                    + tuple(backup_rollbacks),
+                )
             swaps.append(swap)
 
-        steps = tuple(create_steps) + tuple(backup_steps)
-        statements = tuple(create_statements) + tuple(backup_statements)
-        rollback_statements = tuple(reversed(backup_rollbacks))
+        steps = tuple(create_steps)
+        statements = tuple(create_statements)
+        rollback_statements = ()
         for swap in swaps:
             steps += swap.steps
             statements += swap.statements
