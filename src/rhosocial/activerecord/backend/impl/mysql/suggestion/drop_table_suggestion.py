@@ -6,6 +6,7 @@ from __future__ import annotations
 from ....expression.objects import Table
 from ....expression.statements import DropTableStatement
 from ....suggestion import (
+    ChangePointFallback,
     DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
@@ -61,9 +62,7 @@ class MySQLDropTableSuggestionMixin:
         owned_sequences = tuple(request.owned_sequences or ())
         external_sequences = tuple(request.external_sequences or ())
         dispositions = (
-            sequence_dispositions(self, owned_sequences, external_sequences)
-            if supported
-            else ()
+            sequence_dispositions(self, owned_sequences, external_sequences) if supported else ()
         )
         steps = ()
         if supported and has_plan_facts(request):
@@ -85,15 +84,31 @@ class MySQLDropTableSuggestionMixin:
         )
         return DropTableSuggestion(
             status=(
-                SuggestionAnswerStatus.SATISFIED
-                if supported
-                else SuggestionAnswerStatus.REFUSED
+                SuggestionAnswerStatus.SATISFIED if supported else SuggestionAnswerStatus.REFUSED
             ),
             state=SuggestionValueState.VALUED if supported else SuggestionValueState.ABSENT,
             statements=statements,
             inline=supported and (not steps or single_table_step),
             transactional_ddl=transactional,
             property_reports=reports,
+            alternatives=(
+                ()
+                if supported
+                else (
+                    (ChangePointFallback.SUPPLY_DECLARATION,)
+                    if not isinstance(table, Table)
+                    else (ChangePointFallback.MIGRATION,)
+                )
+            ),
+            reason=(
+                ""
+                if supported
+                else (
+                    "DROP TABLE needs an expression Table reference"
+                    if not isinstance(table, Table)
+                    else "this backend cannot drop tables"
+                )
+            ),
             steps=steps,
             failure_policy=failure_policy(transactional, step_count),
             advisories=chain_advisories(transactional, step_count),

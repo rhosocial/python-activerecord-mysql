@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from ....expression.objects import Table
 from ....suggestion import (
+    ChangePointFallback,
     CreateTableSuggestion,
     PartitionProperty,
     SuggestionAnswerStatus,
@@ -81,6 +82,24 @@ class MySQLCreateTableSuggestionMixin:
             inline=supported and (not steps or single_table_step),
             transactional_ddl=transactional,
             property_reports=reports,
+            alternatives=(
+                ()
+                if supported
+                else (
+                    (ChangePointFallback.SUPPLY_DECLARATION,)
+                    if not isinstance(table, Table)
+                    else (ChangePointFallback.MIGRATION,)
+                )
+            ),
+            reason=(
+                ""
+                if supported
+                else (
+                    "CREATE TABLE needs an expression Table reference"
+                    if not isinstance(table, Table)
+                    else "this backend cannot create tables"
+                )
+            ),
             steps=steps,
             failure_policy=failure_policy(transactional, step_count),
             advisories=chain_advisories(transactional, step_count),
