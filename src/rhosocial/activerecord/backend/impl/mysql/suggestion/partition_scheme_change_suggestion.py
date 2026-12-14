@@ -3,131 +3,205 @@
 
 Only one transition has a real migration-time chain on this server: dropping
 partitioning from an already partitioned table. The existing
-the ``remove_partitioning`` maintenance operation turns the old strategy into
+``remove_partitioning`` maintenance operation turns the old strategy into
 ``MySQLRemovePartitioningExpression``, rendered by this dialect as ``ALTER TABLE
-<t> REMOVE PARTITIONING``; this point delegates to it rather than building DDL.
+<t> REMOVE PARTITIONING``; this request delegates to it rather than building DDL.
 
 The other transitions have no such chain. Adding partitioning to an existing
-table needs a table rebuild (``build`` returns a CREATE TABLE
-clause, not an ALTER action), and MySQL cannot change one scheme into another
-in place -- REORGANIZE PARTITION only redistributes partitions within the
-current scheme. Both are answered explicit ``False``; no partition DDL is
-invented here.
+table needs a table rebuild (``build`` returns a CREATE TABLE clause, not an
+ALTER action), and MySQL cannot change one scheme into another in place --
+REORGANIZE PARTITION only redistributes partitions within the current scheme.
+Both are answered with an explicit refusal; no partition DDL is invented here.
+
+A delegated refusal is propagated: its alternatives are translated into the
+change-point fallback vocabulary and its report reasons are carried into this
+answer's reason, never folded into a silent ``absent``.
 """
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from ....suggestion import (
-    ChangePointFallback,
+    PartitionOperation,
     PartitionRemovePartitioningRequest,
+)
+from ....suggestion.definitions.change_plan import (
+    ChangePointFallback,
+    ChangePointProperty,
+    PartitionSchemeChangeRequest,
     PartitionSchemeChangeSuggestion,
 )
+from ....suggestion.definitions.state import SuggestionAnswerStatus
 from ._change_projection import partition_strategy
-from ._change_refusal import refuse
+from ._change_refusal import absent, refuse, valued
 
 __all__ = ["MySQLPartitionSchemeChangeSuggestionMixin"]
-
-_REQUESTED = ("table_name", "old_partition_declaration", "new_partition_declaration")
 
 #: The mechanisms a refusal can still point to. The kinds are the vocabulary;
 #: the spelling an operator reads stays in ``reason``.
 _REBUILD = (ChangePointFallback.REBUILD, ChangePointFallback.MIGRATION)
 _MANUAL = (ChangePointFallback.MIGRATION,)
 
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST = PartitionSchemeChangeRequest()
+
+
+def _fallbacks(operations) -> tuple:
+    """Translate a partition operation's alternatives into change-point ones."""
+    mapped = []
+    for operation in operations:
+        fallback = (
+            ChangePointFallback.REBUILD
+            if operation is PartitionOperation.BUILD
+            else ChangePointFallback.OTHER_CLAUSE
+        )
+        if fallback not in mapped:
+            mapped.append(fallback)
+    if ChangePointFallback.MIGRATION not in mapped:
+        mapped.append(ChangePointFallback.MIGRATION)
+    return tuple(mapped)
+
+
+def _refusal_reason(answer) -> str:
+    """Read a delegated refusal's explanations back into one sentence."""
+    words = [report.reason for report in answer.property_reports if report.reason]
+    if words:
+        return "REMOVE PARTITIONING cannot be applied: " + "; ".join(words)
+    return "REMOVE PARTITIONING cannot be applied to this table"
+
 
 class MySQLPartitionSchemeChangeSuggestionMixin:
     """Reuse the existing REMOVE PARTITIONING chain where it applies."""
 
     def suggest_partition_scheme_change(
-        self, point: PartitionSchemeChangeSuggestion
+        self,
+        request: PartitionSchemeChangeRequest = _DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST,
     ) -> PartitionSchemeChangeSuggestion:
-        """Return the remove-partitioning chain, ``False`` or ``None``.
+        """Return the remove-partitioning chain, a refusal or an absent answer.
 
-        ``None`` means the old and new projections agree. A partitioned table
-        becoming unpartitioned delegates to the ``remove_partitioning`` operation's
-        own protocol. An unreadable old strategy, a table gaining
-        partitioning, or a scheme-to-scheme change answers explicit ``False``.
+        ``absent`` means the old and new projections agree. A partitioned table
+        becoming unpartitioned delegates to the ``remove_partitioning``
+        operation's own protocol. An unreadable old strategy, a table gaining
+        partitioning, or a scheme-to-scheme change is refused.
         """
-        old, new = point.old_partition, point.new_partition
+        old, new = request.old_partition, request.new_partition
         if old == new:
-            return replace(point, operations=None)
-        if old is None:
-            reason = (
-                "adding partitioning to an unpartitioned table needs a table rebuild, "
-                "not an ALTER action"
+            return absent(
+                PartitionSchemeChangeSuggestion,
+                request,
+                honoured=(
+                    ChangePointProperty.TABLE_NAME,
+                    ChangePointProperty.OLD_PARTITION,
+                    ChangePointProperty.NEW_PARTITION,
+                ),
+                reason="the old and new partition schemes agree",
             )
-            honoured = ["table_name"]
-            reasons = {}
-            if point.new_partition_declaration is not None:
-                honoured.append("new_partition_declaration")
+        if old is None:
+            honoured = [ChangePointProperty.TABLE_NAME]
+            reasons = {
+                ChangePointProperty.OLD_PARTITION: (
+                    "there is no old partitioning to change from"
+                )
+            }
+            if request.new_partition_declaration is not None:
+                honoured.append(ChangePointProperty.NEW_PARTITION_DECLARATION)
             else:
-                reasons["new_partition_declaration"] = (
+                reasons[ChangePointProperty.NEW_PARTITION_DECLARATION] = (
                     "only the frozen new-partition projection was supplied"
                 )
-            reasons["old_partition_declaration"] = "there is no old partitioning to change from"
             return refuse(
-                point,
-                requested=_REQUESTED,
+                PartitionSchemeChangeSuggestion,
+                request,
                 honoured=honoured,
                 reasons=reasons,
-                reason=reason,
+                reason=(
+                    "adding partitioning to an unpartitioned table needs a table "
+                    "rebuild, not an ALTER action"
+                ),
                 alternatives=_REBUILD,
             )
         strategy = partition_strategy(self, old)
         if strategy is None:
-            reason = "the old partitioning cannot be read as a strategy"
-            honoured = ["table_name"]
+            honoured = [ChangePointProperty.TABLE_NAME]
             reasons = {
-                "old_partition_declaration": (
+                ChangePointProperty.OLD_PARTITION_DECLARATION: (
                     "the scheme is read from the old partition projection, which "
                     "cannot be rebuilt"
                 )
             }
-            if point.new_partition_declaration is not None:
-                honoured.append("new_partition_declaration")
+            if request.new_partition_declaration is not None:
+                honoured.append(ChangePointProperty.NEW_PARTITION_DECLARATION)
             else:
-                reasons["new_partition_declaration"] = (
+                reasons[ChangePointProperty.NEW_PARTITION_DECLARATION] = (
                     "only the frozen new-partition projection was supplied"
                 )
             return refuse(
-                point,
-                requested=_REQUESTED,
+                PartitionSchemeChangeSuggestion,
+                request,
                 honoured=honoured,
                 reasons=reasons,
-                reason=reason,
+                reason="the old partitioning cannot be read as a strategy",
                 alternatives=_MANUAL,
             )
         if new is not None:
-            reason = (
-                "MySQL cannot change one partitioning scheme into another in place; "
-                "REORGANIZE PARTITION only redistributes partitions within the current "
-                "scheme"
-            )
-            honoured = ["table_name"]
+            honoured = [ChangePointProperty.TABLE_NAME]
             reasons = {}
-            if point.old_partition_declaration is not None:
-                honoured.append("old_partition_declaration")
+            if request.old_partition_declaration is not None:
+                honoured.append(ChangePointProperty.OLD_PARTITION_DECLARATION)
             else:
-                reasons["old_partition_declaration"] = (
+                reasons[ChangePointProperty.OLD_PARTITION_DECLARATION] = (
                     "only the frozen old-partition projection was supplied"
                 )
-            if point.new_partition_declaration is not None:
-                honoured.append("new_partition_declaration")
+            if request.new_partition_declaration is not None:
+                honoured.append(ChangePointProperty.NEW_PARTITION_DECLARATION)
             else:
-                reasons["new_partition_declaration"] = (
+                reasons[ChangePointProperty.NEW_PARTITION_DECLARATION] = (
                     "only the frozen new-partition projection was supplied"
                 )
             return refuse(
-                point,
-                requested=_REQUESTED,
+                PartitionSchemeChangeSuggestion,
+                request,
                 honoured=honoured,
                 reasons=reasons,
-                reason=reason,
+                reason=(
+                    "MySQL cannot change one partitioning scheme into another in place; "
+                    "REORGANIZE PARTITION only redistributes partitions within the "
+                    "current scheme"
+                ),
                 alternatives=_REBUILD,
             )
         answer = self.suggest_partition_remove_partitioning(
-            PartitionRemovePartitioningRequest(strategy=strategy, table=point.table_name)
+            PartitionRemovePartitioningRequest(
+                strategy=strategy, table=request.table_name
+            )
         )
-        return replace(point, operations=answer.operations if answer.is_actionable else None)
+        if answer.is_actionable:
+            return valued(
+                PartitionSchemeChangeSuggestion,
+                request,
+                answer.operations,
+                honoured=(
+                    ChangePointProperty.TABLE_NAME,
+                    ChangePointProperty.OLD_PARTITION,
+                    ChangePointProperty.NEW_PARTITION,
+                ),
+            )
+        if answer.status is SuggestionAnswerStatus.REFUSED:
+            return refuse(
+                PartitionSchemeChangeSuggestion,
+                request,
+                honoured=(ChangePointProperty.TABLE_NAME,),
+                reasons={
+                    ChangePointProperty.OLD_PARTITION: _refusal_reason(answer),
+                },
+                reason=_refusal_reason(answer),
+                alternatives=_fallbacks(answer.alternatives),
+            )
+        return absent(
+            PartitionSchemeChangeSuggestion,
+            request,
+            honoured=(ChangePointProperty.TABLE_NAME,),
+            reason=_refusal_reason(answer)
+            if answer.property_reports
+            else "REMOVE PARTITIONING has no action for this table",
+        )

@@ -16,16 +16,15 @@ MySQL 26.7.0 server:
 A frozen projection identifies a constraint's name, but a branch carrying only
 ``columns`` is ambiguous between PRIMARY KEY and UNIQUE, and a projection can
 never supply the live node ``AddTableConstraintAction`` needs. The enriched
-point carries the model's own ``TableConstraint`` declarations, whose ``branch``
-keeps the kind. They take precedence over the projections; a name covered only
-by a projection stays subject to the old, conservative rules. EXCLUDE, an
-unnameable or unidentifiable constraint, and a PRIMARY KEY drop remain
-explicit ``False``.
+request carries the model's own ``TableConstraint`` declarations, whose
+``branch`` keeps the kind. They take precedence over the projections; a name
+covered only by a projection stays subject to the old, conservative rules.
+EXCLUDE, an unnameable or unidentifiable constraint, and a PRIMARY KEY drop
+remain explicit refusals.
 """
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import Dict, List, Optional, Tuple
 
 from ....expression.statements.ddl_alter import (
@@ -39,23 +38,25 @@ from ....expression.statements.ddl_table import (
     TablePrimaryKeyConstraint,
     TableUniqueConstraint,
 )
-from ....suggestion import TableConstraintChangeSuggestion
-from ....suggestion.definitions import ChangePointFallback
+from ....suggestion.definitions.change_plan import (
+    ChangePointFallback,
+    ChangePointProperty,
+    TableConstraintChangeRequest,
+    TableConstraintChangeSuggestion,
+)
 from ._change_projection import constraint_info, fingerprint
-from ._change_refusal import refuse
+from ._change_refusal import absent, refuse, valued
 
 __all__ = ["MySQLTableConstraintChangeSuggestionMixin"]
-
-_REQUESTED = (
-    "table_name",
-    "old_constraint_declarations",
-    "new_constraint_declarations",
-)
 
 #: The mechanisms a refusal can still point to. The kinds are the vocabulary;
 #: the spelling an operator reads stays in ``reason``.
 _REBUILD = (ChangePointFallback.REBUILD, ChangePointFallback.MIGRATION)
 _MANUAL = (ChangePointFallback.MIGRATION,)
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_TABLE_CONSTRAINT_CHANGE_REQUEST = TableConstraintChangeRequest()
 
 _ADDABLE = frozenset(
     {
@@ -80,7 +81,7 @@ _Entry = Tuple[str, Optional[type], Optional[TableConstraint], object, str]
 def _entries(
     projections: Tuple[object, ...], declarations: Tuple[object, ...]
 ) -> Optional[List[_Entry]]:
-    """Read one side of a point, preferring its live declarations.
+    """Read one side of a request, preferring its live declarations.
 
     Names are unique across both sources; a duplicate or an unreadable name is
     ambiguous and returns ``None``. A projection is consulted only for a name
@@ -109,10 +110,11 @@ def _entries(
 
 
 class MySQLTableConstraintChangeSuggestionMixin:
-    """Suggest ADD/DROP CONSTRAINT actions for a constraint-change point."""
+    """Suggest ADD/DROP CONSTRAINT actions for a constraint-change request."""
 
     def suggest_table_constraint_change(
-        self, point: TableConstraintChangeSuggestion
+        self,
+        request: TableConstraintChangeRequest = _DEFAULT_TABLE_CONSTRAINT_CHANGE_REQUEST,
     ) -> TableConstraintChangeSuggestion:
         """Return one real action per statement, drops before adds.
 
@@ -120,55 +122,73 @@ class MySQLTableConstraintChangeSuggestionMixin:
         ``AddTableConstraintAction`` chains, including a same-name redefinition
         (drop the old name, add the new declaration). A PRIMARY KEY drop, an
         EXCLUDE add, a name that cannot be identified, or a new constraint with
-        no live node is answered explicit ``False``; nothing changed is ``None``.
+        no live node is answered with an explicit refusal; nothing changed is
+        ``satisfied/absent``.
         """
         if (
-            not point.old_constraints
-            and not point.new_constraints
-            and not (point.old_constraint_declarations or point.new_constraint_declarations)
-        ):
-            return replace(point, operations=None)
-        if not self.supports_add_constraint() or not self.supports_drop_constraint():
-            reason = (
-                "this server does not accept both ADD CONSTRAINT and DROP CONSTRAINT, "
-                "so a constraint change has no ALTER spelling"
+            not request.old_constraints
+            and not request.new_constraints
+            and not (
+                request.old_constraint_declarations
+                or request.new_constraint_declarations
             )
-            return refuse(
-                point,
-                requested=_REQUESTED,
+        ):
+            return absent(
+                TableConstraintChangeSuggestion,
+                request,
+                honoured=(ChangePointProperty.TABLE_NAME,),
                 reasons={
-                    "table_name": "not read: the dialect lacks the ADD/DROP CONSTRAINT grammar",
-                    "old_constraint_declarations": (
+                    ChangePointProperty.OLD_CONSTRAINTS: "no old constraint was supplied",
+                    ChangePointProperty.NEW_CONSTRAINTS: "no new constraint was supplied",
+                },
+                reason="the declaration keeps its constraint set",
+            )
+        if not self.supports_add_constraint() or not self.supports_drop_constraint():
+            return refuse(
+                TableConstraintChangeSuggestion,
+                request,
+                reasons={
+                    ChangePointProperty.TABLE_NAME: (
                         "not read: the dialect lacks the ADD/DROP CONSTRAINT grammar"
                     ),
-                    "new_constraint_declarations": (
+                    ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS: (
+                        "not read: the dialect lacks the ADD/DROP CONSTRAINT grammar"
+                    ),
+                    ChangePointProperty.NEW_CONSTRAINT_DECLARATIONS: (
                         "not read: the dialect lacks the ADD/DROP CONSTRAINT grammar"
                     ),
                 },
-                reason=reason,
+                reason=(
+                    "this server does not accept both ADD CONSTRAINT and DROP CONSTRAINT, "
+                    "so a constraint change has no ALTER spelling"
+                ),
                 alternatives=_REBUILD,
             )
 
-        old_entries = _entries(point.old_constraints, point.old_constraint_declarations)
-        new_entries = _entries(point.new_constraints, point.new_constraint_declarations)
+        old_entries = _entries(
+            request.old_constraints, request.old_constraint_declarations
+        )
+        new_entries = _entries(
+            request.new_constraints, request.new_constraint_declarations
+        )
         if old_entries is None or new_entries is None:
             reason = (
                 "a constraint name is missing or repeated, or a declaration cannot be "
                 "identified as a live TableConstraint"
             )
-            honoured = ["table_name"]
+            honoured = [ChangePointProperty.TABLE_NAME]
             reasons = {}
             if old_entries is None:
-                reasons["old_constraint_declarations"] = reason
+                reasons[ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS] = reason
             else:
-                honoured.append("old_constraint_declarations")
+                honoured.append(ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS)
             if new_entries is None:
-                reasons["new_constraint_declarations"] = reason
+                reasons[ChangePointProperty.NEW_CONSTRAINT_DECLARATIONS] = reason
             else:
-                honoured.append("new_constraint_declarations")
+                honoured.append(ChangePointProperty.NEW_CONSTRAINT_DECLARATIONS)
             return refuse(
-                point,
-                requested=_REQUESTED,
+                TableConstraintChangeSuggestion,
+                request,
                 honoured=honoured,
                 reasons=reasons,
                 reason=reason,
@@ -199,9 +219,9 @@ class MySQLTableConstraintChangeSuggestionMixin:
                         "CONSTRAINT addresses"
                     )
                 return refuse(
-                    point,
-                    requested=_REQUESTED,
-                    honoured=_REQUESTED,
+                    TableConstraintChangeSuggestion,
+                    request,
+                    honoured=request.requested,
                     reason=reason,
                     alternatives=_MANUAL,
                 )
@@ -212,17 +232,17 @@ class MySQLTableConstraintChangeSuggestionMixin:
                 continue
             if live is None:
                 reason = f"constraint {name!r} has no live TableConstraint declaration to add"
-                honoured = ["table_name"]
-                reasons = {"new_constraint_declarations": reason}
-                if point.old_constraint_declarations:
-                    honoured.append("old_constraint_declarations")
+                honoured = [ChangePointProperty.TABLE_NAME]
+                reasons = {ChangePointProperty.NEW_CONSTRAINT_DECLARATIONS: reason}
+                if request.old_constraint_declarations:
+                    honoured.append(ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS)
                 else:
-                    reasons["old_constraint_declarations"] = (
+                    reasons[ChangePointProperty.OLD_CONSTRAINT_DECLARATIONS] = (
                         "no live old constraint declaration was supplied"
                     )
                 return refuse(
-                    point,
-                    requested=_REQUESTED,
+                    TableConstraintChangeSuggestion,
+                    request,
                     honoured=honoured,
                     reasons=reasons,
                     reason=reason,
@@ -234,9 +254,9 @@ class MySQLTableConstraintChangeSuggestionMixin:
                     "through ADD CONSTRAINT"
                 )
                 return refuse(
-                    point,
-                    requested=_REQUESTED,
-                    honoured=_REQUESTED,
+                    TableConstraintChangeSuggestion,
+                    request,
+                    honoured=request.requested,
                     reason=reason,
                     alternatives=_MANUAL,
                 )
@@ -248,12 +268,25 @@ class MySQLTableConstraintChangeSuggestionMixin:
                         "dropped by name"
                     )
                     return refuse(
-                        point,
-                        requested=_REQUESTED,
-                        honoured=_REQUESTED,
+                        TableConstraintChangeSuggestion,
+                        request,
+                        honoured=request.requested,
                         reason=reason,
                         alternatives=_MANUAL,
                     )
                 drops.append(DropTableConstraintAction(self, name))
             adds.append(AddTableConstraintAction(self, live))
-        return replace(point, operations=tuple(drops + adds) or None)
+        operations = tuple(drops + adds)
+        if not operations:
+            return absent(
+                TableConstraintChangeSuggestion,
+                request,
+                honoured=request.requested,
+                reason="the old and new constraint sets agree",
+            )
+        return valued(
+            TableConstraintChangeSuggestion,
+            request,
+            operations,
+            honoured=request.requested,
+        )

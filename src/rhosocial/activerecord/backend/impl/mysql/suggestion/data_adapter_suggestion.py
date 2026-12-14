@@ -4,25 +4,45 @@
 The adapter suggestion is a value answer, not an expression, so it lives
 beside the other suggestions rather than in the backend mixin. The registry
 itself belongs to the backend instance; this mixin only reads it.
+
+The table is sparse: a key absent from it means the driver binds that value
+natively. A key present with no registered adapter is an explicit refusal --
+there is a value that needs adapting but no adapter -- and is never folded into
+the same absence as native pass-through.
 """
 
 import logging
 
 from rhosocial.activerecord.backend.adapters.portable import PORTABLE_TYPE_MAPPINGS
 from rhosocial.activerecord.backend.base.type_adaption import merge_adapter_suggestions
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.data_adapters import (
+    DataAdapterEntry,
+    DataAdapterRequest,
     DataAdapterSuggestion,
+    data_adapter_answer,
 )
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    TypeFallback,
+    type_property_reports,
+)
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_DATA_ADAPTER_REQUEST = DataAdapterRequest()
 
 
 class MySQLDataAdapterSuggestionMixin:
     """Provides default type adapter suggestions for MySQL."""
 
-    def suggest_data_adapters(self) -> DataAdapterSuggestion:
-        """Provides default type adapter suggestions for MySQL.
+    def suggest_data_adapters(
+        self, request: DataAdapterRequest = _DEFAULT_DATA_ADAPTER_REQUEST
+    ) -> DataAdapterSuggestion:
+        """Provide default type adapter suggestions for MySQL.
 
         The framework's portable defaults are the base; MySQL merges its own
         pairs on top, including the neutral families it carries as TEXT/BLOB.
+        A pair with no registered adapter becomes a refusal entry naming the
+        ways out, not a silently missing key.
         """
         from datetime import date, datetime, time
         from decimal import Decimal
@@ -58,15 +78,26 @@ class MySQLDataAdapterSuggestionMixin:
             (IPAddress, str),
         ]
 
-        suggestions = merge_adapter_suggestions(base, type_mappings, self.adapter_registry)
+        merged = merge_adapter_suggestions(base, type_mappings, self.adapter_registry)
+        entries = {}
+        for py_type, pair in merged.items():
+            if pair is None or pair[0] is None:
+                entries[py_type] = DataAdapterEntry.refused(
+                    (TypeFallback.SUPPLY_DECLARATION, TypeFallback.NATIVE_PASSTHROUGH),
+                    "no adapter is registered for this type; declare one with "
+                    "UseAdapter or let the driver bind it natively",
+                )
+            else:
+                entries[py_type] = DataAdapterEntry.valued(*pair)
         for py_type, db_type in type_mappings:
-            if py_type not in suggestions:
+            if py_type not in merged:
                 self.log(
                     logging.DEBUG,
                     f"No adapter found for ({py_type.__name__}, {db_type.__name__}). "
                     "Suggestion will not be provided for this type.",
                 )
-        return DataAdapterSuggestion(table=suggestions)
+        reports = type_property_reports(request.requested, request.requested)
+        return data_adapter_answer(entries, request, DataAdapterSuggestion, reports)
 
 
 __all__ = ["MySQLDataAdapterSuggestionMixin"]

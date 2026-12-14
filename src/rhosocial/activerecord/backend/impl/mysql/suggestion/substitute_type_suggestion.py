@@ -7,8 +7,14 @@ from the rendered concepts because a type that is rendered needs no substitute;
 the reasoning for every entry is carried on :meth:`suggest_substitute_types`.
 """
 
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.data_types import (
+    SubstituteTypeEntry,
+    SubstituteTypeRequest,
     SubstituteTypeSuggestion,
+    substitute_type_answer,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    type_property_reports,
 )
 from rhosocial.activerecord.backend.expression.types import (
     DoubleType,
@@ -23,11 +29,17 @@ from ..expression.types.types import (
     MySQLVarBinaryType,
 )
 
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_SUBSTITUTE_TYPE_REQUEST = SubstituteTypeRequest()
+
 
 class MySQLSubstituteTypeSuggestionMixin:
     """Cross-backend type-consistency suggestions for MySQL."""
 
-    def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
+    def suggest_substitute_types(
+        self, request: SubstituteTypeRequest = _DEFAULT_SUBSTITUTE_TYPE_REQUEST
+    ) -> SubstituteTypeSuggestion:
         """Cross-backend type-consistency suggestions for MySQL.
 
         Every core concept this dialect cannot spell is named here rather than
@@ -122,16 +134,21 @@ class MySQLSubstituteTypeSuggestionMixin:
             is a *display width*, not a storage size — so this one has no
             hidden default to get wrong.
         """
-        return SubstituteTypeSuggestion(
-            mapping={
-                "uuid": MySQLUUIDType,
-                "binary": MySQLBinaryType,
-                "varbinary": MySQLVarBinaryType,
-                "real": DoubleType,
-                "xml": TextType,
-                "array": JsonType,
-                "interval": IntegerType,
-            }
+        return substitute_type_answer(
+            {
+                concept: SubstituteTypeEntry.for_concept(concept, substitution)
+                for concept, substitution in {
+                    "uuid": MySQLUUIDType,
+                    "binary": MySQLBinaryType,
+                    "varbinary": MySQLVarBinaryType,
+                    "real": DoubleType,
+                    "xml": TextType,
+                    "array": JsonType,
+                    "interval": IntegerType,
+                }.items()
+            },
+            request,
+            type_property_reports(request.requested, request.requested),
         )
 
 

@@ -19,6 +19,7 @@ from rhosocial.activerecord.backend.expression import (
 )
 from rhosocial.activerecord.backend.expression.objects import Index, Table
 from rhosocial.activerecord.backend.expression.types import IntegerType, VarCharType
+from rhosocial.activerecord.backend.suggestion import IndexTypeVerdict
 
 from rhosocial.activerecord.backend.impl.mysql.expression import MySQLCreateTableOptions
 
@@ -60,7 +61,7 @@ def _run_index_type(backend, index_type, engine=None):
         backend.execute(*create_table.to_sql())
 
         suggestion = dialect.suggest_index_types()
-        assert suggestion.verdict(index_type) == "listed"
+        assert suggestion.verdict(index_type) is IndexTypeVerdict.LISTED
 
         create_index = CreateIndexStatement(
             dialect,

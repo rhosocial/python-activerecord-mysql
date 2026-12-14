@@ -20,17 +20,89 @@ row count.
 A row or parameter count derived from any one configuration would therefore be
 wrong elsewhere -- and would silently shrink batches on a server configured for
 more. The honest answer is no static limit: the caller's batch size stands, and
-an oversized packet is reported by the server as it is.
+an oversized packet is reported by the server as it is. When the request
+supplies a rendered length, the answer explicitly refuses with the two real
+ways out (send a smaller batch, or raise the packet setting).
 """
 
-from ....suggestion import BatchLimitsSuggestion
+from rhosocial.activerecord.backend.suggestion.definitions.batch_limits import (
+    BatchLimitStrategy,
+    BatchLimitsRequest,
+    BatchLimitsSuggestion,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.property import (
+    suggestion_property_reports,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.state import (
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_BATCH_LIMITS_REQUEST = BatchLimitsRequest()
 
 
 class MySQLBatchLimitsSuggestionMixin:
     """Answer that MySQL has no static per-statement batch limit."""
 
-    def suggest_batch_limits(self) -> BatchLimitsSuggestion:
-        return BatchLimitsSuggestion()
+    def suggest_batch_limits(
+        self, request: BatchLimitsRequest = _DEFAULT_BATCH_LIMITS_REQUEST
+    ) -> BatchLimitsSuggestion:
+        """Report no static dimension, or refuse a packet-size question.
+
+        ``max_allowed_packet`` is a runtime setting, so a request that declares
+        a rendered SQL length is answered with a refusal naming the strategies
+        that really exist, rather than a number no server would agree with.
+        """
+        if request.sql_length is not None:
+            return BatchLimitsSuggestion(
+                status=SuggestionAnswerStatus.REFUSED,
+                state=SuggestionValueState.ABSENT,
+                alternatives=(
+                    BatchLimitStrategy.SMALLER_BATCH,
+                    BatchLimitStrategy.RAISE_PACKET_SETTING,
+                ),
+                reason=(
+                    "max_allowed_packet is a runtime server setting; the server "
+                    "accepts or refuses the whole statement, so no static SQL "
+                    "length can be declared"
+                ),
+                property_reports=suggestion_property_reports(
+                    [property_.value for property_ in request.requested],
+                    [],
+                    {
+                        "max_rows": "MySQL has no static row-count limit",
+                        "max_parameters": "MySQL has no static bound-parameter limit",
+                        "max_sql_length": (
+                            "the packet ceiling is a runtime setting, not a static fact"
+                        ),
+                        "default_rows": "MySQL suggests no default batch size",
+                        "rows_per_statement": (
+                            "no static dimension bounds the planned statement"
+                        ),
+                    },
+                ),
+            )
+        return BatchLimitsSuggestion(
+            status=SuggestionAnswerStatus.SATISFIED,
+            state=SuggestionValueState.ABSENT,
+            reason=(
+                "MySQL has no static batch dimension: max_allowed_packet is a "
+                "runtime setting, so the caller's batch size stands"
+            ),
+            property_reports=suggestion_property_reports(
+                [property_.value for property_ in request.requested],
+                [],
+                {
+                    "max_rows": "MySQL has no static row-count limit",
+                    "max_parameters": "MySQL has no static bound-parameter limit",
+                    "max_sql_length": "MySQL has no static SQL-length limit",
+                    "default_rows": "MySQL suggests no default batch size",
+                    "rows_per_statement": "no static dimension bounds the planned statement",
+                },
+            ),
+        )
 
 
 __all__ = ["MySQLBatchLimitsSuggestionMixin"]

@@ -23,8 +23,8 @@ from rhosocial.activerecord.backend.impl.mysql.expression import MySQLCreateTabl
 
 def test_recommended_options_are_accepted_by_the_server(mysql_backend):
     dialect = mysql_backend.dialect
-    engine = dialect.suggest_storage_engine()
-    encoding = dialect.suggest_text_encoding()
+    engine = dialect.suggest_storage_engine().selected
+    encoding = dialect.suggest_text_encoding().selected
     table = Table(dialect, "_probe_suggested_options")
     create = CreateTableStatement(
         dialect,

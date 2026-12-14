@@ -29,18 +29,37 @@ are that module's read-only templates, so the derivation binds a dialect on a
 copy of the single entry it uses.
 """
 
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.data_types import (
+    DataTypeEntry,
+    DataTypeRequest,
     DataTypeSuggestion,
+    data_type_answer,
 )
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    type_property_reports,
+)
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_DATA_TYPE_REQUEST = DataTypeRequest()
 
 
 class MySQLDataTypeSuggestionMixin:
     """MySQL's answer to "what declaration does a bare field get here"."""
 
-    def suggest_data_types(self) -> DataTypeSuggestion:
+    def suggest_data_types(
+        self, request: DataTypeRequest = _DEFAULT_DATA_TYPE_REQUEST
+    ) -> DataTypeSuggestion:
+        """Answer every framework-modelled key with a renderable declaration."""
         from .data_type_suggestions import MYSQL_DATA_TYPE_SUGGESTIONS
 
-        return DataTypeSuggestion(table=dict(MYSQL_DATA_TYPE_SUGGESTIONS))
+        entries = {
+            python_type: DataTypeEntry.valued(data_type)
+            for python_type, data_type in MYSQL_DATA_TYPE_SUGGESTIONS.items()
+            if data_type is not None
+        }
+        reports = type_property_reports(request.requested, request.requested)
+        return data_type_answer(entries, request, DataTypeSuggestion, reports)
 
 
 __all__ = ["MySQLDataTypeSuggestionMixin"]

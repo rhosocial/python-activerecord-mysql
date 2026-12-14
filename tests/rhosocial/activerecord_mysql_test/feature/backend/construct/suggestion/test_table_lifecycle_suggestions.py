@@ -12,6 +12,8 @@ from rhosocial.activerecord.backend.suggestion import (
     CommentShape,
     ConstraintKind,
     ConstraintShape,
+    CreateTableLayoutRequest,
+    CreateTableLayoutStrategy,
     CreateTableLayoutSuggestion,
     CreateTableProperty,
     CreateTableRequest,
@@ -31,13 +33,22 @@ from rhosocial.activerecord.backend.suggestion import (
 
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 
+#: One immutable default: the request is frozen, so sharing it is safe.
+_DEFAULT_LAYOUT_REQUEST = CreateTableLayoutRequest()
+
 
 class _SplitLayoutDialect(MySQLDialect):
     """MySQL grammar with indexes/comments forced out of CREATE TABLE."""
 
-    def suggest_create_table_layout(self) -> CreateTableLayoutSuggestion:
+    def suggest_create_table_layout(
+        self, request: CreateTableLayoutRequest = _DEFAULT_LAYOUT_REQUEST
+    ) -> CreateTableLayoutSuggestion:
         return CreateTableLayoutSuggestion(
-            strategy="split", inline_index=False, inline_comment=False, state="actions"
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.VALUED,
+            strategy=CreateTableLayoutStrategy.SPLIT,
+            inline_index=False,
+            inline_comment=False,
         )
 
 

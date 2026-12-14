@@ -98,6 +98,14 @@ def dialect():
     return MySQLDialect()
 
 
+def _substitutes(dialect):
+    """The substitute payload per concept: the class this backend stores."""
+    return {
+        concept: entry.value
+        for concept, entry in dialect.suggest_substitute_types().mapping.items()
+    }
+
+
 def _format_type_names(dialect_cls):
     """Names rendered by the ``format_data_type_<name>`` family (core deleted the aggregate)."""
     return {
@@ -128,13 +136,13 @@ class TestSuggestedDataTypes:
     """suggest_substitute_types(): real classes, disjoint from supported keys."""
 
     def test_values_are_data_type_classes(self, dialect):
-        suggestions = dialect.suggest_substitute_types().mapping
+        suggestions = _substitutes(dialect)
         for key, klass in suggestions.items():
             assert isinstance(klass, type), key
             assert issubclass(klass, DataType), key
 
     def test_keys_disjoint_from_supported(self, dialect):
-        suggestions = dialect.suggest_substitute_types().mapping
+        suggestions = _substitutes(dialect)
         supported = _format_type_names(MySQLDialect)
         assert not (set(suggestions) & set(supported))
 
@@ -156,7 +164,7 @@ class TestSuggestedDataTypes:
         carries no length to hand over, so the substitute has to be a class
         whose width is its own: :class:`MySQLUUIDType`.
         """
-        suggestions = dialect.suggest_substitute_types().mapping
+        suggestions = _substitutes(dialect)
         assert "uuid" in suggestions
         assert suggestions["uuid"] is MySQLUUIDType
         # Constructible with no arguments, because the width is a property of
@@ -190,7 +198,7 @@ class TestSuggestedDataTypes:
         backend. What MySQL stores — the 16 bytes — is a rendering detail and
         belongs in the formatter, not in the identity.
         """
-        substitute = dialect.suggest_substitute_types().mapping["uuid"]
+        substitute = _substitutes(dialect)["uuid"]
         assert issubclass(substitute, UUIDType)
         assert isinstance(MySQLUUIDType(dialect), UUIDType)
         assert substitute.name == "mysql_uuid"
@@ -204,7 +212,7 @@ class TestSuggestedDataTypes:
         rendered ``BINARY`` and parsed back to a ``MySQLBinaryType(length=None)``
         — equal by luck, while rendering a column that could not hold a UUID.
         """
-        declared = dialect.suggest_substitute_types().mapping["uuid"](dialect)
+        declared = _substitutes(dialect)["uuid"](dialect)
         rendered = declared.to_sql()[0]
         assert MySQLTypeParser(dialect).parse(rendered) == declared
         assert type(MySQLTypeParser(dialect).parse(rendered)) is MySQLUUIDType
@@ -268,7 +276,7 @@ class TestSuggestedDataTypes:
         A name in both sets is one of the two being a lie, so the generic type
         is rendered and the suggestion went.
         """
-        suggestions = dialect.suggest_substitute_types().mapping
+        suggestions = _substitutes(dialect)
         assert "enum" not in suggestions
         assert EnumType.name in _format_type_names(MySQLDialect)
 
@@ -279,7 +287,7 @@ class TestSuggestedDataTypes:
         a compromise, and not silence. ``TextType`` is a type this dialect
         really renders, which is what makes the suggestion usable.
         """
-        suggestions = dialect.suggest_substitute_types().mapping
+        suggestions = _substitutes(dialect)
         assert "xml" in suggestions
         assert suggestions["xml"] is TextType
         # The concept itself is *not* renderable — that is why it is suggested,
@@ -290,7 +298,7 @@ class TestSuggestedDataTypes:
 
     def test_array_is_suggested_as_json(self, dialect):
         """MySQL has no array type; a list column is a JSON document."""
-        suggestions = dialect.suggest_substitute_types().mapping
+        suggestions = _substitutes(dialect)
         assert suggestions["array"] is JsonType
 
     def test_interval_is_suggested_as_an_integer_count(self, dialect):
@@ -300,7 +308,7 @@ class TestSuggestedDataTypes:
         DAY`` consumes is a plain number. So the substitute is the numeric
         count, and the unit travels with the expression rather than the type.
         """
-        suggestions = dialect.suggest_substitute_types().mapping
+        suggestions = _substitutes(dialect)
         assert suggestions["interval"] is IntegerType
         assert "interval" not in _format_type_names(MySQLDialect)
 
@@ -322,7 +330,7 @@ class TestSuggestedDataTypes:
         vendor detail lives in the docstring of ``suggest_substitute_types``,
         which is where a reader who needs it will look.
         """
-        suggestions = dialect.suggest_substitute_types().mapping
+        suggestions = _substitutes(dialect)
         assert suggestions["real"] is DoubleType
         assert "real" not in _format_type_names(MySQLDialect)
         with pytest.raises(TypeError) as excinfo:
@@ -334,7 +342,7 @@ class TestSuggestedDataTypes:
     def test_every_suggested_substitute_is_rendered(self, dialect):
         """A suggestion a dialect cannot render is worse than no suggestion."""
         supported = _format_type_names(MySQLDialect)
-        for key, substitute in dialect.suggest_substitute_types().mapping.items():
+        for key, substitute in _substitutes(dialect).items():
             assert issubclass(substitute, DataType), key
             assert substitute.name in supported, (
                 f"suggested[{key!r}] is {substitute.__name__}, whose name "
@@ -359,7 +367,7 @@ class TestSuggestedDataTypes:
             ):
                 concrete.append(klass)
         declared = set(_format_type_names(MySQLDialect)) | set(
-            dialect.suggest_substitute_types().mapping
+            _substitutes(dialect)
         )
         undeclared = sorted(k.name for k in concrete if k.name not in declared)
         assert not undeclared, undeclared

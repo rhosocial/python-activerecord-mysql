@@ -22,7 +22,11 @@ from rhosocial.activerecord.backend.expression.statements import (
     ExplainOptions,
     ExplainStatement,
 )
-from rhosocial.activerecord.backend.suggestion import IndexTypeSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    IndexTypeRequest,
+    IndexTypeSuggestion,
+    IndexTypeVerdict,
+)
 from rhosocial.activerecord.backend.suggestion.protocols import (
     ExplainFormatSuggestionSupport,
     IndexTypeSuggestionSupport,
@@ -110,16 +114,23 @@ class TestIndexTypeSuggestion:
 
         assert isinstance(suggestion, IndexTypeSuggestion)
         assert suggestion.types == ("BTREE", "HASH")
-        assert suggestion.published is True
+        assert suggestion.state.value == "absent"
 
     def test_verdicts_are_case_insensitive(self, dialect):
         suggestion = dialect.suggest_index_types()
 
-        assert suggestion.verdict("btree") == "listed"
-        assert suggestion.verdict("HASH") == "listed"
+        assert suggestion.verdict("btree") is IndexTypeVerdict.LISTED
+        assert suggestion.verdict("HASH") is IndexTypeVerdict.LISTED
         # FULLTEXT and SPATIAL are index kinds, not USING types.
-        assert suggestion.verdict("FULLTEXT") == "unlisted"
-        assert suggestion.verdict("SPATIAL") == "unlisted"
+        assert suggestion.verdict("FULLTEXT") is IndexTypeVerdict.UNLISTED
+        assert suggestion.verdict("SPATIAL") is IndexTypeVerdict.UNLISTED
+
+    def test_a_fulltext_request_has_no_using_catalogue(self, dialect):
+        suggestion = dialect.suggest_index_types(IndexTypeRequest(kind="FULLTEXT"))
+
+        assert suggestion.types == ()
+        assert suggestion.reason
+        assert suggestion.verdict("BTREE") is IndexTypeVerdict.ABSENT
 
     def test_the_dialect_accepts_the_using_clause(self, dialect):
         assert dialect.supports_index_type() is True

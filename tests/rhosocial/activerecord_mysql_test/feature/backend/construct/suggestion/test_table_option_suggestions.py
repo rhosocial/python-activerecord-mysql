@@ -79,7 +79,10 @@ def _declared_model(dialect, table_name):
 
 
 def _suggestions(dialect):
-    return dialect.suggest_storage_engine(), dialect.suggest_text_encoding()
+    return (
+        dialect.suggest_storage_engine().selected,
+        dialect.suggest_text_encoding().selected,
+    )
 
 
 class TestSuggestionsAreValidNames:

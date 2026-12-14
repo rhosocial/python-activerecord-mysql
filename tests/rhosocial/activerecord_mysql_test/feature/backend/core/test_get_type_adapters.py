@@ -54,4 +54,7 @@ class TestGetTypeAdapters:
         suggestions = backend.suggest_data_adapters().table
         assert isinstance(suggestions, dict)
         assert suggestions
-        assert all(isinstance(value, tuple) and len(value) == 2 for value in suggestions.values())
+        for entry in suggestions.values():
+            assert entry.value is None or (
+                isinstance(entry.value, tuple) and len(entry.value) == 2
+            )

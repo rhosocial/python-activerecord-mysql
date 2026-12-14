@@ -21,6 +21,7 @@ from ....suggestion import (
     partition_property_reports,
     supplied_properties,
 )
+from ....suggestion.definitions.create_table_layout import CreateTableLayoutRequest
 from ....suggestion.protocols import GeneratedKeySuggestionSupport
 
 __all__ = ["MySQLCreateTableSuggestionMixin"]
@@ -55,14 +56,19 @@ class MySQLCreateTableSuggestionMixin:
         layout = None
         generated_key = None
         if supported and has_plan_facts(request):
-            layout = self.suggest_create_table_layout()
+            indexes = request.indexes
+            comments = request.comments
+            layout = self.suggest_create_table_layout(
+                CreateTableLayoutRequest(
+                    has_indexes=bool(indexes),
+                    has_comments=bool(comments.table or comments.columns),
+                )
+            )
             generated_key_request = request.generated_key
             if generated_key_request is not None and isinstance(
                 self, GeneratedKeySuggestionSupport
             ):
                 generated_key = self.suggest_generated_key(generated_key_request)
-            comments = request.comments
-            indexes = request.indexes
             steps = create_table_steps(
                 inline_index=layout.inline_index,
                 inline_comment=layout.inline_comment,

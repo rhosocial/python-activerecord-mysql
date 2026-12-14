@@ -441,5 +441,5 @@ class TestAdapterInventory:
         # not be registered, or every JSON list column would silently change
         # adapter.
         suggestions = backend.suggest_data_adapters().table
-        assert isinstance(suggestions[list][0], MySQLJSONAdapter)
+        assert isinstance(suggestions[list].value[0], MySQLJSONAdapter)
         assert isinstance(backend.adapter_registry.get_adapter(list, str), MySQLJSONAdapter)

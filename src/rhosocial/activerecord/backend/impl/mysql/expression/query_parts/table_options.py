@@ -83,13 +83,13 @@ class MySQLCreateTableOptions(CreateTableOptions):
         suggestion protocols this reads.
         """
         suggester = cast(Any, dialect)
-        engine = suggester.suggest_storage_engine()
-        encoding = suggester.suggest_text_encoding()
+        engine = suggester.suggest_storage_engine().selected
+        encoding = suggester.suggest_text_encoding().selected
         return cls(
             dialect,
-            engine=engine.engine,
-            charset=encoding.charset,
-            collate=encoding.collation,
+            engine=engine.engine if engine is not None else None,
+            charset=encoding.charset if encoding is not None else None,
+            collate=encoding.collation if encoding is not None else None,
         )
 
     @staticmethod

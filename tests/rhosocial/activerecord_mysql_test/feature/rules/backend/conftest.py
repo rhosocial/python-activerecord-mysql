@@ -39,13 +39,7 @@ def registry() -> object:
     return module.MYSQL_EXPRESSION_REGISTRY
 
 
-SUGGESTION_BASELINE = {
-    "SUG-01": frozenset(
-        {
-            "general_suggestions.py::state=actions",
-        }
-    ),
-}
+SUGGESTION_BASELINE = {}
 
 
 @pytest.fixture

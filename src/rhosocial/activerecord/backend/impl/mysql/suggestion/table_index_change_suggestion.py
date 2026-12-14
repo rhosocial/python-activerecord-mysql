@@ -5,7 +5,7 @@
 core's ``AddIndexAction`` / ``DropIndexAction`` render exactly the spellings the
 server accepts: ``ADD INDEX <name> (<columns>)`` and ``DROP INDEX <name>``.
 The frozen index projections carry the constructor parameters needed to rebuild
-an ``IndexDefinition`` exactly; the enriched point also carries the live
+an ``IndexDefinition`` exactly; the enriched request also carries the live
 ``IndexDefinition`` declarations, which take precedence when present.
 
 An option this ALTER path cannot spell (``USING``, partial/covering clauses,
@@ -18,24 +18,30 @@ separate action instance; a caller puts one action in one
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import Dict, List, Optional, Tuple
 
 from ....expression.objects import Index
 from ....expression.statements.ddl_alter import AddIndexAction, DropIndexAction
 from ....expression.statements.ddl_table import IndexDefinition
-from ....suggestion import TableIndexChangeSuggestion
-from ....suggestion.definitions import ChangePointFallback
+from ....suggestion.definitions.change_plan import (
+    ChangePointFallback,
+    ChangePointProperty,
+    TableIndexChangeRequest,
+    TableIndexChangeSuggestion,
+)
 from ._change_projection import fingerprint, index_definition, index_name
-from ._change_refusal import refuse
+from ._change_refusal import absent, refuse, valued
 
 __all__ = ["MySQLTableIndexChangeSuggestionMixin"]
-
-_REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
 
 #: The mechanisms a refusal can still point to. The kinds are the vocabulary;
 #: the spelling an operator reads stays in ``reason``.
 _REBUILD = (ChangePointFallback.REBUILD, ChangePointFallback.MIGRATION)
+_MANUAL = (ChangePointFallback.MIGRATION,)
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_TABLE_INDEX_CHANGE_REQUEST = TableIndexChangeRequest()
 
 #: (name, projected or live value, comparable form, source)
 _Entry = Tuple[str, object, object, str]
@@ -44,7 +50,7 @@ _Entry = Tuple[str, object, object, str]
 def _entries(
     projections: Tuple[object, ...], declarations: Tuple[object, ...]
 ) -> Optional[List[_Entry]]:
-    """Read one side of a point, preferring its live ``IndexDefinition``s."""
+    """Read one side of a request, preferring its live ``IndexDefinition``s."""
     entries: List[_Entry] = []
     seen = set()
     for value in declarations:
@@ -66,66 +72,77 @@ def _entries(
 
 
 class MySQLTableIndexChangeSuggestionMixin:
-    """Suggest ADD/DROP INDEX actions for an index-change point."""
+    """Suggest ADD/DROP INDEX actions for an index-change request."""
 
     def suggest_table_index_change(
-        self, point: TableIndexChangeSuggestion
+        self,
+        request: TableIndexChangeRequest = _DEFAULT_TABLE_INDEX_CHANGE_REQUEST,
     ) -> TableIndexChangeSuggestion:
         """Return one real action per added, removed or redefined index.
 
         A same-name redefinition becomes a drop followed by an add. An
         unreadable name, an index option the ALTER path cannot carry, or a
-        dialect that refuses ALTER TABLE index actions answers explicit
-        ``False``; an unchanged point answers ``None``.
+        dialect that refuses ALTER TABLE index actions answers an explicit
+        refusal; an unchanged request answers ``satisfied/absent``.
         """
         if (
-            not point.old_indexes
-            and not point.new_indexes
-            and not (point.old_index_declarations or point.new_index_declarations)
+            not request.old_indexes
+            and not request.new_indexes
+            and not (request.old_index_declarations or request.new_index_declarations)
         ):
-            return replace(point, operations=None)
-        if not self.supports_alter_table_index_actions():
-            reason = (
-                "this server does not accept ALTER TABLE index actions, so an index "
-                "change has no ALTER spelling"
-            )
-            return refuse(
-                point,
-                requested=_REQUESTED,
+            return absent(
+                TableIndexChangeSuggestion,
+                request,
+                honoured=(ChangePointProperty.TABLE_NAME,),
                 reasons={
-                    "table_name": "not read: the dialect lacks ALTER TABLE index actions",
-                    "old_index_declarations": (
+                    ChangePointProperty.OLD_INDEXES: "no old index was supplied",
+                    ChangePointProperty.NEW_INDEXES: "no new index was supplied",
+                },
+                reason="the declaration keeps its index set",
+            )
+        if not self.supports_alter_table_index_actions():
+            return refuse(
+                TableIndexChangeSuggestion,
+                request,
+                reasons={
+                    ChangePointProperty.TABLE_NAME: (
                         "not read: the dialect lacks ALTER TABLE index actions"
                     ),
-                    "new_index_declarations": (
+                    ChangePointProperty.OLD_INDEX_DECLARATIONS: (
+                        "not read: the dialect lacks ALTER TABLE index actions"
+                    ),
+                    ChangePointProperty.NEW_INDEX_DECLARATIONS: (
                         "not read: the dialect lacks ALTER TABLE index actions"
                     ),
                 },
-                reason=reason,
+                reason=(
+                    "this server does not accept ALTER TABLE index actions, so an "
+                    "index change has no ALTER spelling"
+                ),
                 alternatives=_REBUILD,
             )
 
-        old_entries = _entries(point.old_indexes, point.old_index_declarations)
-        new_entries = _entries(point.new_indexes, point.new_index_declarations)
+        old_entries = _entries(request.old_indexes, request.old_index_declarations)
+        new_entries = _entries(request.new_indexes, request.new_index_declarations)
         if old_entries is None or new_entries is None:
             reason = "an index name is missing or repeated, or a declaration cannot be identified"
-            honoured = ["table_name"]
+            honoured = [ChangePointProperty.TABLE_NAME]
             reasons = {}
             if old_entries is None:
-                reasons["old_index_declarations"] = reason
+                reasons[ChangePointProperty.OLD_INDEX_DECLARATIONS] = reason
             else:
-                honoured.append("old_index_declarations")
+                honoured.append(ChangePointProperty.OLD_INDEX_DECLARATIONS)
             if new_entries is None:
-                reasons["new_index_declarations"] = reason
+                reasons[ChangePointProperty.NEW_INDEX_DECLARATIONS] = reason
             else:
-                honoured.append("new_index_declarations")
+                honoured.append(ChangePointProperty.NEW_INDEX_DECLARATIONS)
             return refuse(
-                point,
-                requested=_REQUESTED,
+                TableIndexChangeSuggestion,
+                request,
                 honoured=honoured,
                 reasons=reasons,
                 reason=reason,
-                alternatives=(ChangePointFallback.MIGRATION,),
+                alternatives=_MANUAL,
             )
         old_map: Dict[str, Tuple[object, object, str]] = {
             entry[0]: entry[1:] for entry in old_entries
@@ -151,19 +168,33 @@ class MySQLTableIndexChangeSuggestionMixin:
                     f"index {name!r} cannot be rebuilt into an ADD INDEX clause because "
                     "its options or columns are outside what the ALTER path can spell"
                 )
-                honoured = ["table_name"]
-                reasons = {"new_index_declarations": reason}
-                if point.old_index_declarations:
-                    honoured.append("old_index_declarations")
+                honoured = [ChangePointProperty.TABLE_NAME]
+                reasons = {ChangePointProperty.NEW_INDEX_DECLARATIONS: reason}
+                if request.old_index_declarations:
+                    honoured.append(ChangePointProperty.OLD_INDEX_DECLARATIONS)
                 else:
-                    reasons["old_index_declarations"] = "no live old index declaration was supplied"
+                    reasons[ChangePointProperty.OLD_INDEX_DECLARATIONS] = (
+                        "no live old index declaration was supplied"
+                    )
                 return refuse(
-                    point,
-                    requested=_REQUESTED,
+                    TableIndexChangeSuggestion,
+                    request,
                     honoured=honoured,
                     reasons=reasons,
                     reason=reason,
                     alternatives=_REBUILD,
                 )
             operations.append(AddIndexAction(self, definition))
-        return replace(point, operations=tuple(operations) or None)
+        if not operations:
+            return absent(
+                TableIndexChangeSuggestion,
+                request,
+                honoured=request.requested,
+                reason="the old and new index sets agree",
+            )
+        return valued(
+            TableIndexChangeSuggestion,
+            request,
+            operations,
+            honoured=request.requested,
+        )

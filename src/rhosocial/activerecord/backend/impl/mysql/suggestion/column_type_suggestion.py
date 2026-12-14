@@ -10,11 +10,21 @@ package, follows the backend's rule that a suggestion is an answer, not an
 expression: every suggestion method lives under ``suggestion/``.
 """
 
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.column_types import (
+    ColumnTypeEntry,
+    ColumnTypeRequest,
     ColumnTypeSuggestion,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    TypeFallback,
+    type_property_reports,
 )
 
 from .specific_column_type_suggestion import MySQLSpecificColumnTypeSuggestionMixin
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_COLUMN_TYPE_REQUEST = ColumnTypeRequest()
 
 
 class MySQLColumnTypeSuggestionMixin(MySQLSpecificColumnTypeSuggestionMixin):
@@ -31,7 +41,9 @@ class MySQLColumnTypeSuggestionMixin(MySQLSpecificColumnTypeSuggestionMixin):
     answer cannot leak into the next dialect built at another version.
     """
 
-    def suggest_column_types(self) -> ColumnTypeSuggestion:
+    def suggest_column_types(
+        self, request: ColumnTypeRequest = _DEFAULT_COLUMN_TYPE_REQUEST
+    ) -> ColumnTypeSuggestion:
         """The table above, with ``dict`` refused below MySQL 5.7.
 
         The one version-dependent entry, and it is a refusal rather than a
@@ -47,8 +59,8 @@ class MySQLColumnTypeSuggestionMixin(MySQLSpecificColumnTypeSuggestionMixin):
         server. That is precisely the silent degradation the protocol forbids:
         a default that renders SQL the server rejects, with the error pointing
         at the column rather than at the annotation that asked for it. The
-        honest answer is ``None``, which fails at model definition time and
-        points the author at ``UseColumnType``.
+        honest answer is a refusal with typed alternatives, which fails at
+        model definition time and points the author at ``UseColumnType``.
 
         The gate is read from :meth:`MySQLJSONFunctionMixin.supports_json_path`
         (5.7.0, where ``JSON_EXTRACT`` appeared) rather than written here as a
@@ -74,12 +86,18 @@ class MySQLColumnTypeSuggestionMixin(MySQLSpecificColumnTypeSuggestionMixin):
         """
         from ..mixins.column_type import MYSQL_COLUMN_TYPES
 
-        table = dict(MYSQL_COLUMN_TYPES)
-
+        entries = {
+            python_type: ColumnTypeEntry.valued(column_class)
+            for python_type, column_class in MYSQL_COLUMN_TYPES.items()
+        }
         if not self.supports_json_path():
-            table[dict] = None
-
-        return ColumnTypeSuggestion(table=table)
+            entries[dict] = ColumnTypeEntry.refused(
+                (TypeFallback.TEXT_CARRIER, TypeFallback.SUPPLY_DECLARATION),
+                "MySQL below 5.7 has no JSON function: a document binds as "
+                "text and reads back as str; supply a column with UseColumnType",
+            )
+        reports = type_property_reports(request.requested, request.requested)
+        return ColumnTypeSuggestion.from_table(entries, request, reports)
 
 
 __all__ = ["MySQLColumnTypeSuggestionMixin"]
