@@ -53,9 +53,12 @@ class TestExplainFormatSuggestion:
     def test_the_dialect_satisfies_the_protocol(self, dialect):
         assert isinstance(dialect, ExplainFormatSuggestionSupport)
 
-    def test_the_recommendation_is_json_on_every_version(self, dialect):
+    def test_the_recommendation_is_json_once_the_server_parses_it(self, dialect):
         suggestion = dialect.suggest_explain_format()
-        assert suggestion.format == "JSON"
+        if dialect.supports_explain_format_json():
+            assert suggestion.format is ExplainFormat.JSON
+        else:
+            assert suggestion.format is ExplainFormat.TEXT
         assert suggestion.reason
 
     def test_json_is_only_resolved_once_the_server_parses_it(self, dialect):
@@ -63,7 +66,7 @@ class TestExplainFormatSuggestion:
         if dialect.supports_explain_format_json():
             assert options.format is ExplainFormat.JSON
         else:
-            assert options.format is None
+            assert options.format is ExplainFormat.TEXT
 
     def test_an_explicit_format_still_wins(self, dialect):
         options = ExplainOptions.resolve(dialect, format=ExplainFormat.TEXT)
