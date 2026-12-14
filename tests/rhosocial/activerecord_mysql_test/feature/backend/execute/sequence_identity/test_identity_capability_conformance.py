@@ -137,8 +137,11 @@ class TestProbeGatesTheDdl:
         dialect = _DeclinedAutoIncrementDialect((8, 0, 36))
         # The backend suggestion is consulted when the column definition is
         # built, so a withdrawn probe refuses there rather than at render time.
-        with pytest.raises(UnsupportedFeatureError, match="AUTO_INCREMENT column"):
+        with pytest.raises(UnsupportedFeatureError, match="generated key column") as refusal:
             _auto_increment_column(dialect)
+        message = str(refusal.value)
+        assert "AUTO_INCREMENT" in message
+        assert "declare the key by hand or supply it from the client" in message
 
     def test_table_seed_option_is_not_a_column_clause(self):
         """``AUTO_INCREMENT=100`` is a table option, not a column clause.
