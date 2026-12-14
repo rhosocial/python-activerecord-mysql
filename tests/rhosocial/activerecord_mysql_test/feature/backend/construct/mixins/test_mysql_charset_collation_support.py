@@ -104,12 +104,14 @@ def test_text_encoding_suggestion_uses_the_version_default_collation():
 
     modern = MySQLDialect(version=(8, 0, 0)).suggest_text_encoding()
     assert isinstance(modern, TextEncodingSuggestion)
-    assert modern.charset == "utf8mb4"
-    assert modern.collation == "utf8mb4_0900_ai_ci"
+    assert modern.selected is not None
+    assert modern.selected.charset == "utf8mb4"
+    assert modern.selected.collation == "utf8mb4_0900_ai_ci"
 
     legacy = MySQLDialect(version=(5, 7, 0)).suggest_text_encoding()
-    assert legacy.charset == "utf8mb4"
-    assert legacy.collation == "utf8mb4_general_ci"
+    assert legacy.selected is not None
+    assert legacy.selected.charset == "utf8mb4"
+    assert legacy.selected.collation == "utf8mb4_general_ci"
 
 
 def test_storage_engine_suggestion_is_transactional_innodb():
@@ -119,8 +121,9 @@ def test_storage_engine_suggestion_is_transactional_innodb():
 
     suggestion = MySQLDialect(version=(8, 0, 0)).suggest_storage_engine()
     assert isinstance(suggestion, StorageEngineSuggestion)
-    assert suggestion.engine == "InnoDB"
-    assert suggestion.transactional is True
+    assert suggestion.selected is not None
+    assert suggestion.selected.engine == "InnoDB"
+    assert suggestion.selected.transactional is True
 
 
 def test_suggestion_protocols_are_answered():
