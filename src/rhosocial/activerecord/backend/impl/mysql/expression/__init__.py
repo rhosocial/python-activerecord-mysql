@@ -33,6 +33,12 @@ from .column_types.column import (
 )
 from .statements.load_data import MySQLLoadDataStatement, MySQLLoadDataOptions
 from .sources.json_table import MySQLJSONTableExpression, JSONTableColumn, NestedPath
+from .sources.index_hint import (
+    MySQLIndexHint,
+    MySQLIndexHintAction,
+    MySQLIndexHintScope,
+    MySQLIndexHintedRelationRef,
+)
 from .functions.json import (
     MySQLJSONExtractExpression,
     MySQLJSONObjectExpression,
@@ -225,6 +231,10 @@ __all__ = [
     "MySQLJSONTableExpression",
     "JSONTableColumn",
     "NestedPath",
+    "MySQLIndexHint",
+    "MySQLIndexHintAction",
+    "MySQLIndexHintScope",
+    "MySQLIndexHintedRelationRef",
     "MySQLJSONExtractExpression",
     "MySQLJSONObjectExpression",
     "MySQLJSONArrayExpression",
@@ -452,6 +462,7 @@ _OWNED_EXPRESSION_NAMES = frozenset(
         "MySQLInstallComponentStatement",
         "MySQLInstallPluginStatement",
         "MySQLIntType",
+        "MySQLIndexHintedRelationRef",
         "MySQLJSONArrayExpression",
         "MySQLJSONContainsExpression",
         "MySQLJSONExtractExpression",

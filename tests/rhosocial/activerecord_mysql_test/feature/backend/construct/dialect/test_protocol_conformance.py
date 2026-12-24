@@ -241,6 +241,7 @@ MYSQL_PROTOCOLS = [
     mysql_protocols.MySQLModifyColumnSupport,
     mysql_protocols.MySQLJsonDualityViewSupport,
     mysql_protocols.MySQLOptimizerHintSupport,
+    mysql_protocols.MySQLIndexHintSupport,
     mysql_protocols.MySQLPartitionSupport,
     mysql_protocols.MySQLPartitionMaintenanceSupport,
     mysql_protocols.MySQLRenameTableSupport,
@@ -542,6 +543,7 @@ class TestExpressionDialectSeparation:
         ("MySQLDistanceDotExpression", "format_mysql_distance_dot_expression"),
         ("MySQLMatchAgainstExpression", "format_mysql_match_against_expression"),
         ("MySQLOptimizerHintExpression", "format_mysql_optimizer_hint_expression"),
+        ("MySQLIndexHintedRelationRef", "format_mysql_index_hinted_relation"),
         ("MySQLPartitionMaxValue", "format_mysql_partition_max_value"),
         ("MySQLPartitionValue", "format_mysql_partition_value"),
         ("MySQLAddPartitionExpression", "format_mysql_add_partition_expression"),
@@ -620,6 +622,7 @@ MYSQL_PROTOCOL_MIXIN_PAIRS = [
     (mysql_protocols.MySQLModifyColumnSupport, mysql_mixins.MySQLModifyColumnMixin),
     (mysql_protocols.MySQLJsonDualityViewSupport, mysql_mixins.MySQLJsonDualityViewMixin),
     (mysql_protocols.MySQLOptimizerHintSupport, mysql_mixins.MySQLOptimizerHintMixin),
+    (mysql_protocols.MySQLIndexHintSupport, mysql_mixins.MySQLIndexHintMixin),
     (mysql_protocols.MySQLPartitionSupport, mysql_mixins.MySQLPartitionMixin),
     (
         mysql_protocols.MySQLPartitionMaintenanceSupport,

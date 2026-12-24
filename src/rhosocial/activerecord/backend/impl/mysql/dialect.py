@@ -131,6 +131,7 @@ from .mixins import (
     MySQLModifyColumnMixin,
     MySQLJsonDualityViewMixin,
     MySQLIndexMixin,
+    MySQLIndexHintMixin,
     MySQLOptimizerHintMixin,
     MySQLPartitionMixin,
     MySQLPartitionMaintenanceMixin,
@@ -251,6 +252,10 @@ class MySQLDialect(
     # version and `VALUES ROW(...)` was reported unsupported on a server that
     # has supported it since 8.0.19.
     MySQLTableStatementMixin,
+    # Index hints attach to a table reference and append themselves to what
+    # core's formatter produced, so this mixin precedes the mixin that supplies
+    # format_named_relation: its super() call has to reach that implementation.
+    MySQLIndexHintMixin,
     # Named objects: a statement now holds a schema object and asks it for its
     # own SQL, so each kind needs a formatter here. The *NameMixin classes all
     # derive from NamespaceMixin and therefore precede it (C3).

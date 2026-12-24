@@ -75,6 +75,9 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.impl.mysql.expression.query_parts import (
         MySQLOptimizerHintExpression,
     )
+    from rhosocial.activerecord.backend.impl.mysql.expression.sources import (
+        MySQLIndexHintedRelationRef,
+    )
     from rhosocial.activerecord.backend.impl.mysql.expression.query_parts import (
         MySQLAddPartitionExpression,
         MySQLAnalyzePartitionExpression,
@@ -1693,6 +1696,34 @@ class MySQLOptimizerHintSupport(Protocol):
         Returns:
             Tuple of (SQL hint string, parameters tuple)
         """
+        ...
+
+
+@runtime_checkable
+class MySQLIndexHintSupport(Protocol):
+    """MySQL old-style index hint protocol (``tbl USE|FORCE|IGNORE INDEX ...``).
+
+    Feature Source: MySQL 8.4 Reference Manual §10.9.4; MariaDB's manual
+    documents the same spelling of the hint list attached to a table reference.
+
+    No version requirement exists to check: both servers document the form
+    unconditionally, so there is deliberately no ``supports_index_hint()``
+    switch. Whether a dialect can render it is answered by whether it has the
+    formatter, which the dispatch already reports as ``UnsupportedFeatureError``
+    when it is absent.
+
+    Phase 2 (the index-level ``/*+ INDEX(t i) */`` optimizer hints MySQL 8.4
+    intends this form to be superseded by) is a different grammar and is not
+    part of this protocol.
+
+    Official Documentation:
+    - Index hints: https://dev.mysql.com/doc/refman/8.4/en/index-hints.html
+    """
+
+    def format_mysql_index_hinted_relation(
+        self, expr: "MySQLIndexHintedRelationRef"
+    ) -> Tuple[str, tuple]:
+        """Format a table reference followed by its old-style index hints."""
         ...
 
 
