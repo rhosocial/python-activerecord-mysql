@@ -144,7 +144,7 @@ class TestIsolationLevelEffects:
 
         expected_engine = requested or "InnoDB"
         assert resolved.lower() == expected_engine.lower(), (
-            f"CREATE TABLE {clause or '(no engine clause)'} resolved to {resolved}, "
+            f"table resolved to {resolved}, "
             f"expected {expected_engine}"
         )
 
