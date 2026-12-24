@@ -56,7 +56,7 @@ from rhosocial.activerecord.backend.suggestion import (
 )
 from rhosocial.activerecord.backend.suggestion import definitions as suggestion_values
 from rhosocial.activerecord.backend.suggestion import protocols as suggestion_protocols
-from rhosocial.activerecord.base.derivation import _TableDeriver
+from rhosocial.activerecord.base.derivation import TableDeriver
 
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 from rhosocial.activerecord.backend.impl.mysql.expression.query_parts import (
@@ -338,7 +338,7 @@ def test_protocol_surface_and_structural_resolution_agree(dialect):
         assert offered == callable(_method(dialect, operation)), operation
 
         request = _REQUEST_CLASSES[operation](PartitionStrategy.RANGE)
-        resolution = _TableDeriver.partition_suggestion_outcome(dialect, request)
+        resolution = TableDeriver.partition_suggestion_outcome(dialect, request)
         assert resolution.implemented is offered, operation
         if offered:
             assert type(resolution.answer) is _value_class(operation), operation

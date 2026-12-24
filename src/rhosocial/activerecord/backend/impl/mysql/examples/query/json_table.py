@@ -4,7 +4,7 @@ MySQL JSON_TABLE - Convert JSON data to relational format (MySQL 8.0+).
 Demonstrates using MySQLJSONTableExpression with QueryStatement to build
 a SELECT query that flattens JSON array data into relational rows.
 """
-from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
+from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
 
 # ============================================================
 # SECTION: Setup (necessary for execution, reference only)
@@ -50,12 +50,12 @@ if __name__ == "__main__":
         columns=[
             ColumnDefinition(
                 "id",
-                _TableDeriver.integer_auto_increment_parts(None, "INT")[0],
+                TableDeriver.integer_auto_increment_parts(None, "INT")[0],
                 constraints=[
                     ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
                     ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                 ],
-             attributes=_TableDeriver.integer_auto_increment_parts(None, "INT")[1]),
+             attributes=TableDeriver.integer_auto_increment_parts(None, "INT")[1]),
             ColumnDefinition("order_data", "JSON"),
         ],
         if_not_exists=True,

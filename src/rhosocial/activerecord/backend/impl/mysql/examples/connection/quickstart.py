@@ -7,7 +7,7 @@ This example demonstrates:
 3. How to execute expression-based queries
 4. How to access query results and handle transactions
 """
-from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
+from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
 
 # ============================================================
 # SECTION: Connection Setup
@@ -70,12 +70,12 @@ if __name__ == "__main__":
             columns=[
                 ColumnDefinition(
                     "id",
-                    _TableDeriver.integer_auto_increment_parts(None, "INT")[0],
+                    TableDeriver.integer_auto_increment_parts(None, "INT")[0],
                     constraints=[
                         ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
                         ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                     ],
-                 attributes=_TableDeriver.integer_auto_increment_parts(None, "INT")[1]),
+                 attributes=TableDeriver.integer_auto_increment_parts(None, "INT")[1]),
                 ColumnDefinition(
                     "name",
                     "VARCHAR(100)",
@@ -93,12 +93,12 @@ if __name__ == "__main__":
             columns=[
                 ColumnDefinition(
                     "id",
-                    _TableDeriver.integer_auto_increment_parts(None, "INT")[0],
+                    TableDeriver.integer_auto_increment_parts(None, "INT")[0],
                     constraints=[
                         ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
                         ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                     ],
-                 attributes=_TableDeriver.integer_auto_increment_parts(None, "INT")[1]),
+                 attributes=TableDeriver.integer_auto_increment_parts(None, "INT")[1]),
                 ColumnDefinition(
                     "message",
                     "VARCHAR(255)",

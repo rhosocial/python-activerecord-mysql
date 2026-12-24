@@ -15,7 +15,7 @@ column, the field declares it with ``UseAdapter``:
 * ``BINARY(16)`` holds the raw 16 bytes, so the UUID field binds ``bytes`` while
   the ``CHAR(36)`` field keeps the default canonical text.
 """
-from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
+from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
 
 from enum import Enum
 from typing import Optional, Set
@@ -215,7 +215,7 @@ class Definition:
         return Column(self.dialect, name, sql_type, constraints=constraints or [])
 
     def auto_pk(self, name="id"):
-        data_type, attributes = _TableDeriver.integer_auto_increment_parts(
+        data_type, attributes = TableDeriver.integer_auto_increment_parts(
             self.dialect, Int(self.dialect)
         )
         return Column(

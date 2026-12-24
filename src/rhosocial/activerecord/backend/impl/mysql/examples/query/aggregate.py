@@ -1,7 +1,7 @@
 """
 Aggregate queries with GROUP BY and HAVING.
 """
-from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
+from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
 
 # ============================================================
 # SECTION: Setup (necessary for execution, reference only)
@@ -49,12 +49,12 @@ if __name__ == "__main__":
         columns=[
             ColumnDefinition(
                 "id",
-                _TableDeriver.integer_auto_increment_parts(None, "INT")[0],
+                TableDeriver.integer_auto_increment_parts(None, "INT")[0],
                 constraints=[
                     ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
                     ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                 ],
-             attributes=_TableDeriver.integer_auto_increment_parts(None, "INT")[1]),
+             attributes=TableDeriver.integer_auto_increment_parts(None, "INT")[1]),
             ColumnDefinition("product", "VARCHAR(100)"),
             ColumnDefinition("quantity", "INT"),
             ColumnDefinition("price", "DECIMAL(10,2)"),

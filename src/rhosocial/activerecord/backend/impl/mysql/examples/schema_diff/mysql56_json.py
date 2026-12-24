@@ -11,7 +11,7 @@ vice versa, the differ will detect the data type mapping change.
 Supported versions: MySQL 5.6 — schema uses LONGTEXT for "JSON" columns.
                      MySQL 5.7+ — schema uses native JSON type.
 """
-from rhosocial.activerecord.base.derivation import _TableDeriver  # noqa: E402
+from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
 
 # ============================================================
 # SECTION: Setup (necessary for execution, reference only)
@@ -56,11 +56,11 @@ if __name__ == "__main__":
     # Simulate MySQL 5.6: store JSON as TEXT
     expr = CreateTableStatement(
         dialect=dialect, table=Table(dialect, "documents56"), columns=[
-            ColumnDefinition(dialect, "id"[0], _TableDeriver.integer_auto_increment_parts(None, IntegerType(dialect))[0],
+            ColumnDefinition(dialect, "id"[0], TableDeriver.integer_auto_increment_parts(None, IntegerType(dialect))[0],
                 constraints=[
                     ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                     ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
-                ], attributes=_TableDeriver.integer_auto_increment_parts(None, IntegerType(dialect))[1]),
+                ], attributes=TableDeriver.integer_auto_increment_parts(None, IntegerType(dialect))[1]),
             ColumnDefinition(dialect, "data", MySQLLongTextType(dialect)),
         ]
     )
@@ -69,11 +69,11 @@ if __name__ == "__main__":
     # Simulate MySQL 5.7+: native JSON column
     expr = CreateTableStatement(
         dialect=dialect, table=Table(dialect, "documents57"), columns=[
-            ColumnDefinition(dialect, "id"[0], _TableDeriver.integer_auto_increment_parts(None, IntegerType(dialect))[0],
+            ColumnDefinition(dialect, "id"[0], TableDeriver.integer_auto_increment_parts(None, IntegerType(dialect))[0],
                 constraints=[
                     ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                     ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
-                ], attributes=_TableDeriver.integer_auto_increment_parts(None, IntegerType(dialect))[1]),
+                ], attributes=TableDeriver.integer_auto_increment_parts(None, IntegerType(dialect))[1]),
             ColumnDefinition(dialect, "data", JsonType(dialect)),
         ]
     )
