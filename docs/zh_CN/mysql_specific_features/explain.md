@@ -127,11 +127,13 @@ EXPLAIN [ANALYZE] [FORMAT=TEXT|JSON|TREE] <语句>
 
 `MySQLExplainResult` 提供基于启发式规则的索引使用快速评估，规则依赖 `type` 列、`key` 列及 `extra` 字段文本：
 
+两个判定方法都返回共享 `IndexUsage` 枚举的成员（`IndexUsage.FULL_SCAN`、`IndexUsage.INDEX_WITH_LOOKUP`、`IndexUsage.COVERING_INDEX` 或 `IndexUsage.UNKNOWN`），与 SQLite 后端使用同一套词汇。该枚举继承自 `str`，因此历史上的字符串字面量（如 `"full_scan"`）仍然比较相等，`print(usage)` 仍然输出小写词。
+
 ```python
 result = User.query().where(User.c.email == "alice@example.com").explain().all()
 
 usage = result.analyze_index_usage()
-print(usage)  # "full_scan" | "index_with_lookup" | "covering_index" | "unknown"
+print(usage)  # IndexUsage.FULL_SCAN | INDEX_WITH_LOOKUP | COVERING_INDEX | UNKNOWN
 
 # 便捷属性
 if result.is_full_scan:
@@ -277,9 +279,9 @@ result = (
 | `sql` | 被 EXPLAIN 的完整 SQL 字符串 |
 | `duration` | 查询执行耗时（秒） |
 | `raw_rows` | 驱动返回的原始行数据 |
-| `analyze_row_index_usage(row)` | 单行静态判定方法：返回 `"full_scan"`、`"index_with_lookup"`、`"covering_index"` 或 `"unknown"` |
-| `analyze_index_usage()` | 聚合所有有效行：返回 `"full_scan"`、`"index_with_lookup"`、`"covering_index"` 或 `"unknown"` |
-| `is_full_scan` | `analyze_index_usage() == "full_scan"` 时为 `True` |
+| `analyze_row_index_usage(row)` | 单行静态判定方法：返回共享 `IndexUsage` 成员（`IndexUsage.FULL_SCAN`、`IndexUsage.INDEX_WITH_LOOKUP`、`IndexUsage.COVERING_INDEX` 或 `IndexUsage.UNKNOWN`） |
+| `analyze_index_usage()` | 聚合所有有效行：返回共享 `IndexUsage` 成员（`IndexUsage.FULL_SCAN`、`IndexUsage.INDEX_WITH_LOOKUP`、`IndexUsage.COVERING_INDEX` 或 `IndexUsage.UNKNOWN`） |
+| `is_full_scan` | `analyze_index_usage()` 为 `IndexUsage.FULL_SCAN` 时为 `True` |
 | `is_index_used` | 有任意索引被使用时为 `True` |
 | `is_covering_index` | 使用了覆盖索引时为 `True` |
 

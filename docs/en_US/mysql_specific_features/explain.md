@@ -127,11 +127,13 @@ The `ANALYZE` keyword always precedes `FORMAT`:
 
 `MySQLExplainResult` provides helpers for a quick index usage assessment based on heuristic rules derived from the `type` and `key` columns and `extra` text:
 
+Both classifiers return a member of the shared `IndexUsage` enum (`IndexUsage.FULL_SCAN`, `IndexUsage.INDEX_WITH_LOOKUP`, `IndexUsage.COVERING_INDEX`, or `IndexUsage.UNKNOWN`), the same vocabulary the SQLite backend uses. The enum inherits from `str`, so the historical string literals (`"full_scan"` etc.) still compare equal and `print(usage)` still prints the lowercase word.
+
 ```python
 result = User.query().where(User.c.email == "alice@example.com").explain().all()
 
 usage = result.analyze_index_usage()
-print(usage)  # "full_scan" | "index_with_lookup" | "covering_index" | "unknown"
+print(usage)  # IndexUsage.FULL_SCAN | INDEX_WITH_LOOKUP | COVERING_INDEX | UNKNOWN
 
 # Convenience properties
 if result.is_full_scan:
@@ -279,9 +281,9 @@ Other `ExplainOptions` fields (`verbose`, `costs=False`, `buffers`, `timing`, `s
 | `sql` | The full SQL string that was explained |
 | `duration` | Query execution time in seconds |
 | `raw_rows` | Raw rows as returned by the driver |
-| `analyze_row_index_usage(row)` | Static classifier for a single row: returns `"full_scan"`, `"index_with_lookup"`, `"covering_index"`, or `"unknown"` |
-| `analyze_index_usage()` | Aggregates all meaningful rows: returns `"full_scan"`, `"index_with_lookup"`, `"covering_index"`, or `"unknown"` |
-| `is_full_scan` | `True` if `analyze_index_usage() == "full_scan"` |
+| `analyze_row_index_usage(row)` | Static classifier for a single row: returns the shared `IndexUsage` member (`IndexUsage.FULL_SCAN`, `IndexUsage.INDEX_WITH_LOOKUP`, `IndexUsage.COVERING_INDEX`, or `IndexUsage.UNKNOWN`) |
+| `analyze_index_usage()` | Aggregates all meaningful rows: returns the shared `IndexUsage` member (`IndexUsage.FULL_SCAN`, `IndexUsage.INDEX_WITH_LOOKUP`, `IndexUsage.COVERING_INDEX`, or `IndexUsage.UNKNOWN`) |
+| `is_full_scan` | `True` if `analyze_index_usage()` is `IndexUsage.FULL_SCAN` |
 | `is_index_used` | `True` if any index is used |
 | `is_covering_index` | `True` if a covering index is used |
 
