@@ -9,7 +9,10 @@ that names such a relation or column is not answered with a partial row -- the
 whole statement fails -- so the version has to decide what the statement asks.
 
 The facts below were measured, not inferred, by reading
-``information_schema.COLUMNS`` on servers started for this purpose:
+``information_schema.COLUMNS`` on servers started for this purpose. Two of them
+are patch-granular ``STATISTICS`` columns whose introduction release the manual
+states and that were then measured present on later servers of the same line;
+the entries below say which.
 
 * **5.6.51** -- ``information_schema.CHECK_CONSTRAINTS`` does not exist.
   ``TABLE_CONSTRAINTS`` answers ``CONSTRAINT_CATALOG``, ``CONSTRAINT_SCHEMA``,
@@ -19,6 +22,13 @@ The facts below were measured, not inferred, by reading
 * **5.7.44** -- the same surface as 5.6.51 for every relation and column this
   backend names (``COLUMNS`` gains ``GENERATION_EXPRESSION`` and
   ``SYS`` arrives, neither of which is read here).
+* **8.0.0** -- ``STATISTICS`` gains ``IS_VISIBLE``, the column that reports an
+  invisible index; this is the release that introduced them. Manual arrival:
+  8.0.0. Measured present on 8.0.46, 8.4.13 and 26.10.
+* **8.0.13** -- ``STATISTICS`` gains ``EXPRESSION``, because functional key
+  parts arrive; below this patch the server refuses the name with ``1054
+  unknown column``. Manual arrival: 8.0.13. Measured present on 8.0.46, 8.4.13
+  and 26.10.
 * **8.0.15** -- ``CHECK_CONSTRAINTS`` still absent and ``TABLE_CONSTRAINTS``
   still without ``ENFORCED``; CHECK clauses parse and are discarded below the
   enforcement floor.
@@ -27,8 +37,7 @@ The facts below were measured, not inferred, by reading
   ``TABLE_CONSTRAINTS`` gains ``ENFORCED``. This is the first release that can
   answer a CHECK constraint as a declaration rather than discard it.
 * **8.4.13** -- the 8.0.16 surface for every relation and column read here
-  (``STATISTICS`` gains ``IS_VISIBLE`` / ``EXPRESSION`` and ``COLUMNS`` gains
-  ``SRS_ID``, neither of which is read here).
+  (``COLUMNS`` gains ``SRS_ID``, which is not read here).
 
 What this table records is the set of columns **this backend may name**, not
 every column the server happens to have. A release is added here only after the
@@ -36,15 +45,15 @@ columns have been measured against it, and every statement this backend renders
 is checked against this table by ``test_catalogue_capabilities.py``.
 
 The matrix is keyed by the exact version at which the surface changes
-(``8.0.16``), not by release line: the boundary between 8.0.15 and 8.0.16 is a
-patch, so a ``(major, minor)`` key could not express it. An unrecorded version
-is answered with the newest recorded version at or below it, and a version older
-than every recorded one with the oldest recorded one. That direction is
-deliberate: the fallback may *omit* a column the server actually has, which is
-an honest "not asked", but it never names a column the server may not have. A
-version nobody knows yet (``None``) therefore answers the oldest surface -- for
-example, a dialect that has not run ``introspect_and_adapt`` never names
-``CHECK_CONSTRAINTS`` it cannot prove exists.
+(``8.0.0``, ``8.0.13``, ``8.0.16``), not by release line: every one of those
+boundaries is a patch, so a ``(major, minor)`` key could not express them. An
+unrecorded version is answered with the newest recorded version at or below it,
+and a version older than every recorded one with the oldest recorded one. That
+direction is deliberate: the fallback may *omit* a column the server actually
+has, which is an honest "not asked", but it never names a column the server may
+not have. A version nobody knows yet (``None``) therefore answers the oldest
+surface -- for example, a dialect that has not run ``introspect_and_adapt``
+never names ``CHECK_CONSTRAINTS`` it cannot prove exists.
 """
 
 from dataclasses import dataclass
@@ -142,8 +151,18 @@ _STATISTICS = frozenset(
         "INDEX_TYPE",
         "SUB_PART",
         "NULLABLE",
+        "COLLATION",
     }
 )
+
+#: From 8.0.0: invisible indexes. ``IS_VISIBLE`` carries the ``YES``/``NO`` the
+#: introspection projection reads to fill ``IndexInfo.is_visible``.
+_STATISTICS_WITH_VISIBILITY = _STATISTICS | {"IS_VISIBLE"}
+
+#: From 8.0.13: functional key parts. A key part that is an expression reports
+#: its text in ``EXPRESSION`` and reports no ``COLUMN_NAME`` at all, which is
+#: how the parser tells the two apart.
+_STATISTICS_WITH_KEY_PARTS = _STATISTICS_WITH_VISIBILITY | {"EXPRESSION"}
 
 #: ``TABLE_CONSTRAINTS`` below the CHECK-enforcement floor (5.6 -- 8.0.15).
 _TABLE_CONSTRAINTS_WITHOUT_ENFORCED = frozenset(
@@ -257,16 +276,39 @@ _COMMON_RELATIONS = {
 }
 
 #: The surface below the CHECK-enforcement floor: ``TABLE_CONSTRAINTS`` without
-#: ``ENFORCED``, and no ``CHECK_CONSTRAINTS`` at all.
+#: ``ENFORCED``, and no ``CHECK_CONSTRAINTS`` at all. This is the 5.6 / 5.7
+#: surface, and the answer for every release that reached neither boundary yet.
 _WITHOUT_CHECK_CATALOGUE = MappingProxyType(
     dict(_COMMON_RELATIONS, TABLE_CONSTRAINTS=_TABLE_CONSTRAINTS_WITHOUT_ENFORCED)
 )
 
+#: From 8.0.0: invisible indexes are declared, so ``IS_VISIBLE`` may be named;
+#: functional key parts do not exist yet and ``EXPRESSION`` may not.
+_WITHOUT_CHECK_CATALOGUE_VISIBILITY = MappingProxyType(
+    dict(
+        _COMMON_RELATIONS,
+        STATISTICS=_STATISTICS_WITH_VISIBILITY,
+        TABLE_CONSTRAINTS=_TABLE_CONSTRAINTS_WITHOUT_ENFORCED,
+    )
+)
+
+#: From 8.0.13: functional key parts join the index surface. The CHECK catalogue
+#: is still absent, which is why this is a separate entry from 8.0.16.
+_WITHOUT_CHECK_CATALOGUE_KEY_PARTS = MappingProxyType(
+    dict(
+        _COMMON_RELATIONS,
+        STATISTICS=_STATISTICS_WITH_KEY_PARTS,
+        TABLE_CONSTRAINTS=_TABLE_CONSTRAINTS_WITHOUT_ENFORCED,
+    )
+)
+
 #: The surface from 8.0.16 on: the declaration is answerable, so both the
-#: ``ENFORCED`` column and the ``CHECK_CONSTRAINTS`` relation join the surface.
+#: ``ENFORCED`` column and the ``CHECK_CONSTRAINTS`` relation join the surface,
+#: beside the 8.0.13 index surface.
 _WITH_CHECK_CATALOGUE = MappingProxyType(
     dict(
         _COMMON_RELATIONS,
+        STATISTICS=_STATISTICS_WITH_KEY_PARTS,
         TABLE_CONSTRAINTS=_TABLE_CONSTRAINTS_WITH_ENFORCED,
         CHECK_CONSTRAINTS=_CHECK_CONSTRAINTS,
     )
@@ -279,6 +321,12 @@ _WITH_CHECK_CATALOGUE = MappingProxyType(
 CAPABILITY_MATRIX = {
     (5, 6, 0): MySQLCatalogueCapabilities(version=(5, 6, 0), relations=_WITHOUT_CHECK_CATALOGUE),
     (5, 7, 0): MySQLCatalogueCapabilities(version=(5, 7, 0), relations=_WITHOUT_CHECK_CATALOGUE),
+    (8, 0, 0): MySQLCatalogueCapabilities(
+        version=(8, 0, 0), relations=_WITHOUT_CHECK_CATALOGUE_VISIBILITY
+    ),
+    (8, 0, 13): MySQLCatalogueCapabilities(
+        version=(8, 0, 13), relations=_WITHOUT_CHECK_CATALOGUE_KEY_PARTS
+    ),
     (8, 0, 16): MySQLCatalogueCapabilities(version=(8, 0, 16), relations=_WITH_CHECK_CATALOGUE),
     (8, 4, 0): MySQLCatalogueCapabilities(version=(8, 4, 0), relations=_WITH_CHECK_CATALOGUE),
 }
@@ -297,10 +345,11 @@ def capabilities_for_version(
     resolves to the oldest recorded one. See the module docstring for why the
     fallback never moves forward.
 
-    ``8.0.0`` .. ``8.0.15`` deliberately resolve to the 5.7 surface: those
+    ``8.0.0`` arrives at the index-visibility surface, ``8.0.13`` at the
+    functional-key-part one, and both stay below the CHECK catalogue: those
     releases exist, but they have neither ``CHECK_CONSTRAINTS`` nor
-    ``TABLE_CONSTRAINTS.ENFORCED``, and the 5.7 entry is the measured answer
-    that says so.
+    ``TABLE_CONSTRAINTS.ENFORCED``, so the 5.7 entry's constraint surface is the
+    measured answer that says so.
     """
     if version is None:
         return CAPABILITY_MATRIX[_BASELINE_VERSION]

@@ -240,3 +240,132 @@ class TestAsyncIndexIntrospection:
 
         # Should return the same cached list
         assert indexes1 is indexes2
+
+
+class TestTheIndexShapeTheCatalogueReports:
+    """What a live server says about prefix, descending, invisible and functional keys.
+
+    The suite runs on 5.6 and 5.7 as well, where a descending or invisible index
+    cannot be stored at all, and 8.0.13 is the first release that can hold a
+    functional one. Each test therefore gates on the release the dialect reports
+    rather than on a scenario name: the same answer has to hold on 8.0, 8.4, 9.x
+    and 26.x.
+
+    The table is created and dropped by the test itself, so it cannot collide
+    with the fixture tables the other tests in this module read.
+    """
+
+    _CREATE = """
+        DROP TABLE IF EXISTS idx_shape_probe;
+        CREATE TABLE idx_shape_probe (
+            id INT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            n INT NOT NULL,
+            KEY idx_shape_probe_prefix (name(10))%s
+        ) ENGINE=InnoDB;
+    """
+
+    _DROP = "DROP TABLE IF EXISTS idx_shape_probe;"
+
+    def test_a_prefix_index_reports_the_fragment_it_stores(self, backend_with_tables):
+        """``SUB_PART`` is the prefix length, and a full column reports none."""
+        backend = backend_with_tables
+        backend.executescript(self._CREATE % "")
+        backend.introspector.clear_cache()
+        try:
+            index = next(
+                i
+                for i in backend.introspector.list_indexes("idx_shape_probe")
+                if i.name == "idx_shape_probe_prefix"
+            )
+            part = index.columns[0]
+
+            assert part.name == "name"
+            assert part.prefix_length == 10
+            assert part.expression is None
+            assert part.is_descending is False
+            assert part.is_included is False
+        finally:
+            backend.executescript(self._DROP)
+            backend.introspector.clear_cache()
+
+    def test_a_full_column_reports_no_prefix(self, backend_with_tables):
+        """The primary key indexes every byte of its column, so it reports none."""
+        backend = backend_with_tables
+        backend.executescript(self._CREATE % "")
+        backend.introspector.clear_cache()
+        try:
+            index = next(
+                i for i in backend.introspector.list_indexes("idx_shape_probe") if i.is_primary
+            )
+
+            assert index.columns[0].prefix_length is None
+        finally:
+            backend.executescript(self._DROP)
+            backend.introspector.clear_cache()
+
+    def test_a_descending_and_invisible_index_report_their_shape(self, backend_with_tables):
+        """Both arrive with 8.0, so a server below it is asked nothing about them."""
+        backend = backend_with_tables
+        if not backend.dialect.supports_descending_index():
+            pytest.skip("descending indexes arrive in MySQL 8.0")
+
+        backend.executescript(
+            self._CREATE
+            % (
+                ",\n"
+                "            KEY idx_shape_probe_desc (name DESC),\n"
+                "            KEY idx_shape_probe_hidden (n)"
+            )
+        )
+        backend.executescript(
+            "ALTER TABLE idx_shape_probe ALTER INDEX idx_shape_probe_hidden INVISIBLE;"
+        )
+        backend.introspector.clear_cache()
+        try:
+            indexes = {
+                i.name: i for i in backend.introspector.list_indexes("idx_shape_probe")
+            }
+            descending = indexes["idx_shape_probe_desc"]
+            hidden = indexes["idx_shape_probe_hidden"]
+
+            assert descending.columns[0].is_descending is True
+            assert descending.is_visible is True
+            assert hidden.is_visible is False
+
+            states = {
+                s.name: s
+                for s in backend.introspector.list_index_states("idx_shape_probe")
+            }
+            assert states["idx_shape_probe_hidden"].visible is False
+            assert states["idx_shape_probe_desc"].visible is True
+        finally:
+            backend.executescript(self._DROP)
+            backend.introspector.clear_cache()
+
+    def test_a_functional_index_reports_an_expression_and_no_column(self, backend_with_tables):
+        """8.0.13 is the floor: below it the key text would have no column to read."""
+        backend = backend_with_tables
+        if not backend.dialect.version_at_least((8, 0, 13)):
+            pytest.skip("functional key parts arrive in MySQL 8.0.13")
+
+        backend.executescript(
+            self._CREATE
+            % (",\n            KEY idx_shape_probe_func ((n * 2))")
+        )
+        backend.introspector.clear_cache()
+        try:
+            index = next(
+                i
+                for i in backend.introspector.list_indexes("idx_shape_probe")
+                if i.name == "idx_shape_probe_func"
+            )
+            part = index.columns[0]
+
+            assert part.name == ""
+            assert part.expression is not None
+            assert "n" in part.expression
+            assert part.prefix_length is None
+        finally:
+            backend.executescript(self._DROP)
+            backend.introspector.clear_cache()

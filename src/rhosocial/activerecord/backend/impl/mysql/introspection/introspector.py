@@ -235,6 +235,48 @@ class MySQLIntrospectorMixin(IntrospectorMixin):
         table_name: str,
         schema: str,
     ) -> List[IndexInfo]:
+        """Turn ``information_schema.STATISTICS`` rows into index records.
+
+        One row is one key part. The rows belong to one table and arrive ordered
+        by ``INDEX_NAME, SEQ_IN_INDEX``, so the grouping below only has to
+        collect parts under the index they belong to; ``ordinal_position`` is
+        ``SEQ_IN_INDEX`` itself rather than a running counter, which keeps the
+        key order in the record even if a caller re-sorts ``columns``.
+
+        Per column mapping, and what "absent" means for each:
+
+        * ``SUB_PART`` becomes ``prefix_length`` -- the length of the leading
+          fragment the index stores, in characters for string columns and bytes
+          for binary ones. ``NULL`` becomes ``None``: the whole value is
+          indexed, which is an answer rather than a gap.
+        * ``EXPRESSION`` becomes ``expression`` for a functional key part. The
+          server reports such a part with ``COLUMN_NAME`` ``NULL`` and the key
+          text in ``EXPRESSION``, so ``name`` stays empty -- it is not a column
+          and must not be matched as one. On a release below 8.0.13 the column
+          does not exist and no functional key part can exist either, so
+          ``expression`` stays ``None``. Should a row arrive with no column name
+          and no expression text, ``expression`` is the empty string: the entry
+          is still an expression key, and inventing the column it is not would
+          be worse than admitting the text was not read.
+        * ``COLLATION`` becomes ``is_descending`` when it reads ``D`` (8.0 and
+          later can order a key part descending). ``NULL`` -- which a FULLTEXT
+          or spatial index reports -- and an absent column both mean ascending,
+          which is the only order a server below 8.0 can store.
+        * ``IS_VISIBLE`` becomes ``is_visible``: ``NO`` marks an index the
+          optimizer will not choose on its own. An absent column means ``True``,
+          because a server that cannot hide an index has no hidden one.
+        * ``is_included`` is always ``False``: MySQL has no ``INCLUDE`` clause,
+          so every column an index stores is a key column. There is no payload
+          part to report.
+        * ``NON_UNIQUE`` keeps meaning ``is_unique`` (``0`` unique), the name
+          ``PRIMARY`` keeps meaning ``is_primary``, and ``INDEX_TYPE`` keeps
+          mapping onto :class:`IndexType` as before.
+        * ``filter_condition`` stays ``None``: MySQL has no partial index, so
+          there is no predicate to report -- not a predicate nobody read.
+
+        ``is_visible`` is taken from the first row of the index, because every
+        part of one index reports the same visibility.
+        """
         index_type_map = {
             "BTREE": IndexType.BTREE,
             "HASH": IndexType.HASH,
@@ -247,6 +289,9 @@ class MySQLIntrospectorMixin(IntrospectorMixin):
             idx_name = row.get("INDEX_NAME") or row.get("Key_name", "")
             if idx_name not in index_map:
                 idx_type_str = (row.get("INDEX_TYPE") or "BTREE").upper()
+                visibility = row.get("IS_VISIBLE")
+                if visibility is None:
+                    visibility = row.get("Visible")
                 index_map[idx_name] = IndexInfo(
                     name=idx_name,
                     table_name=table_name,
@@ -255,12 +300,41 @@ class MySQLIntrospectorMixin(IntrospectorMixin):
                     is_primary=idx_name == "PRIMARY",
                     index_type=index_type_map.get(idx_type_str, IndexType.BTREE),
                     columns=[],
+                    is_visible=(visibility or "YES").upper() == "YES",
                 )
+
+            column_name = row.get("COLUMN_NAME")
+            if column_name is None:
+                column_name = row.get("Column_name")
+            expression = row.get("EXPRESSION")
+            if expression is None:
+                expression = row.get("Expression")
+            prefix_length = row.get("SUB_PART")
+            if prefix_length is None:
+                prefix_length = row.get("Sub_part")
+            if prefix_length is not None:
+                prefix_length = int(prefix_length)
+            collation = row.get("COLLATION")
+            if collation is None:
+                collation = row.get("Collation")
+            ordinal = row.get("SEQ_IN_INDEX")
+            if ordinal is None:
+                ordinal = row.get("Seq_in_index")
+            if ordinal is None:
+                ordinal = len(index_map[idx_name].columns) + 1
+
             index_map[idx_name].columns.append(
                 IndexColumnInfo(
-                    name=row.get("COLUMN_NAME") or row.get("Column_name", ""),
-                    ordinal_position=int(row.get("SEQ_IN_INDEX") or row.get("Seq_in_index", 1)),
-                    is_descending=False,
+                    name=column_name if column_name is not None else "",
+                    ordinal_position=int(ordinal),
+                    is_descending=str(collation or "").upper() == "D",
+                    prefix_length=prefix_length,
+                    expression=(
+                        None
+                        if column_name is not None
+                        else (expression if expression is not None else "")
+                    ),
+                    is_included=False,
                 )
             )
         return list(index_map.values())
@@ -1040,10 +1114,13 @@ class MySQLIntrospector(MySQLIntrospectorMixin, AbstractIntrospector):
     def list_index_states(self, table_name: str, schema: Optional[str] = None) -> List[IndexState]:
         """Read every index on the table.
 
-        MySQL has no unusable index state and does not carry index visibility
-        in the projection this backend reads, so both answer their engine
-        default; the facts the catalogue does carry (unique, kind, primary)
-        are reported as read.
+        MySQL has no unusable index state, so ``usable`` answers its engine
+        default (an index the server holds is a usable one). Visibility is
+        reported as the catalogue read it: ``IndexInfo.is_visible`` comes from
+        ``STATISTICS.IS_VISIBLE`` from 8.0.0 on and is ``True`` below that floor,
+        where hiding an index was not possible. The facts the neutral record
+        does not carry (unique, kind, primary) travel in ``raw``; the slots it
+        does carry are reported as read.
         """
         target = schema if schema is not None else self.default_schema
         states: List[IndexState] = []
@@ -1059,7 +1136,7 @@ class MySQLIntrospector(MySQLIntrospectorMixin, AbstractIntrospector):
                     unique=index.is_unique,
                     method=method,
                     predicate=index.filter_condition,
-                    visible=True,
+                    visible=index.is_visible,
                     usable=True,
                     backs_constraint=(index.name if index.is_primary or index.is_unique else None),
                     raw={
@@ -1453,7 +1530,11 @@ class AsyncMySQLIntrospector(MySQLIntrospectorMixin, AsyncAbstractIntrospector):
     async def list_index_states(
         self, table_name: str, schema: Optional[str] = None
     ) -> List[IndexState]:
-        """Read every index on the table asynchronously."""
+        """Read every index on the table asynchronously.
+
+        Same answers as :meth:`MySQLIntrospector.list_index_states`: visibility
+        is the catalogue's ``IS_VISIBLE`` where the release reports it.
+        """
         target = schema if schema is not None else self.default_schema
         states: List[IndexState] = []
         for index in await self.list_indexes(table_name, schema):
@@ -1468,7 +1549,7 @@ class AsyncMySQLIntrospector(MySQLIntrospectorMixin, AsyncAbstractIntrospector):
                     unique=index.is_unique,
                     method=method,
                     predicate=index.filter_condition,
-                    visible=True,
+                    visible=index.is_visible,
                     usable=True,
                     backs_constraint=(index.name if index.is_primary or index.is_unique else None),
                     raw={

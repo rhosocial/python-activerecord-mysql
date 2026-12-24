@@ -119,6 +119,30 @@ CONSTRAINT_COLUMNS = (
 #: a projection may include it.
 CONSTRAINT_ENFORCEMENT_COLUMN = "ENFORCED"
 
+#: The index projection from ``information_schema.STATISTICS``: everything this
+#: backend may name on every supported release. ``COLLATION`` is one of those --
+#: it has reported ``A`` for as long as the relation has existed -- and it is
+#: read here so a descending key part (``D``, from 8.0 on) is not mistaken for an
+#: ascending one.
+INDEX_COLUMNS = (
+    "INDEX_NAME",
+    "NON_UNIQUE",
+    "SEQ_IN_INDEX",
+    "COLUMN_NAME",
+    "INDEX_TYPE",
+    "SUB_PART",
+    "NULLABLE",
+    "COLLATION",
+)
+
+#: The two index columns whose arrival is a patch, and therefore the two the
+#: projection decides one at a time: ``IS_VISIBLE`` from 8.0.0 (invisible
+#: indexes) and ``EXPRESSION`` from 8.0.13 (functional key parts). Naming either
+#: below its floor is refused with ``1054 unknown column``, so
+#: :data:`..catalogue.CAPABILITY_MATRIX` decides whether each may be asked for.
+INDEX_VISIBILITY_COLUMN = "IS_VISIBLE"
+INDEX_EXPRESSION_COLUMN = "EXPRESSION"
+
 
 class MySQLIntrospectionMixin:
     """MySQL introspection capability declaration and query formatting.
@@ -427,24 +451,41 @@ class MySQLIntrospectionMixin:
         )
 
     def format_index_info_query_statement(self, expr: "IndexInfoQueryStatement") -> Tuple[str, tuple]:
-        """Format index information query."""
-        from rhosocial.activerecord.backend.expression import Column, ComparisonPredicate, Parameter
+        """Format index information query.
+
+        The projection is the recorded ``STATISTICS`` surface in
+        :data:`..catalogue.CAPABILITY_MATRIX`, one column at a time: the eight
+        columns every supported release answers are always read, and
+        ``IS_VISIBLE`` / ``EXPRESSION`` join them where the release has them.
+        A 5.7 server is therefore asked ``SUB_PART`` and ``COLLATION`` (which it
+        has) but not ``IS_VISIBLE`` (which it would refuse), and a server that
+        has not been adapted asks the oldest surface, because a version nobody
+        confirmed cannot be assumed to answer a column.
+
+        What each column becomes in the parser is recorded in
+        ``MySQLIntrospectorMixin.parse_indexes``; what the projection asks for
+        is what the catalogue records, which is why the two always agree.
+        """
+        from rhosocial.activerecord.backend.expression import (
+            Column,
+            ComparisonPredicate,
+            Parameter,
+        )
 
         params = expr.get_params()
         table_name = params.get("table_name", "")
         schema = params.get("schema", "")
 
+        capabilities = capabilities_for_version(self.version_or_none)
+        recorded = capabilities.columns_of("STATISTICS") or frozenset()
+        projection = [Column(self, name_) for name_ in INDEX_COLUMNS]
+        for name_ in (INDEX_VISIBILITY_COLUMN, INDEX_EXPRESSION_COLUMN):
+            if name_ in recorded:
+                projection.append(Column(self, name_))
+
         return self._information_schema_query(
             "STATISTICS",
-            [
-                Column(self, "INDEX_NAME"),
-                Column(self, "NON_UNIQUE"),
-                Column(self, "SEQ_IN_INDEX"),
-                Column(self, "COLUMN_NAME"),
-                Column(self, "INDEX_TYPE"),
-                Column(self, "SUB_PART"),
-                Column(self, "NULLABLE"),
-            ],
+            projection,
             [
                 ComparisonPredicate(self, "eq", Column(self, "TABLE_SCHEMA"), Parameter(self, schema)),
                 ComparisonPredicate(self, "eq", Column(self, "TABLE_NAME"), Parameter(self, table_name)),

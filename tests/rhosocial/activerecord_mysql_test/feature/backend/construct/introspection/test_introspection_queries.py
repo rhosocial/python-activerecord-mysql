@@ -134,15 +134,29 @@ class TestColumnAndIndexInfo:
         assert params == ("app", "users")
 
     def test_indexes_projection_and_ordering(self, dialect):
+        """The 8.0 surface: the visibility column is asked for, the 8.0.13 one is not.
+
+        ``EXPRESSION`` does not exist on 8.0.0 -- the server would refuse the
+        name with ``1054`` -- so the projection stops at ``IS_VISIBLE`` here.
+        """
         sql, params = IndexInfoQueryStatement(dialect, "users", schema="app").to_sql()
         assert sql == (
             "SELECT `INDEX_NAME`, `NON_UNIQUE`, `SEQ_IN_INDEX`, `COLUMN_NAME`, "
-            "`INDEX_TYPE`, `SUB_PART`, `NULLABLE` "
+            "`INDEX_TYPE`, `SUB_PART`, `NULLABLE`, `COLLATION`, `IS_VISIBLE` "
             "FROM `information_schema`.`STATISTICS` "
             "WHERE `TABLE_SCHEMA` = %s AND `TABLE_NAME` = %s "
             "ORDER BY `INDEX_NAME`, `SEQ_IN_INDEX`"
         )
         assert params == ("app", "users")
+
+    def test_indexes_on_a_pre_8_server_ask_only_the_old_surface(self):
+        """A 5.7 projection has no ``IS_VISIBLE`` and no ``EXPRESSION``."""
+        sql, _ = IndexInfoQueryStatement(
+            MySQLDialect(version=(5, 7, 44)), "users", schema="app"
+        ).to_sql()
+        assert "`SUB_PART`" in sql and "`COLLATION`" in sql
+        assert "`IS_VISIBLE`" not in sql
+        assert "`EXPRESSION`" not in sql
 
 
 class TestForeignKey:

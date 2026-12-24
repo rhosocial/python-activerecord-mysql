@@ -11,15 +11,19 @@ on 5.6 / 5.7.
 
 This guard reads the recorded surface in
 ``impl.mysql.catalogue.CAPABILITY_MATRIX`` -- measured on 5.6.51, 5.7.44,
-8.0.15, 8.0.16 and 8.4.13 -- and renders every introspection statement for
-every recorded version. Every ``information_schema`` relation and every column
-the rendered SQL names must be one the version's entry records, so a statement
-that reaches for a newer relation or column fails here instead of on the oldest
-server.
+8.0.15, 8.0.16 and 8.4.13, with the two patch-granular ``STATISTICS`` columns
+(``IS_VISIBLE`` from 8.0.0, ``EXPRESSION`` from 8.0.13) keyed at their manual
+arrival and measured present on 8.0.46, 8.4.13 and 26.10 -- and renders every
+introspection statement for every recorded version. Every
+``information_schema`` relation and every column the rendered SQL names must be
+one the version's entry records, so a statement that reaches for a newer
+relation or column fails here instead of on the oldest server.
 
 The measured versions are pinned by name as well: deleting 5.6 from the matrix,
 varying 8.0.15 from 5.7, or claiming ``ENFORCED`` for 5.6 fails rather than
-silently reducing coverage.
+silently reducing coverage. The three index boundaries are pinned the same way:
+``IS_VISIBLE`` arrives at 8.0.0 and only there, ``EXPRESSION`` at 8.0.13 and
+only there.
 """
 
 import re
@@ -52,7 +56,7 @@ from rhosocial.activerecord.backend.impl.mysql.introspection import (
 )
 
 #: The versions the matrix must keep, oldest first.
-MEASURED_VERSIONS = [(5, 6, 0), (5, 7, 0), (8, 0, 16), (8, 4, 0)]
+MEASURED_VERSIONS = [(5, 6, 0), (5, 7, 0), (8, 0, 0), (8, 0, 13), (8, 0, 16), (8, 4, 0)]
 
 #: A statement is the projection plus a single relation's aliases; the relation
 #: span is read first so the aliases can be resolved before they are stripped.
@@ -209,6 +213,27 @@ class TestTheRecordedSurfaceIsMeasured:
         """5.7 was measured identical for every relation this backend names."""
         assert CAPABILITY_MATRIX[(5, 7, 0)].relations == CAPABILITY_MATRIX[(5, 6, 0)].relations
 
+    def test_the_index_surface_grows_in_three_steps(self):
+        """``IS_VISIBLE`` at 8.0.0, ``EXPRESSION`` at 8.0.13, and both after."""
+        baseline = CAPABILITY_MATRIX[(5, 7, 0)].columns_of("STATISTICS")
+        visibility = CAPABILITY_MATRIX[(8, 0, 0)].columns_of("STATISTICS")
+        key_parts = CAPABILITY_MATRIX[(8, 0, 13)].columns_of("STATISTICS")
+        measured = CAPABILITY_MATRIX[(8, 4, 0)].columns_of("STATISTICS")
+
+        assert "COLLATION" in baseline
+        assert "SUB_PART" in baseline
+        assert "IS_VISIBLE" not in baseline and "EXPRESSION" not in baseline
+        assert "IS_VISIBLE" in visibility and "EXPRESSION" not in visibility
+        assert "EXPRESSION" in key_parts
+        assert measured == key_parts
+
+    def test_the_check_catalogue_surface_is_unchanged_by_the_index_steps(self):
+        """8.0.0 and 8.0.13 still have no ``CHECK_CONSTRAINTS``/``ENFORCED``."""
+        for version in [(8, 0, 0), (8, 0, 13)]:
+            capabilities = CAPABILITY_MATRIX[version]
+            assert not capabilities.has_relation("CHECK_CONSTRAINTS")
+            assert "ENFORCED" not in capabilities.columns_of("TABLE_CONSTRAINTS")
+
 
 class TestTheStatementsNameOnlyRecordedObjects:
     """Every introspection statement, rendered for every measured version."""
@@ -245,6 +270,34 @@ class TestTheStatementsNameOnlyRecordedObjects:
         assert "`information_schema`.`CHECK_CONSTRAINTS`" in sql
         assert "`ENFORCED`" in sql
 
+    def test_the_oldest_index_statement_asks_only_the_5_7_surface(self):
+        sql = _statements((5, 6, 0))["index_info"]
+        assert "`information_schema`.`STATISTICS`" in sql
+        assert "`SUB_PART`" in sql and "`COLLATION`" in sql
+        assert "`IS_VISIBLE`" not in sql
+        assert "`EXPRESSION`" not in sql
+
+    def test_the_8_0_index_statement_adds_visibility_only(self):
+        """8.0.0 -- 8.0.12 has ``IS_VISIBLE``; ``EXPRESSION`` would be refused."""
+        sql = _statements((8, 0, 0))["index_info"]
+        assert "`IS_VISIBLE`" in sql
+        assert "`EXPRESSION`" not in sql
+
+    def test_the_8_0_13_index_statement_adds_the_key_part_expression(self):
+        for version in [(8, 0, 13), (8, 0, 16), (8, 4, 0)]:
+            sql = _statements(version)["index_info"]
+            assert "`IS_VISIBLE`" in sql and "`EXPRESSION`" in sql
+
+    def test_the_index_statement_orders_parts_by_sequence(self):
+        """The parser reads ``SEQ_IN_INDEX``; the statement has to order by it."""
+        sql = _statements((5, 6, 0))["index_info"]
+        assert sql.endswith("ORDER BY `INDEX_NAME`, `SEQ_IN_INDEX`")
+
+    def test_an_unadapted_dialect_never_names_the_patch_granular_columns(self):
+        sql = IndexInfoQueryStatement(MySQLDialect(), "users", schema="app").to_sql()[0]
+        assert "`IS_VISIBLE`" not in sql
+        assert "`EXPRESSION`" not in sql
+
     def test_an_unadapted_dialect_never_names_the_check_catalogue(self):
         """A version nobody has resolved cannot name what it cannot prove."""
         sql = MySQLConstraintListQueryStatement(MySQLDialect(), "users", schema="app").to_sql()[0]
@@ -255,18 +308,26 @@ class TestTheStatementsNameOnlyRecordedObjects:
 class TestUnrecordedVersionsFallBackConservatively:
     """A version nobody measured never inherits a newer surface."""
 
-    def test_8_0_before_the_enforcement_floor_keeps_the_5_7_surface(self):
+    def test_8_0_before_the_enforcement_floor_keeps_the_index_surface(self):
+        """8.0.15 resolves to the 8.0.13 entry: key text, no CHECK catalogue."""
         capabilities = capabilities_for_version((8, 0, 15))
-        assert capabilities.version == (5, 7, 0)
+        assert capabilities.version == (8, 0, 13)
         assert not capabilities.has_relation("CHECK_CONSTRAINTS")
         assert "ENFORCED" not in capabilities.columns_of("TABLE_CONSTRAINTS")
+        assert "IS_VISIBLE" in capabilities.columns_of("STATISTICS")
+        assert "EXPRESSION" in capabilities.columns_of("STATISTICS")
 
-    def test_8_0_15_renders_the_5_7_constraint_statement(self):
-        """Measured: 8.0.15 has neither object; 8.0.16 has both."""
+    def test_8_0_15_renders_the_enforcement_free_constraint_statement(self):
+        """Measured: 8.0.15 has neither CHECK object; 8.0.16 has both."""
         sql = _statements((8, 0, 15))["constraint_list"]
         assert "CHECK_CONSTRAINTS" not in sql
         assert "`ENFORCED`" not in sql
         assert "`ENFORCED`" in _statements((8, 0, 16))["constraint_list"]
+
+    def test_the_index_statement_at_8_0_15_asks_for_the_key_text(self):
+        """The index columns are patch-gated, so 8.0.15 has both of them."""
+        sql = _statements((8, 0, 15))["index_info"]
+        assert "`IS_VISIBLE`" in sql and "`EXPRESSION`" in sql
 
     def test_a_version_after_the_newest_measurement_keeps_the_newest_surface(self):
         capabilities = capabilities_for_version((9, 7, 0))
@@ -275,6 +336,13 @@ class TestUnrecordedVersionsFallBackConservatively:
 
     def test_an_unknown_version_answers_the_oldest_surface(self):
         assert capabilities_for_version(None).version == (5, 6, 0)
+
+    def test_a_version_between_the_patch_floors_keeps_the_lower_one(self):
+        """8.0.5 -- 8.0.12 has ``IS_VISIBLE`` and not ``EXPRESSION``."""
+        capabilities = capabilities_for_version((8, 0, 5))
+        assert capabilities.version == (8, 0, 0)
+        assert "IS_VISIBLE" in capabilities.columns_of("STATISTICS")
+        assert "EXPRESSION" not in capabilities.columns_of("STATISTICS")
 
 
 class _StubExecutor:

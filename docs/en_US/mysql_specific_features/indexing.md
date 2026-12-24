@@ -63,6 +63,79 @@ More indexes are not always better. Each index increases overhead for write oper
 EXPLAIN SELECT * FROM users WHERE email = 'test@example.com';
 ```
 
+## Index Introspection
+
+`backend.introspector.list_indexes(table)` and
+`get_index_info(table, name)` read `information_schema.STATISTICS`, one row per
+key part, and each `IndexColumnInfo` reports what that part actually stores:
+
+| Field | `STATISTICS` source | Meaning |
+|-------|---------------------|---------|
+| `name` | `COLUMN_NAME` | The indexed column. Empty for an expression key, which has no column |
+| `ordinal_position` | `SEQ_IN_INDEX` | The part's position in the key, 1-based |
+| `prefix_length` | `SUB_PART` | Characters (bytes for binary columns) the index stores; `None` means the whole value |
+| `expression` | `EXPRESSION` (8.0.13+) | The key text of a functional key part; `None` means a plain column |
+| `is_descending` | `COLLATION = 'D'` | Whether the part is stored descending (8.0+) |
+| `is_included` | -- | Always `False`: MySQL has no `INCLUDE` clause |
+| `is_visible` (on `IndexInfo`) | `IS_VISIBLE` (8.0+) | `NO` for an index the optimizer will not choose on its own |
+
+```python
+from rhosocial.activerecord.backend.introspection.types import IndexType
+
+# CREATE TABLE articles (
+#     id INT PRIMARY KEY,
+#     title VARCHAR(200),
+#     n INT,
+#
+#     KEY idx_title_prefix (title(20)),   -- prefix key
+#     KEY idx_n_double ((n * 2)),         -- functional key part
+#     KEY idx_created_desc (id DESC),     -- descending
+#     KEY idx_n (n)
+# ) ENGINE=InnoDB;
+# ALTER TABLE articles ALTER INDEX idx_n INVISIBLE;
+
+for index in backend.introspector.list_indexes("articles"):
+    print(index.name, "visible" if index.is_visible else "invisible")
+    for part in index.columns:
+        print(
+            " ", part.ordinal_position,
+            part.name or "<expression>",
+            part.expression,
+            part.prefix_length,
+            "DESC" if part.is_descending else "ASC",
+        )
+```
+
+The projection is chosen per release from the recorded `information_schema`
+surface, so an older server is never asked a column it would refuse with
+`1054 unknown column`:
+
+| Release | Index columns read |
+|---------|--------------------|
+| 5.6, 5.7 | `INDEX_NAME`, `NON_UNIQUE`, `SEQ_IN_INDEX`, `COLUMN_NAME`, `INDEX_TYPE`, `SUB_PART`, `NULLABLE`, `COLLATION` |
+| 8.0.0 and later | the above plus `IS_VISIBLE` |
+| 8.0.13 and later | the above plus `EXPRESSION` |
+
+A dialect that has not run `introspect_and_adapt()` reads the 5.6/5.7 surface,
+because a version nobody confirmed cannot be assumed to answer a newer column.
+The absent columns are not guessed at either: on those releases the parser
+reports `prefix_length=None` (nothing is truncated), `is_descending=False` and
+`is_visible=True` (a server that cannot hide an index has no hidden one), and
+`expression=None` (a server that cannot store a functional key has no expression
+key). `filter_condition` is always `None` as well: MySQL has no partial index,
+so there is no predicate to report.
+
+Because these facts are now reported rather than dropped, a static coverage
+analysis can tell the shape it is looking at: `IndexCoverageAnalyzer` answers
+`UNKNOWN` for a prefix key (the index stores only a fragment of the value) and
+for a functional key part (the stored value is not a column a query names),
+instead of guessing `COVERING` from a column name that happens to match. A
+hidden index keeps its verified shape -- the verdict describes what the index
+stores, and the report notes that the optimizer will not pick it on its own.
+
+MariaDB is not this backend and does not answer these columns the same way (it
+spells a hidden index `IGNORED`), so nothing above is a promise about it.
+
 ## Index Hints
 
 MySQL's old-style index hints attach to a table reference and tell the optimizer
