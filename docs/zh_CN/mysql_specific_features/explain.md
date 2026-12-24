@@ -131,7 +131,7 @@ EXPLAIN [ANALYZE] [FORMAT=TEXT|JSON|TREE] <语句>
 result = User.query().where(User.c.email == "alice@example.com").explain().all()
 
 usage = result.analyze_index_usage()
-print(usage)  # "full_scan" | "index_with_lookup" | "covering_index"
+print(usage)  # "full_scan" | "index_with_lookup" | "covering_index" | "unknown"
 
 # 便捷属性
 if result.is_full_scan:
@@ -142,16 +142,43 @@ if result.is_covering_index:
 
 if result.is_index_used:
     print("索引已被使用")
+
+# 直接判定单行 EXPLAIN 结果
+row_usage = MySQLExplainResult.analyze_row_index_usage(result.rows[0])
 ```
 
 ### 索引使用判断规则
 
-| 条件 | `analyze_index_usage()` 返回值 |
+`extra` 按 `;` 拆分为去除首尾空白、大小写不敏感的 token，并做精确匹配而非子串匹配。单行判定（由 `analyze_row_index_usage(row)` 实现）规则如下：
+
+| 条件 | 单行结果 |
 |---|---|
+| `type` 缺失或为空 | `"unknown"` |
 | `type == "ALL"` | `"full_scan"` |
-| `key` 为 `None`（非 ALL） | `"full_scan"` |
-| `key` 不为 `None` 且 `extra` 含 `"Using index"` | `"covering_index"` |
-| `key` 不为 `None`，无覆盖索引标志 | `"index_with_lookup"` |
+| `type == "index_merge"`（通常 `key` 为 `NULL`；Extra 含 `Using union(...)`、`Using intersect(...)` 或 `Using sort_union(...)`） | 存在覆盖 token 时为 `"covering_index"`，否则 `"index_with_lookup"` |
+| `key` 为 `None`（非 `ALL`、非 `index_merge`） | `"full_scan"` |
+| Extra 含精确 token `Using index` 或 `Using index for group-by`（且 `key` 已设置） | `"covering_index"` |
+| `type == "index"` 且 `key == "PRIMARY"`（InnoDB 用户自定义聚集索引，即使没有 `Using index`） | `"covering_index"` |
+| `key` 已设置，且不满足上述覆盖条件 | `"index_with_lookup"` |
+
+Extra token 说明：
+
+- `Using index` 是常见的覆盖索引标志。
+- `Using index for group-by` 是松散索引扫描，可无需额外访问表数据即取出 `GROUP BY` 或 `DISTINCT` 查询的全部列，因此视为覆盖。
+- `Using index condition` 是索引条件下推（ICP），仍会读取完整行，因此除非同时存在覆盖 token，否则视为回表（lookup）。
+- `Using index for skip scan` 视为回表（lookup），而非覆盖。
+- `Using where`、`Using filesort`、`Using temporary`、`Using MRR` 不改变覆盖与否。
+
+`type == "index"` 且 `key == "PRIMARY"` 的覆盖规则假设存储引擎为 MySQL 默认的 InnoDB：此时 `PRIMARY` 是包含所有表列的用户自定义聚集索引。对于非 InnoDB 存储引擎，`PRIMARY` 不是聚集索引，该行仍可能需要回表。
+
+### 多行结果聚合
+
+JOIN 与子查询会为每张表生成一行 EXPLAIN 结果，因此 `analyze_index_usage()` 会对所有带 `type` 的行按最坏情况优先的顺序做确定性聚合：
+
+1. 没有有效行 → `"unknown"`。
+2. 任意一行为 `"full_scan"` → `"full_scan"`。
+3. 否则任意一行为 `"index_with_lookup"` → `"index_with_lookup"`。
+4. 否则所有有效行均为覆盖 → `"covering_index"`。
 
 ## 异步 API
 
@@ -250,7 +277,8 @@ result = (
 | `sql` | 被 EXPLAIN 的完整 SQL 字符串 |
 | `duration` | 查询执行耗时（秒） |
 | `raw_rows` | 驱动返回的原始行数据 |
-| `analyze_index_usage()` | 返回 `"full_scan"`、`"index_with_lookup"` 或 `"covering_index"` |
+| `analyze_row_index_usage(row)` | 单行静态判定方法：返回 `"full_scan"`、`"index_with_lookup"`、`"covering_index"` 或 `"unknown"` |
+| `analyze_index_usage()` | 聚合所有有效行：返回 `"full_scan"`、`"index_with_lookup"`、`"covering_index"` 或 `"unknown"` |
 | `is_full_scan` | `analyze_index_usage() == "full_scan"` 时为 `True` |
 | `is_index_used` | 有任意索引被使用时为 `True` |
 | `is_covering_index` | 使用了覆盖索引时为 `True` |

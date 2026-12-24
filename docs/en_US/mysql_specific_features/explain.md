@@ -131,7 +131,7 @@ The `ANALYZE` keyword always precedes `FORMAT`:
 result = User.query().where(User.c.email == "alice@example.com").explain().all()
 
 usage = result.analyze_index_usage()
-print(usage)  # "full_scan" | "index_with_lookup" | "covering_index"
+print(usage)  # "full_scan" | "index_with_lookup" | "covering_index" | "unknown"
 
 # Convenience properties
 if result.is_full_scan:
@@ -142,16 +142,45 @@ if result.is_covering_index:
 
 if result.is_index_used:
     print("An index is being used")
+
+# Classify one EXPLAIN row directly
+row_usage = MySQLExplainResult.analyze_row_index_usage(result.rows[0])
 ```
 
 ### Index Usage Rules
 
-| Condition | `analyze_index_usage()` return |
+`extra` is split on `;` into trimmed, case-insensitive tokens; tokens are
+matched exactly, never as substrings. Per-row classification (implemented by
+`analyze_row_index_usage(row)`) uses the following rules:
+
+| Condition | Row result |
 |---|---|
+| `type` is missing or blank | `"unknown"` |
 | `type == "ALL"` | `"full_scan"` |
-| `key` is `None` (non-ALL) | `"full_scan"` |
-| `key` is not `None` and `extra` contains `"Using index"` | `"covering_index"` |
-| `key` is not `None`, no covering indicator | `"index_with_lookup"` |
+| `type == "index_merge"` (normally `key` is `NULL`; Extra has `Using union(...)`, `Using intersect(...)`, or `Using sort_union(...)`) | `"index_with_lookup"` unless a covering token is present |
+| `key` is `None` (non-`ALL`, non-`index_merge`) | `"full_scan"` |
+| Extra has exact token `Using index` or `Using index for group-by` (and `key` is set) | `"covering_index"` |
+| `type == "index"` and `key == "PRIMARY"` (InnoDB user-defined clustered index, even without `Using index`) | `"covering_index"` |
+| `key` is set, no covering condition above | `"index_with_lookup"` |
+
+Extra token notes:
+
+- `Using index` is the usual covering-index marker.
+- `Using index for group-by` is a loose index scan that retrieves all columns of a `GROUP BY` or `DISTINCT` query without extra table disk access, so it counts as covering.
+- `Using index condition` is Index Condition Pushdown (ICP) and still reads full rows, so it is a lookup unless a covering token is also present.
+- `Using index for skip scan` is a lookup, not covering.
+- `Using where`, `Using filesort`, `Using temporary`, and `Using MRR` do not change covering-ness.
+
+The `type == "index"` + `key == "PRIMARY"` covering rule assumes InnoDB, MySQL's default storage engine, where `PRIMARY` is the clustered index containing all table columns. For non-InnoDB storage engines `PRIMARY` is not clustered and the row can still need a lookup.
+
+### Multi-row Results
+
+Joins and subqueries produce one EXPLAIN row per table, so `analyze_index_usage()` aggregates all rows that have a `type` deterministically, worst case first:
+
+1. No meaningful rows → `"unknown"`.
+2. Any row is `"full_scan"` → `"full_scan"`.
+3. Else any row is `"index_with_lookup"` → `"index_with_lookup"`.
+4. Else every meaningful row is covered → `"covering_index"`.
 
 ## Async API
 
@@ -250,7 +279,8 @@ Other `ExplainOptions` fields (`verbose`, `costs=False`, `buffers`, `timing`, `s
 | `sql` | The full SQL string that was explained |
 | `duration` | Query execution time in seconds |
 | `raw_rows` | Raw rows as returned by the driver |
-| `analyze_index_usage()` | Returns `"full_scan"`, `"index_with_lookup"`, or `"covering_index"` |
+| `analyze_row_index_usage(row)` | Static classifier for a single row: returns `"full_scan"`, `"index_with_lookup"`, `"covering_index"`, or `"unknown"` |
+| `analyze_index_usage()` | Aggregates all meaningful rows: returns `"full_scan"`, `"index_with_lookup"`, `"covering_index"`, or `"unknown"` |
 | `is_full_scan` | `True` if `analyze_index_usage() == "full_scan"` |
 | `is_index_used` | `True` if any index is used |
 | `is_covering_index` | `True` if a covering index is used |
