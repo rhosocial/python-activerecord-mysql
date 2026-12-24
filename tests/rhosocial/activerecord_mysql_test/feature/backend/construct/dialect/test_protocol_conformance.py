@@ -300,6 +300,10 @@ class TestDialectProtocolConformance:
 # comment says so: the missing probes are named, because "MySQL has no CREATE
 # DATABASE" would be false and would make this list a place where drift hides.
 MYSQL_NOT_IMPLEMENTED = [
+    # The core node's ``INSERT OR IGNORE`` spelling is not what this backend
+    # renders: MySQL spells the same intent with its own derived node's
+    # ``ignore`` flag, and the core node refuses the modifier.
+    dialect_protocols.InsertOrClauseSupport,
     # UUID value expressions (generation / nil-max constants / cast) are not
     # implemented yet on this dialect. Listed here so the omission is a
     # recorded decision rather than a gap; move it to the implemented list
