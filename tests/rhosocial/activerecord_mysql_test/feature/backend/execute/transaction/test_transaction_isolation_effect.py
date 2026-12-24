@@ -100,6 +100,7 @@ class TestIsolationLevelEffects:
 
         read_value = []
         write_landed = threading.Event()
+        read_done = threading.Event()
 
         def transaction1():
             """Read on the first connection once the write has landed."""
@@ -113,6 +114,8 @@ class TestIsolationLevelEffects:
                     read_value.append(rows.data[0]["balance"] if rows.data else None)
             except Exception as e:  # noqa: BLE001 - surfaced through the assertion below
                 read_value.append(e)
+            finally:
+                read_done.set()
 
         def transaction2():
             """Write on the second connection and never commit it."""
@@ -124,7 +127,10 @@ class TestIsolationLevelEffects:
                         (Decimal("200.00"), "user1"),
                     )
                     write_landed.set()
-                    time.sleep(0.3)
+                    # Hold the uncommitted write until the reader has finished:
+                    # a fixed sleep instead made this a race whenever the reader
+                    # was scheduled late (the rollback then preceded the read).
+                    assert read_done.wait(timeout=10), "reader never finished its SELECT"
                     raise RuntimeError("force rollback")
             except Exception:
                 pass
