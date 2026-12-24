@@ -755,13 +755,17 @@ class MySQLBackend(
                     )
 
     def _parse_explain_result(self, raw_rows, sql, duration):
-        """Return a typed MySQLExplainResult for MySQL's tabular EXPLAIN output.
+        """Return a typed MySQLExplainResult for MySQL's EXPLAIN answer.
+
+        All three output shapes become one result type: the 12-column tabular
+        report as ``rows``, ``FORMAT=JSON`` as ``json_plan`` and
+        ``FORMAT=TREE`` as a single text cell with no rows.  ``plan_format``
+        records which shape arrived; see ``MySQLExplainResult.from_raw_rows``.
 
         Note: This method must be defined on the backend class directly (not in
         MySQLBackendMixin) because _ExplainMixinBase appears earlier in the MRO
         and would otherwise take precedence.
         """
-        from ..explain import MySQLExplainResult, MySQLExplainRow
+        from ..explain import MySQLExplainResult
 
-        rows = [MySQLExplainRow(**r) for r in raw_rows]
-        return MySQLExplainResult(raw_rows=raw_rows, sql=sql, duration=duration, rows=rows)
+        return MySQLExplainResult.from_raw_rows(raw_rows, sql, duration)

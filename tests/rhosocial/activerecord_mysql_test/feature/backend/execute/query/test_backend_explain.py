@@ -325,7 +325,7 @@ class TestAsyncExplainBasic:
 
 class TestExplainFormat:
     def test_format_json_when_supported(self, indexed_backend):
-        """EXPLAIN FORMAT=JSON returns a result (may not be MySQLExplainResult rows)."""
+        """EXPLAIN FORMAT=JSON is parsed into a structured plan, not into rows."""
         dialect = indexed_backend.dialect
         if not dialect.supports_explain_format_json():
             pytest.skip("MySQL version does not support FORMAT=JSON")
@@ -334,12 +334,23 @@ class TestExplainFormat:
         opts = ExplainOptions(format=ExplainFormat.JSON)
         expr = _select_all(dialect, "explain_orders")
         result = indexed_backend.explain(expr, opts)
-        # We get back a MySQLExplainResult; raw_rows should be non-empty
         assert isinstance(result, MySQLExplainResult)
-        assert len(result.raw_rows) > 0
+        # The server answers with one EXPLAIN cell holding a JSON document, so
+        # this is a plan, not the 12-column report.
+        assert result.plan_format == "json"
+        assert result.json_plan is not None
+        # 5.6.5-9.x answer with the legacy query_block schema, 26.x with
+        # json_schema_version 2.x; both are readable, so which one arrived is
+        # not asserted here.
+        assert result.json_plan.supported is True
+        assert result.rows == []
+        assert len(result.raw_rows) == 1
+        # SELECT * with no WHERE on a small table is a full table scan.
+        assert result.analyze_index_usage() == "full_scan"
+        assert result.is_full_scan is True
 
     def test_format_tree_when_supported(self, indexed_backend):
-        """EXPLAIN FORMAT=TREE (MySQL 8.0.16+)."""
+        """EXPLAIN FORMAT=TREE is one text cell: no columns to project."""
         dialect = indexed_backend.dialect
         if not dialect.supports_explain_format_tree():
             pytest.skip("MySQL version does not support FORMAT=TREE")
@@ -349,4 +360,26 @@ class TestExplainFormat:
         expr = _select_all(dialect, "explain_orders")
         result = indexed_backend.explain(expr, opts)
         assert isinstance(result, MySQLExplainResult)
-        assert len(result.raw_rows) > 0
+        assert result.plan_format == "tree"
+        assert result.json_plan is None
+        assert result.rows == []
+        assert len(result.raw_rows) == 1
+        assert result.analyze_index_usage() == "unknown"
+
+    @pytest.mark.asyncio
+    async def test_format_json_is_parsed_async_too(self, async_indexed_backend):
+        """The async backend parses the same JSON document into the same plan."""
+        dialect = async_indexed_backend.dialect
+        if not dialect.supports_explain_format_json():
+            pytest.skip("MySQL version does not support FORMAT=JSON")
+        from rhosocial.activerecord.backend.expression.statements import ExplainFormat
+
+        opts = ExplainOptions(format=ExplainFormat.JSON)
+        expr = _select_all(dialect, "explain_orders")
+        result = await async_indexed_backend.explain(expr, opts)
+        assert isinstance(result, MySQLExplainResult)
+        assert result.plan_format == "json"
+        assert result.json_plan is not None
+        assert result.json_plan.supported is True
+        assert result.rows == []
+        assert result.analyze_index_usage() == "full_scan"

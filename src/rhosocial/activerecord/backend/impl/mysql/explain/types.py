@@ -1,18 +1,33 @@
 # src/rhosocial/activerecord/backend/impl/mysql/explain/types.py
-"""
-MySQL-specific EXPLAIN result types.
+"""MySQL-specific EXPLAIN result types.
 
-MySQL's default tabular EXPLAIN output has 12 fixed columns:
-  id, select_type, table, partitions, type, possible_keys,
-  key, key_len, ref, rows, filtered, Extra
+MySQL answers ``EXPLAIN`` in three shapes, and one result type covers all of
+them:
+
+* the default **tabular** report, whose 12 fixed columns are ``id,
+  select_type, table, partitions, type, possible_keys, key, key_len, ref,
+  rows, filtered, Extra`` -- parsed into :class:`MySQLExplainRow`;
+* ``FORMAT=JSON``, a single ``EXPLAIN`` cell holding a JSON document -- parsed
+  into ``MySQLExplainJsonPlan`` (see :mod:`.json_plan`) and exposed as
+  :attr:`MySQLExplainResult.json_plan`;
+* ``FORMAT=TREE``, the same single ``EXPLAIN`` cell holding one text plan with
+  no column set at all -- kept as text in ``raw_rows`` only.
+
+``plan_format`` records which of the three the server actually answered with.
 """
 
-from typing import List, Optional
+from typing import Any, ClassVar, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
+from rhosocial.activerecord.backend.errors import DatabaseError
 from rhosocial.activerecord.backend.explain.types import BaseExplainResult
 from rhosocial.activerecord.backend.explain.usage import IndexUsage
+
+from .json_plan import MySQLExplainJsonPlan
+
+#: Which of MySQL's three ``EXPLAIN`` output shapes a result holds.
+MySQLExplainPlanFormat = Literal["tabular", "json", "tree"]
 
 
 class MySQLExplainRow(BaseModel):
@@ -50,14 +65,137 @@ class MySQLExplainRow(BaseModel):
 
 
 class MySQLExplainResult(BaseExplainResult):
-    """MySQL EXPLAIN result (default tabular format).
+    """MySQL EXPLAIN result, in whichever of the three shapes was answered.
 
-    Contains index-usage analysis helpers that share the SQLite vocabulary
+    ``plan_format`` says which shape it is: ``"tabular"`` fills
+    :attr:`rows`, ``"json"`` fills :attr:`json_plan` and leaves :attr:`rows`
+    empty (the server returned one JSON cell, not 12 columns), and ``"tree"``
+    leaves both empty because it is one text cell with no column set.
+
+    Index-usage analysis shares the SQLite vocabulary
     (:class:`~rhosocial.activerecord.backend.explain.usage.IndexUsage`) for a
     consistent cross-backend API.
     """
 
+    #: Column labels MySQL may use for its single-cell text plans.  Both the
+    #: JSON document and the TREE report arrive as a one-row, one-column
+    #: result whose column MySQL calls ``EXPLAIN``; ``ANALYZE`` is accepted
+    #: because a driver or a future release may spell it that way.
+    PLAN_TEXT_COLUMNS: ClassVar[Tuple[str, ...]] = ("EXPLAIN", "ANALYZE")
+
     rows: List[MySQLExplainRow] = Field(default_factory=list)
+    json_plan: Optional[MySQLExplainJsonPlan] = None
+    plan_format: MySQLExplainPlanFormat = "tabular"
+
+    # ------------------------------------------------------------------
+    # Result construction
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def from_raw_rows(
+        cls,
+        raw_rows: List[Dict[str, Any]],
+        sql: str,
+        duration: float,
+    ) -> "MySQLExplainResult":
+        """Build the typed result from what ``fetch_all()`` returned.
+
+        Detection uses the row shape, never the SQL alone:
+
+        * exactly one row, exactly one key named case-insensitively ``EXPLAIN``
+          or ``ANALYZE``, and a ``str`` value → that value is the plan text;
+        * plan text whose first non-blank character is ``{`` → a JSON plan, read
+          by :meth:`MySQLExplainJsonPlan.from_text`;
+        * plan text but the SQL asked for ``FORMAT=JSON`` → :class:`DatabaseError`:
+          the server accepted the request yet answered with something that is
+          not a JSON object, so the caller must not silently receive an empty
+          result;
+        * any other plan text → ``"tree"``: one text cell, no columns to
+          project;
+        * no plan text → ``"tabular"``, one :class:`MySQLExplainRow` per row.
+
+        Args:
+            raw_rows: Rows as returned by the driver.
+            sql: The EXPLAIN statement that was executed.
+            duration: Elapsed time in seconds.
+
+        Returns:
+            The typed result, with ``plan_format`` set.
+
+        Raises:
+            DatabaseError: the JSON text is invalid, its root is not an object,
+                a recognised schema fails validation, or ``FORMAT=JSON`` was
+                requested and the answer is not JSON.
+        """
+        text = cls.extract_plan_text(raw_rows)
+
+        if text is None:
+            rows = [MySQLExplainRow(**raw_row) for raw_row in raw_rows]
+            return cls(
+                raw_rows=raw_rows,
+                sql=sql,
+                duration=duration,
+                rows=rows,
+                plan_format="tabular",
+            )
+
+        if text.lstrip().startswith("{"):
+            plan = MySQLExplainJsonPlan.from_text(text)
+            return cls(
+                raw_rows=raw_rows,
+                sql=sql,
+                duration=duration,
+                rows=[],
+                json_plan=plan,
+                plan_format="json",
+            )
+
+        if "FORMAT=JSON" in "".join(sql.split()).upper():
+            raise DatabaseError(
+                "EXPLAIN FORMAT=JSON did not return a JSON object: the server's single "
+                "plan cell starts with {!r}".format(text.lstrip()[:1])
+            )
+
+        return cls(
+            raw_rows=raw_rows,
+            sql=sql,
+            duration=duration,
+            rows=[],
+            plan_format="tree",
+        )
+
+    @staticmethod
+    def extract_plan_text(raw_rows: List[Dict[str, Any]]) -> Optional[str]:
+        """Return the single-cell plan text, or ``None`` when rows are tabular.
+
+        MySQL's JSON and TREE output both come back as one row with one
+        column, ``EXPLAIN``, whose value is the whole plan as text.  Anything
+        else -- several rows, several columns, a non-text value, or a blank
+        value -- is the tabular report and yields ``None``.
+
+        Args:
+            raw_rows: Rows as returned by the driver.
+
+        Returns:
+            The plan text, or ``None``.
+        """
+        if len(raw_rows) != 1:
+            return None
+
+        row = raw_rows[0]
+        if not isinstance(row, dict) or len(row) != 1:
+            return None
+
+        ((column, value),) = row.items()
+        if not isinstance(column, str):
+            return None
+        if column.strip().upper() not in MySQLExplainResult.PLAN_TEXT_COLUMNS:
+            return None
+        if not isinstance(value, str):
+            return None
+        if not value.strip():
+            return None
+        return value
 
     # ------------------------------------------------------------------
     # Index-usage analysis
@@ -138,14 +276,22 @@ class MySQLExplainResult(BaseExplainResult):
         return IndexUsage.INDEX_WITH_LOOKUP
 
     def analyze_index_usage(self) -> IndexUsage:
-        """Analyse index usage from the tabular EXPLAIN output.
+        """Analyse index usage from whichever plan shape this result holds.
 
-        Each row carrying a ``type`` is classified independently with
-        :meth:`analyze_row_index_usage`; rows without a ``type`` are ignored.
-        Joins and subqueries produce multiple rows, so the result is
-        aggregated deterministically over all meaningful rows:
+        :attr:`json_plan` wins when it is set: the JSON document states the
+        access of every base table explicitly, while the tabular report is a
+        projection the driver may have handed back in another shape.  The JSON
+        aggregation is documented on ``MySQLExplainJsonPlan.analyze_index_usage``
+        and is deliberately more conservative than the tabular one.
 
-        * no meaningful rows → ``IndexUsage.UNKNOWN``
+        Otherwise the tabular algorithm applies unchanged: each row carrying a
+        ``type`` is classified independently with :meth:`analyze_row_index_usage`
+        and rows without a ``type`` are ignored.  Joins and subqueries produce
+        multiple rows, so the result is aggregated deterministically over all
+        meaningful rows:
+
+        * no meaningful rows → ``IndexUsage.UNKNOWN`` (this includes a TREE
+          result, whose single text cell has no per-table rows to classify)
         * any row is a full table scan → ``IndexUsage.FULL_SCAN``
         * else any row needs a table lookup → ``IndexUsage.INDEX_WITH_LOOKUP``
         * else every meaningful row is covered by an index →
@@ -160,6 +306,9 @@ class MySQLExplainResult(BaseExplainResult):
         ``IndexUsage.FULL_SCAN``, ``IndexUsage.INDEX_WITH_LOOKUP``,
         ``IndexUsage.COVERING_INDEX``, or ``IndexUsage.UNKNOWN``.
         """
+        if self.json_plan is not None:
+            return self.json_plan.analyze_index_usage()
+
         usages = {
             self.analyze_row_index_usage(row)
             for row in self.rows
@@ -176,7 +325,7 @@ class MySQLExplainResult(BaseExplainResult):
 
     @property
     def is_full_scan(self) -> bool:
-        """``True`` when any meaningful row is a full table scan."""
+        """``True`` when the plan contains a full table scan."""
         return self.analyze_index_usage().is_full_scan
 
     @property
@@ -186,5 +335,5 @@ class MySQLExplainResult(BaseExplainResult):
 
     @property
     def is_covering_index(self) -> bool:
-        """``True`` when every meaningful row is covered by an index."""
+        """``True`` when the plan is covered by an index everywhere."""
         return self.analyze_index_usage().is_covering_index
