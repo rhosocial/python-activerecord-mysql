@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/mysql/mixins/__init__.py
+﻿# src/rhosocial/activerecord/backend/impl/mysql/mixins/__init__.py
 from .introspection import MySQLIntrospectionMixin
 from .transaction import MySQLTransactionMixin
 from .backend_mixin import MySQLBackendMixin
@@ -45,6 +45,7 @@ from .join import MySQLJoinMixin
 from .set_operation import MySQLSetOperationMixin
 from .ddl_column import MySQLDDLColumnMixin
 from .ddl_alter_modifiers import MySQLAlterTableModifierMixin
+from .ddl_alter_table_actions import MySQLAlterTableActionsMixin
 from .ddl_view import MySQLViewMixin
 from .schema import MySQLSchemaMixin
 from .ddl_database import MySQLDatabaseMixin
@@ -70,6 +71,7 @@ __all__ = [
     "MySQLPartitionSelectionMixin",
     "MySQLTableMixin",
     "MySQLAlterTableOptionsMixin",
+    "MySQLAlterTableActionsMixin",
     "MySQLSetTypeMixin",
     "MySQLJSONFunctionMixin",
     "MySQLSpatialMixin",
@@ -116,3 +118,4 @@ __all__ = [
     "MySQLColumnTypeMixin",
     "MySQLLiteralValueMixin",
 ]
+

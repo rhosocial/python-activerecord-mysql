@@ -65,6 +65,12 @@ from .statements.alter_table_options import (
 from .statements.alter_table_modifiers import MySQLAlterTableStatement
 from .statements.alter_column import MySQLAddColumn
 from .statements.alter_index import MySQLRenameIndexAction
+from .statements.alter_table_actions import (
+    MySQLAlterTableDiscardTablespaceAction,
+    MySQLAlterTableForceAction,
+    MySQLAlterTableImportTablespaceAction,
+    MySQLAlterTableOrderByAction,
+)
 from .statements.rename_table import MySQLRenameTableStatement
 from .column_types.column import (
     MySQLColumnDefinition,
@@ -90,9 +96,21 @@ from .query_parts.partition import (
     MySQLReorganizePartitionExpression,
     MySQLRemovePartitioningExpression,
     MySQLCoalescePartitionExpression,
+    MySQLTruncatePartitionExpression,
+    MySQLExchangePartitionExpression,
+    MySQLAnalyzePartitionExpression,
+    MySQLCheckPartitionExpression,
+    MySQLOptimizePartitionExpression,
+    MySQLRebuildPartitionExpression,
+    MySQLRepairPartitionExpression,
+    MySQLPartitionMaxValue,
+    MySQLPartitionValue,
+    MySQLSubpartitionStrategy,
+    MySQLSubpartitionClause,
 )
 from .statements.partition_lifecycle import (
     MySQLAddPartitionHelper,
+    MySQLAddSubpartitionHelper,
     MySQLDropOldestPartitionHelper,
     MySQLReorganizePartitionHelper,
     MySQLCoalescePartitionHelper,
@@ -150,6 +168,10 @@ __all__ = [
     "MySQLAlterTableStatement",
     "MySQLAddColumn",
     "MySQLRenameIndexAction",
+    "MySQLAlterTableDiscardTablespaceAction",
+    "MySQLAlterTableForceAction",
+    "MySQLAlterTableImportTablespaceAction",
+    "MySQLAlterTableOrderByAction",
     "MySQLRenameTableStatement",
     "MySQLColumnDefinition",
     "MySQLColumnOptions",
@@ -173,7 +195,19 @@ __all__ = [
     "MySQLReorganizePartitionExpression",
     "MySQLRemovePartitioningExpression",
     "MySQLCoalescePartitionExpression",
+    "MySQLTruncatePartitionExpression",
+    "MySQLExchangePartitionExpression",
+    "MySQLAnalyzePartitionExpression",
+    "MySQLCheckPartitionExpression",
+    "MySQLOptimizePartitionExpression",
+    "MySQLRebuildPartitionExpression",
+    "MySQLRepairPartitionExpression",
+    "MySQLPartitionMaxValue",
+    "MySQLPartitionValue",
+    "MySQLSubpartitionStrategy",
+    "MySQLSubpartitionClause",
     "MySQLAddPartitionHelper",
+    "MySQLAddSubpartitionHelper",
     "MySQLDropOldestPartitionHelper",
     "MySQLReorganizePartitionHelper",
     "MySQLCoalescePartitionHelper",

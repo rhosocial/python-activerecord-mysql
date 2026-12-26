@@ -22,6 +22,12 @@ Directory structure (canonical top-level namespaces):
 from .value_types.table_options import MySQLRowFormat
 from .query_parts.table_options import MySQLCreateTableOptions
 from .statements.alter_table_options import MySQLAlterTableOptionsStatement, MySQLAlterTableConvertToCharsetStatement
+from .statements.alter_table_actions import (
+    MySQLAlterTableDiscardTablespaceAction,
+    MySQLAlterTableForceAction,
+    MySQLAlterTableImportTablespaceAction,
+    MySQLAlterTableOrderByAction,
+)
 from .statements.dml import MySQLInsertExpression
 from .statements.alter_column import MySQLAddColumn
 from .statements.alter_index import MySQLRenameIndexAction
@@ -226,6 +232,10 @@ __all__ = [
     "MySQLInsertExpression",
     "MySQLAddColumn",
     "MySQLRenameIndexAction",
+    "MySQLAlterTableDiscardTablespaceAction",
+    "MySQLAlterTableForceAction",
+    "MySQLAlterTableImportTablespaceAction",
+    "MySQLAlterTableOrderByAction",
     "MySQLAlterTableStatement",
     "MySQLColumnFormat",
     "MySQLColumnStorage",
@@ -404,6 +414,10 @@ __all__ = [
 _OWNED_EXPRESSION_NAMES = frozenset(
     {
         "MySQLAddColumn",
+        "MySQLAlterTableDiscardTablespaceAction",
+        "MySQLAlterTableForceAction",
+        "MySQLAlterTableImportTablespaceAction",
+        "MySQLAlterTableOrderByAction",
     "MySQLRenameIndexAction",
         "MySQLAddPartitionExpression",
         "MySQLAddPartitionHelper",

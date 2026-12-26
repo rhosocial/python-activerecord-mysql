@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/mysql/dialect.py
+﻿# src/rhosocial/activerecord/backend/impl/mysql/dialect.py
 """
 MySQL backend SQL dialect implementation.
 
@@ -122,6 +122,7 @@ from .mixins import (
     MySQLTriggerMixin,
     MySQLTableMixin,
     MySQLAlterTableOptionsMixin,
+    MySQLAlterTableActionsMixin,
     MySQLSetTypeMixin,
     MySQLJSONFunctionMixin,
     MySQLSpatialMixin,
@@ -371,6 +372,7 @@ class MySQLDialect(
     # mixin's format_alter_table_statement through super().
     MySQLAlterTableModifierMixin,
     MySQLAlterTableOptionsMixin,
+    MySQLAlterTableActionsMixin,
     MySQLTableMixin,
     MySQLRenameTableMixin,
     TableMixin,
@@ -652,8 +654,8 @@ class MySQLDialect(
 
         Extends the base implementation to support the typed flags on
         ``MySQLInsertExpression``:
-        - ``ignore=True`` → ``INSERT IGNORE``
-        - ``replace=True`` → ``REPLACE INTO``
+        - ``ignore=True`` 鈫?``INSERT IGNORE``
+        - ``replace=True`` 鈫?``REPLACE INTO``
 
         The flags are this backend's own derived-node contract, so they are
         read off ``MySQLInsertExpression`` by type; a plain core
@@ -746,3 +748,4 @@ class MySQLDialect(
             raise UnsupportedFeatureError(self.name, "RETURNING clause (MySQL does not support RETURNING)")
 
         return sql, tuple(all_params)
+
