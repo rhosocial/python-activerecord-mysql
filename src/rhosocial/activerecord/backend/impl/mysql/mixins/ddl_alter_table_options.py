@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/mysql/mixins/ddl_alter_table_options.py
+﻿# src/rhosocial/activerecord/backend/impl/mysql/mixins/ddl_alter_table_options.py
 """MySQL ``ALTER TABLE ... <table options>`` support and formatter.
 
 The option vocabulary is MySQL's own ``table_options`` production, the same one
@@ -11,7 +11,10 @@ comment is a DDL literal, so it is quoted inline rather than bound.
 
 from typing import Tuple, TYPE_CHECKING
 
-from ..expression.statements.alter_table_options import MySQLAlterTableOptionsStatement
+from ..expression.statements.alter_table_options import (
+    MySQLAlterTableConvertToCharsetStatement,
+    MySQLAlterTableOptionsStatement,
+)
 from ..expression.query_parts.table_options import MySQLCreateTableOptions
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -93,3 +96,26 @@ class MySQLAlterTableOptionsMixin:
             Table(self, expr.table, catalog_name=expr.database)
         )
         return f"ALTER TABLE {table_sql} " + ", ".join(parts), ()
+
+    def format_mysql_alter_table_convert_to_charset_statement(
+        self, expr: "MySQLAlterTableConvertToCharsetStatement"
+    ) -> Tuple[str, tuple]:
+        """Render ``ALTER TABLE <t> CONVERT TO CHARACTER SET <charset> [COLLATE <collation>]``."""
+        if not isinstance(expr, MySQLAlterTableConvertToCharsetStatement):
+            raise TypeError(
+                "format_mysql_alter_table_convert_to_charset_statement requires a "
+                f"MySQLAlterTableConvertToCharsetStatement, got {type(expr).__name__}"
+            )
+        if not isinstance(expr.table, str) or not expr.table.strip():
+            raise ValueError("ALTER TABLE CONVERT TO CHARACTER SET requires a non-empty table name")
+
+        charset = self.validate_charset_name(expr.charset)
+        parts = [f"CONVERT TO CHARACTER SET {charset}"]
+        if expr.collate is not None:
+            collate = self.validate_collation_by_name(expr.collate)
+            parts.append(f"COLLATE {collate}")
+
+        from rhosocial.activerecord.backend.expression.objects import Table
+
+        table_sql, _ = self.format_table_object(Table(self, expr.table, catalog_name=expr.database))
+        return f"ALTER TABLE {table_sql} " + " ".join(parts), ()

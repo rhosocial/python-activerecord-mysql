@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/mysql/mixins/index.py
+﻿# src/rhosocial/activerecord/backend/impl/mysql/mixins/index.py
 """MySQL standalone index DDL: ``CREATE INDEX ... (columns) USING type``.
 
 The shared formatter places ``USING <type>`` between the table name and the
@@ -17,6 +17,9 @@ if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.statements import (
         CreateIndexStatement,
     )
+    from rhosocial.activerecord.backend.impl.mysql.expression.statements import (
+        MySQLRenameIndexAction,
+    )
 
 
 class MySQLIndexMixin:
@@ -33,6 +36,13 @@ class MySQLIndexMixin:
         the requested type (see ``HASH``) is a separate runtime question.
         """
         return True
+
+    def supports_rename_index(self) -> bool:
+        """Whether ``ALTER TABLE ... RENAME INDEX`` is supported.
+
+        MySQL 5.7+ supports renaming an index in place.
+        """
+        return self.version_at_least((5, 7, 0))
 
     def format_create_index_statement(self, expr: "CreateIndexStatement") -> Tuple[str, tuple]:
         """Format ``CREATE INDEX`` with MySQL's ``USING`` placement.
@@ -107,6 +117,30 @@ class MySQLIndexMixin:
             parts.append(f"TABLESPACE {self.format_identifier(expr.tablespace)}")
 
         return " ".join(parts), tuple(all_params)
+
+    def format_mysql_rename_index_action(self, expr: "MySQLRenameIndexAction") -> Tuple[str, tuple]:
+        """Format ``RENAME INDEX old_name TO new_name`` alter action.
+
+        MySQL 5.7+ supports this as an ALTER TABLE action.
+        """
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+        from rhosocial.activerecord.backend.impl.mysql.expression.statements.alter_index import (
+            MySQLRenameIndexAction,
+        )
+
+        if not isinstance(expr, MySQLRenameIndexAction):
+            raise TypeError(
+                f"format_mysql_rename_index_action expects MySQLRenameIndexAction, got {type(expr).__name__}"
+            )
+        if not self.supports_rename_index():
+            raise UnsupportedFeatureError(
+                self.name,
+                "ALTER TABLE RENAME INDEX",
+                "RENAME INDEX requires MySQL 5.7 or later.",
+            )
+        old_sql = self.format_identifier(expr.old_name)
+        new_sql = self.format_identifier(expr.new_name)
+        return f"RENAME INDEX {old_sql} TO {new_sql}", ()
 
 
 __all__ = ["MySQLIndexMixin"]

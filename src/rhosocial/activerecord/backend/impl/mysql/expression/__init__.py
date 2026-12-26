@@ -21,9 +21,10 @@ Directory structure (canonical top-level namespaces):
 
 from .value_types.table_options import MySQLRowFormat
 from .query_parts.table_options import MySQLCreateTableOptions
-from .statements.alter_table_options import MySQLAlterTableOptionsStatement
+from .statements.alter_table_options import MySQLAlterTableOptionsStatement, MySQLAlterTableConvertToCharsetStatement
 from .statements.dml import MySQLInsertExpression
 from .statements.alter_column import MySQLAddColumn
+from .statements.alter_index import MySQLRenameIndexAction
 from .statements.alter_table_modifiers import MySQLAlterTableStatement
 from .column_types.column import (
     MySQLColumnFormat,
@@ -220,9 +221,11 @@ __all__ = [
     "MySQLLoadDataOptions",
     "MySQLCreateTableOptions",
     "MySQLAlterTableOptionsStatement",
+    "MySQLAlterTableConvertToCharsetStatement",
     "MySQLRowFormat",
     "MySQLInsertExpression",
     "MySQLAddColumn",
+    "MySQLRenameIndexAction",
     "MySQLAlterTableStatement",
     "MySQLColumnFormat",
     "MySQLColumnStorage",
@@ -401,10 +404,13 @@ __all__ = [
 _OWNED_EXPRESSION_NAMES = frozenset(
     {
         "MySQLAddColumn",
+    "MySQLRenameIndexAction",
         "MySQLAddPartitionExpression",
         "MySQLAddPartitionHelper",
         "MySQLAddSubpartitionHelper",
         "MySQLAlterTableOptionsStatement",
+        "MySQLAlterTableConvertToCharsetStatement",
+    "MySQLAlterTableConvertToCharsetStatement",
         "MySQLAlterTableStatement",
         "MySQLAnalyzePartitionExpression",
         "MySQLAnalyzeTableStatement",
@@ -508,6 +514,7 @@ _OWNED_EXPRESSION_NAMES = frozenset(
         "MySQLPolygonType",
         "MySQLRebuildPartitionExpression",
         "MySQLRemovePartitioningExpression",
+        "MySQLRenameIndexAction",
         "MySQLRenameTableStatement",
         "MySQLReorganizePartitionExpression",
         "MySQLReorganizePartitionHelper",

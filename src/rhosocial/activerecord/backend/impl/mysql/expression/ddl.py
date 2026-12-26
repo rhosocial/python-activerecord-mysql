@@ -58,9 +58,13 @@ from rhosocial.activerecord.backend.expression.statements.ddl_truncate import (
 )
 
 # MySQL-specific DDL / migration-relevant statements
-from .statements.alter_table_options import MySQLAlterTableOptionsStatement
+from .statements.alter_table_options import (
+    MySQLAlterTableConvertToCharsetStatement,
+    MySQLAlterTableOptionsStatement,
+)
 from .statements.alter_table_modifiers import MySQLAlterTableStatement
 from .statements.alter_column import MySQLAddColumn
+from .statements.alter_index import MySQLRenameIndexAction
 from .statements.rename_table import MySQLRenameTableStatement
 from .column_types.column import (
     MySQLColumnDefinition,
@@ -92,6 +96,18 @@ from .statements.partition_lifecycle import (
     MySQLDropOldestPartitionHelper,
     MySQLReorganizePartitionHelper,
     MySQLCoalescePartitionHelper,
+)
+from .functions.spatial import MySQLCreateSpatialIndexStatement
+from .statements.vector import MySQLCreateVectorIndexStatement
+from .statements.routine import (
+    MySQLCreateFunctionStatement,
+    MySQLDropFunctionStatement,
+    MySQLCreateProcedureStatement,
+    MySQLDropProcedureStatement,
+)
+from .statements.json_duality_view import (
+    MySQLCreateJsonDualityViewStatement,
+    MySQLDropJsonDualityViewStatement,
 )
 
 __all__ = [
@@ -129,9 +145,11 @@ __all__ = [
     "DropDatabaseStatement",
     "AlterDatabaseStatement",
     # MySQL-specific DDL
+    "MySQLAlterTableConvertToCharsetStatement",
     "MySQLAlterTableOptionsStatement",
     "MySQLAlterTableStatement",
     "MySQLAddColumn",
+    "MySQLRenameIndexAction",
     "MySQLRenameTableStatement",
     "MySQLColumnDefinition",
     "MySQLColumnOptions",
@@ -159,5 +177,12 @@ __all__ = [
     "MySQLDropOldestPartitionHelper",
     "MySQLReorganizePartitionHelper",
     "MySQLCoalescePartitionHelper",
+    "MySQLCreateSpatialIndexStatement",
+    "MySQLCreateVectorIndexStatement",
+    "MySQLCreateFunctionStatement",
+    "MySQLDropFunctionStatement",
+    "MySQLCreateProcedureStatement",
+    "MySQLDropProcedureStatement",
+    "MySQLCreateJsonDualityViewStatement",
+    "MySQLDropJsonDualityViewStatement",
 ]
-
