@@ -598,3 +598,6 @@ for _module_info in _pkgutil.walk_packages(__path__, prefix=__name__ + ".", oner
         ):
             _value.KIND_RESERVED = ("MySQL",)
 del _module_info, _module, _value, _OWNED_EXPRESSION_NAMES, _importlib, _pkgutil, _BaseExpression
+
+from . import ddl  # migration-facing DDL surface
+
