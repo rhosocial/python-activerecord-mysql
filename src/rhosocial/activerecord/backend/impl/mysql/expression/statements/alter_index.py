@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/mysql/expression/statements/alter_index.py
+# src/rhosocial/activerecord/backend/impl/mysql/expression/statements/alter_index.py
 """MySQL-specific ALTER TABLE index actions."""
 
 from typing import TYPE_CHECKING

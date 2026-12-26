@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/mysql/mixins/__init__.py
+# src/rhosocial/activerecord/backend/impl/mysql/mixins/__init__.py
 from .introspection import MySQLIntrospectionMixin
 from .transaction import MySQLTransactionMixin
 from .backend_mixin import MySQLBackendMixin

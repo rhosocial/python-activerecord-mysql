@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/mysql/mixins/ddl_alter_table_actions.py
+# src/rhosocial/activerecord/backend/impl/mysql/mixins/ddl_alter_table_actions.py
 """MySQL ALTER TABLE misc actions formatting.
 
 Renders niche alter-specification actions owned by this backend:

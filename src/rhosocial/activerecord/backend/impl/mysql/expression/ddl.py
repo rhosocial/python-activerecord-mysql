@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/mysql/expression/ddl.py
+# src/rhosocial/activerecord/backend/impl/mysql/expression/ddl.py
 """MySQL migration-facing DDL surface.
 
 Re-exports base DDL statements/actions and MySQL-specific DDL statements.

@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/mysql/dialect.py
+# src/rhosocial/activerecord/backend/impl/mysql/dialect.py
 """
 MySQL backend SQL dialect implementation.
 

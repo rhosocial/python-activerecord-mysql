@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/mysql/expression/statements/alter_table_actions.py
+# src/rhosocial/activerecord/backend/impl/mysql/expression/statements/alter_table_actions.py
 """MySQL-specific ALTER TABLE misc actions.
 
 Covers niche but valid MySQL ``ALTER TABLE`` alter-specifications that have no

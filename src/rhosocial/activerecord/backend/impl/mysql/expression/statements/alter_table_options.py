@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/mysql/expression/statements/alter_table_options.py
+# src/rhosocial/activerecord/backend/impl/mysql/expression/statements/alter_table_options.py
 """MySQL ``ALTER TABLE ... <table options>`` statement.
 
 MySQL's ``ALTER TABLE`` grammar accepts ``table_options`` as an alter

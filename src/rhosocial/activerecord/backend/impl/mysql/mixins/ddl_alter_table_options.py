@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/mysql/mixins/ddl_alter_table_options.py
+# src/rhosocial/activerecord/backend/impl/mysql/mixins/ddl_alter_table_options.py
 """MySQL ``ALTER TABLE ... <table options>`` support and formatter.
 
 The option vocabulary is MySQL's own ``table_options`` production, the same one

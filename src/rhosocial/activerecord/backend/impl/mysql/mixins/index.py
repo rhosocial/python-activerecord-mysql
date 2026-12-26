@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/mysql/mixins/index.py
+# src/rhosocial/activerecord/backend/impl/mysql/mixins/index.py
 """MySQL standalone index DDL: ``CREATE INDEX ... (columns) USING type``.
 
 The shared formatter places ``USING <type>`` between the table name and the
