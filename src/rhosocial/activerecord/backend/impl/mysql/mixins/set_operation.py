@@ -23,13 +23,30 @@ class MySQLSetOperationMixin:
         return self.version_at_least((8, 0, 31))
 
     def supports_set_operation_order_by(self) -> bool:
-        """Set operations support ORDER BY."""
+        """A trailing ORDER BY applies to the whole compound result."""
         return True
 
     def supports_set_operation_limit_offset(self) -> bool:
-        """Set operations support LIMIT and OFFSET."""
+        """A trailing LIMIT/OFFSET applies to the whole compound result."""
         return True
 
     def supports_set_operation_for_update(self) -> bool:
-        """Set operations support FOR UPDATE."""
-        return True
+        """A locking clause is not a compound-query clause.
+
+        MySQL refuses ``FOR UPDATE`` / ``LOCK IN SHARE MODE`` for a query that
+        takes part in a ``UNION``: the clause belongs to one ``SELECT``, not to
+        the combined result. Advertising True let the compound formatter render
+        a clause the server rejects, so it answers False and a locked arm is
+        refused by name.
+        """
+        return False
+
+    def supports_set_operation_parenthesized_arms(self) -> bool:
+        """Parenthesised query expressions arrived with MySQL 8.0.22.
+
+        A branch that needs its own ``ORDER BY`` / ``LIMIT`` is written
+        ``(SELECT ... ORDER BY ... LIMIT ...) UNION ...``; before 8.0.22 that
+        shape is a syntax error, so an arm carrying its own trailing clause is
+        refused on older servers instead of rendered.
+        """
+        return self.version_at_least((8, 0, 22))
