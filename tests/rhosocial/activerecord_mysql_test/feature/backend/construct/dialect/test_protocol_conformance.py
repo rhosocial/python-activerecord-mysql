@@ -78,6 +78,8 @@ MYSQL_PROTOCOLS = [
     dialect_protocols.WindowFunctionSupport,
     dialect_protocols.AdvancedGroupingSupport,
     dialect_protocols.SetOperationSupport,
+    dialect_protocols.NamedArgumentSupport,
+    dialect_protocols.OperatorPredicateSupport,
     dialect_protocols.QualifyClauseSupport,
     dialect_protocols.WildcardSupport,
     dialect_protocols.JSONSupport,
