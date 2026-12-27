@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
     AlterTableAction,
+    AlterTableActionType,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -22,9 +23,7 @@ class MySQLRenameIndexAction(AlterTableAction):
     ``ALTER TABLE <table>`` is rendered by the alter-table statement.
     """
 
-    # No core AlterTableActionType member exists for RENAME INDEX; keep a plain
-    # string marker. Dispatch uses format_method, not action_type.
-    action_type = "RENAME INDEX"
+    action_type = AlterTableActionType.RENAME_INDEX
 
     def __init__(
         self,

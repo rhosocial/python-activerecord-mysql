@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Sequence
 
 from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
     AlterTableAction,
+    AlterTableActionType,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -44,9 +45,7 @@ class MySQLAlterTableOrderByAction(AlterTableAction):
         columns: Column names to order by, in order.
     """
 
-    # No core AlterTableActionType member exists for ORDER BY; keep a plain
-    # string marker. Dispatch uses format_method, not action_type.
-    action_type = "ORDER BY"
+    action_type = AlterTableActionType.ORDER_BY
 
     def __init__(
         self,
@@ -69,9 +68,7 @@ class MySQLAlterTableForceAction(AlterTableAction):
     collation were unchanged. Useful to reclaim space or rebuild a table.
     """
 
-    # No core AlterTableActionType member exists for FORCE; keep a plain
-    # string marker. Dispatch uses format_method, not action_type.
-    action_type = "FORCE"
+    action_type = AlterTableActionType.FORCE
 
     def __init__(self, dialect: "SQLDialectBase" = None) -> None:
         super().__init__(dialect)
@@ -89,9 +86,7 @@ class MySQLAlterTableDiscardTablespaceAction(AlterTableAction):
     import/export workflows.
     """
 
-    # No core AlterTableActionType member exists for DISCARD TABLESPACE; keep a
-    # plain string marker. Dispatch uses format_method, not action_type.
-    action_type = "DISCARD TABLESPACE"
+    action_type = AlterTableActionType.DISCARD_TABLESPACE
 
     def __init__(self, dialect: "SQLDialectBase" = None) -> None:
         super().__init__(dialect)
@@ -108,9 +103,7 @@ class MySQLAlterTableImportTablespaceAction(AlterTableAction):
     Imports an InnoDB table's tablespace file previously discarded/exported.
     """
 
-    # No core AlterTableActionType member exists for IMPORT TABLESPACE; keep a
-    # plain string marker. Dispatch uses format_method, not action_type.
-    action_type = "IMPORT TABLESPACE"
+    action_type = AlterTableActionType.IMPORT_TABLESPACE
 
     def __init__(self, dialect: "SQLDialectBase" = None) -> None:
         super().__init__(dialect)
