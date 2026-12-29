@@ -60,6 +60,7 @@ from .table_options_suggestion import (
     MySQLStorageEngineSuggestionMixin,
     MySQLTextEncodingSuggestionMixin,
 )
+from .upsert_suggestion import MySQLUpsertSuggestionMixin
 
 __all__ = [
     "MySQLPartitionSuggestionBase",
@@ -109,4 +110,5 @@ __all__ = [
     "MySQLTableReshapeSuggestionMixin",
     "MySQLStorageEngineSuggestionMixin",
     "MySQLTextEncodingSuggestionMixin",
+    "MySQLUpsertSuggestionMixin",
 ]

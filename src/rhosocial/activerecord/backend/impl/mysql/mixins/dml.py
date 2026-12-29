@@ -10,6 +10,7 @@ from .object_kind import require_kind
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import OnConflictClause
+    from rhosocial.activerecord.backend.expression.value_types import ProposedValue
     from rhosocial.activerecord.backend.impl.mysql.expression.statements import (
         MySQLLoadDataOptions,
         MySQLLoadDataStatement,
@@ -168,3 +169,12 @@ class MySQLDMLOperationMixin:
         parts.append(" ".join(update_parts))
 
         return " ".join(parts), tuple(all_params)
+
+    def format_proposed_value(self, expr: "ProposedValue") -> Tuple[str, tuple]:
+        """Spell the value the INSERT proposes for a column as ``VALUES(col)``.
+
+        MySQL has no ``excluded`` pseudo-relation: the incoming row is read
+        through the ``VALUES()`` function, which names a column of the INSERT's
+        own column list.
+        """
+        return f"VALUES({self.format_identifier(expr.column)})", ()
