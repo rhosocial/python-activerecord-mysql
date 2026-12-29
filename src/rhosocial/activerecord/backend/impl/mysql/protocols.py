@@ -223,6 +223,10 @@ class MySQLDMLOperationSupport(Protocol):
         """
         ...
 
+    def format_proposed_value(self, expr: "ProposedValue") -> Tuple[str, tuple]:
+        """Spell the value the INSERT proposes for a column as ``VALUES(col)``."""
+        ...
+
 
 @runtime_checkable
 class MySQLTriggerSupport(Protocol):
