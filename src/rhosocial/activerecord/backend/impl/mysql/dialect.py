@@ -629,21 +629,35 @@ class MySQLDialect(
         """Whether UPSERT (ON DUPLICATE KEY UPDATE) is supported."""
         return True  # Supported since MySQL 4.1
 
-    def get_upsert_syntax_type(self) -> str:
-        """
-        Get UPSERT syntax type.
-
-        Returns:
-            'ON CONFLICT' (PostgreSQL) or 'ON DUPLICATE KEY' (MySQL)
-        """
-        return "ON DUPLICATE KEY"
-
     def supports_on_conflict_clause(self) -> bool:
         """Whether INSERT can carry an ON CONFLICT style clause.
 
         MySQL expresses upsert via ON DUPLICATE KEY UPDATE.
         """
         return True
+
+    def supports_on_conflict_target(self) -> bool:
+        """False: ON DUPLICATE KEY fires on any unique violation.
+
+        The clause cannot name the uniqueness the caller means, so a named
+        target cannot be honoured.
+        """
+        return False
+
+    def supports_on_conflict_do_nothing(self) -> bool:
+        """False: MySQL has no DO NOTHING form.
+
+        ``INSERT IGNORE`` is a different statement and is not equivalent: it
+        also downgrades unrelated errors to warnings.
+        """
+        return False
+
+    def supports_on_conflict_do_update(self) -> bool:
+        return True
+
+    def supports_on_conflict_update_where(self) -> bool:
+        """False: ON DUPLICATE KEY UPDATE has no WHERE clause."""
+        return False
 
     def supports_multiple_on_conflict_clauses(self) -> bool:
         """MySQL's ON DUPLICATE KEY UPDATE allows only a single clause."""

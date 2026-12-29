@@ -1,6 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/dml.py
 from typing import TYPE_CHECKING, Any, List, Tuple
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.value_types import Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -129,24 +130,41 @@ class MySQLDMLOperationMixin:
         return " ".join(parts), tuple(all_params)
 
     def format_on_conflict_clause(self, expr: "OnConflictClause") -> Tuple[str, tuple]:
-        """Format ON DUPLICATE KEY UPDATE for MySQL."""
+        """Format ON DUPLICATE KEY UPDATE for MySQL.
+
+        Every part of the clause is validated before any spelling: this dialect
+        cannot name a conflict target, has no DO NOTHING form, and has no WHERE
+        on the update branch. The former ``id = id`` fallback is gone: a clause
+        with no assignment is refused rather than silently rendered as a
+        no-op UPDATE.
+        """
+        self.validate_upsert_gate(expr)
+        self.validate_on_conflict_target(expr)
+        self.validate_on_conflict_do_nothing(expr)
+        self.validate_on_conflict_do_update(expr)
+        self.validate_on_conflict_update_where(expr)
+
+        if not expr.update_assignments:
+            raise UnsupportedFeatureError(
+                self.name,
+                "ON DUPLICATE KEY UPDATE without assignments",
+                "MySQL has no DO NOTHING form; the clause must assign at least "
+                "one column with the proposed value.",
+            )
+
         all_params = []
         parts = ["ON DUPLICATE KEY UPDATE"]
 
         update_parts = []
-        if expr.update_assignments:
-            for col_name, value_expr in expr.update_assignments.items():
-                col_sql = self.format_identifier(col_name)
-                if isinstance(value_expr, BaseExpression):
-                    val_sql, val_params = value_expr.to_sql()
-                else:
-                    val_sql, val_params = Parameter(self, value_expr).to_sql()
-                all_params.extend(val_params)
-                update_parts.append(f"{col_sql} = {val_sql}")
+        for col_name, value_expr in expr.update_assignments.items():
+            col_sql = self.format_identifier(col_name)
+            if isinstance(value_expr, BaseExpression):
+                val_sql, val_params = value_expr.to_sql()
+            else:
+                val_sql, val_params = Parameter(self, value_expr).to_sql()
+            all_params.extend(val_params)
+            update_parts.append(f"{col_sql} = {val_sql}")
 
-        if update_parts:
-            parts.append(" ".join(update_parts))
-        else:
-            parts.append(f"{self.format_identifier('id')} = {self.format_identifier('id')}")
+        parts.append(" ".join(update_parts))
 
         return " ".join(parts), tuple(all_params)
