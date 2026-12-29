@@ -141,6 +141,8 @@ class MySQLDMLOperationMixin:
         """
         self.validate_upsert_gate(expr)
         self.validate_on_conflict_target(expr)
+        self.validate_on_conflict_constraint(expr)
+        self.validate_on_conflict_target_where(expr)
         self.validate_on_conflict_do_nothing(expr)
         self.validate_on_conflict_do_update(expr)
         self.validate_on_conflict_update_where(expr)
