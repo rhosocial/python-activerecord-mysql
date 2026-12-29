@@ -24,6 +24,9 @@ if TYPE_CHECKING:
         PartitionOptionsExpression,
         SubpartitionDefinitionExpression,
     )
+    from rhosocial.activerecord.backend.expression.value_types.proposed import (
+        ProposedValue,
+    )
     from rhosocial.activerecord.backend.expression.statements import (
         ChangeColumnAction,
         ModifyColumnAction,
