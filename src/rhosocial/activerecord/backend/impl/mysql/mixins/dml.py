@@ -177,4 +177,5 @@ class MySQLDMLOperationMixin:
         through the ``VALUES()`` function, which names a column of the INSERT's
         own column list.
         """
+        self.validate_upsert_gate(expr)
         return f"VALUES({self.format_identifier(expr.column)})", ()
