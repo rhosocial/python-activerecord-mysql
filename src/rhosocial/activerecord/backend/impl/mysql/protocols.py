@@ -15,6 +15,86 @@ from typing import Protocol, runtime_checkable, Tuple, Any, FrozenSet, Optional,
 from rhosocial.activerecord.backend.dialect.protocols import PartitionMaintenanceSupport
 
 if TYPE_CHECKING:
+    from rhosocial.activerecord.backend.expression.query_parts.query_parts import (
+        ForUpdateClause,
+    )
+    from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+        ColumnDefinition,
+        CreateTableStatement,
+        IndexDefinition,
+        StorageOptionsExpression,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.functions.json import (
+        MySQLJSONArrayExpression,
+        MySQLJSONContainsExpression,
+        MySQLJSONExtractExpression,
+        MySQLJSONObjectExpression,
+        MySQLJSONRemoveExpression,
+        MySQLJSONSearchExpression,
+        MySQLJSONSetExpression,
+        MySQLJSONTypeExpression,
+        MySQLJSONUnquoteExpression,
+        MySQLJSONValidExpression,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.functions.set_type import (
+        MySQLFindInSetExpression,
+        MySQLSetContainsExpression,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.functions.spatial import (
+        MySQLCreateSpatialIndexStatement,
+        MySQLSTAsGeoJSONExpression,
+        MySQLSTAsTextExpression,
+        MySQLSTContainsExpression,
+        MySQLSTDistanceExpression,
+        MySQLSTGeomFromTextExpression,
+        MySQLSTGeomFromWKBExpression,
+        MySQLSTWithinExpression,
+        MySQLSpatialLiteralExpression,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.predicates.match_against import (
+        MySQLMatchAgainstExpression,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.sources.json_table import (
+        MySQLJSONTableExpression,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.statements.fulltext import (
+        MySQLFulltextIndexOptionsExpression,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.statements.json_duality_view import (
+        MySQLDualityObjectBodyExpression,
+        MySQLDualityObjectSelectExpression,
+        MySQLNestedDualityExpression,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.statements.maintenance import (
+        MySQLAnalyzeTableStatement,
+        MySQLCheckTableStatement,
+        MySQLChecksumTableStatement,
+        MySQLOptimizeTableStatement,
+        MySQLRepairTableStatement,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.statements.partition_lifecycle import (
+        MySQLAddPartitionHelper,
+        MySQLAddSubpartitionHelper,
+        MySQLCoalescePartitionHelper,
+        MySQLDropOldestPartitionHelper,
+        MySQLReorganizePartitionHelper,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.statements.table_expr import (
+        MySQLStorageOptionsExpression,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.statements.vector import (
+        MySQLCreateVectorIndexStatement,
+        MySQLDistanceCosineExpression,
+        MySQLDistanceDotExpression,
+        MySQLDistanceEuclideanExpression,
+        MySQLStringToVectorExpression,
+        MySQLVectorDimExpression,
+        MySQLVectorExpression,
+        MySQLVectorToStringExpression,
+    )
+    from rhosocial.activerecord.backend.impl.mysql.expression.value_types.set_type import (
+        MySQLSetLiteralExpression,
+    )
     from rhosocial.activerecord.backend.impl.mysql.expression.statements import (
         MySQLAlterTableStatement,
     )
@@ -398,7 +478,7 @@ class MySQLTableSupport(TableObjectSupport, Protocol):
         """
         ...
 
-    def format_create_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:
         """Format CREATE TABLE statement."""
         ...
 
@@ -408,7 +488,7 @@ class MySQLTableSupport(TableObjectSupport, Protocol):
         """Format CREATE TABLE ... LIKE statement."""
         ...
 
-    def format_column_definition(self, expr: Any) -> Tuple[str, tuple]:
+    def format_column_definition(self, expr: "ColumnDefinition") -> Tuple[str, tuple]:
         """Format a column definition with MySQL-specific syntax (AUTO_INCREMENT, etc.)."""
         ...
 
@@ -428,7 +508,7 @@ class MySQLTableSupport(TableObjectSupport, Protocol):
         """Format the table-level ``FOREIGN KEY`` with MySQL's spaced column list."""
         ...
 
-    def format_index_definition(self, expr: Any) -> Tuple[str, tuple]:
+    def format_index_definition(self, expr: "IndexDefinition") -> Tuple[str, tuple]:
         """Format an inline INDEX definition inside CREATE TABLE."""
         ...
 
@@ -438,11 +518,11 @@ class MySQLTableSupport(TableObjectSupport, Protocol):
         """Format a MySQLInlineIndexExpression from its declared index."""
         ...
 
-    def format_storage_options_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_storage_options_expression(self, expr: "StorageOptionsExpression") -> Tuple[str, tuple]:
         """Format MySQL table storage options (ENGINE, CHARSET, etc.)."""
         ...
 
-    def format_mysql_storage_options_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_storage_options_expression(self, expr: "MySQLStorageOptionsExpression") -> Tuple[str, tuple]:
         """Format the MySQL storage-options node."""
         ...
 
@@ -657,23 +737,23 @@ class MySQLPartitionMaintenanceSupport(PartitionMaintenanceSupport, Protocol):
         """Format ALTER TABLE ... COALESCE PARTITION."""
         ...
 
-    def format_mysql_add_partition_helper(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_add_partition_helper(self, expr: "MySQLAddPartitionHelper") -> Tuple[str, tuple]:
         """Format a MySQLAddPartitionHelper (generated partition names)."""
         ...
 
-    def format_mysql_coalesce_partition_helper(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_coalesce_partition_helper(self, expr: "MySQLCoalescePartitionHelper") -> Tuple[str, tuple]:
         """Format a MySQLCoalescePartitionHelper (with count validation)."""
         ...
 
-    def format_mysql_drop_oldest_partition_helper(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_drop_oldest_partition_helper(self, expr: "MySQLDropOldestPartitionHelper") -> Tuple[str, tuple]:
         """Format a MySQLDropOldestPartitionHelper (lexicographically oldest)."""
         ...
 
-    def format_mysql_reorganize_partition_helper(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_reorganize_partition_helper(self, expr: "MySQLReorganizePartitionHelper") -> Tuple[str, tuple]:
         """Format a MySQLReorganizePartitionHelper."""
         ...
 
-    def format_mysql_add_subpartition_helper(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_add_subpartition_helper(self, expr: "MySQLAddSubpartitionHelper") -> Tuple[str, tuple]:
         """Format a MySQLAddSubpartitionHelper (partition + subpartitions)."""
         ...
 
@@ -737,7 +817,7 @@ class MySQLSetTypeSupport(Protocol):
         """Whether SET type is supported."""
         ...
 
-    def format_mysql_set_literal_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_set_literal_expression(self, expr: "MySQLSetLiteralExpression") -> Tuple[str, tuple]:
         """Format a MySQLSetLiteralExpression node.
 
         Args:
@@ -748,7 +828,7 @@ class MySQLSetTypeSupport(Protocol):
         """
         ...
 
-    def format_mysql_find_in_set_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_find_in_set_expression(self, expr: "MySQLFindInSetExpression") -> Tuple[str, tuple]:
         """Format a MySQLFindInSetExpression node.
 
         Args:
@@ -759,7 +839,7 @@ class MySQLSetTypeSupport(Protocol):
         """
         ...
 
-    def format_mysql_set_contains_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_set_contains_expression(self, expr: "MySQLSetContainsExpression") -> Tuple[str, tuple]:
         """Format a MySQLSetContainsExpression node.
 
         Args:
@@ -1064,7 +1144,7 @@ class MySQLJSONFunctionSupport(JSONSupport, Protocol):
         """Render a JSON path with the -> and ->> operators."""
         ...
 
-    def format_mysql_json_table_expression(self, expr) -> Tuple[str, tuple]:
+    def format_mysql_json_table_expression(self, expr: "MySQLJSONTableExpression") -> Tuple[str, tuple]:
         """Render a JSON_TABLE query."""
         ...
 
@@ -1076,11 +1156,11 @@ class MySQLJSONFunctionSupport(JSONSupport, Protocol):
         """Whether JSON_TABLE is supported (MySQL 8.0.4+)."""
         ...
 
-    def format_mysql_json_extract_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_json_extract_expression(self, expr: "MySQLJSONExtractExpression") -> Tuple[str, tuple]:
         """Format a MySQLJSONExtractExpression node."""
         ...
 
-    def format_mysql_json_unquote_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_json_unquote_expression(self, expr: "MySQLJSONUnquoteExpression") -> Tuple[str, tuple]:
         """Format a MySQLJSONUnquoteExpression node.
 
         Args:
@@ -1091,15 +1171,15 @@ class MySQLJSONFunctionSupport(JSONSupport, Protocol):
         """
         ...
 
-    def format_mysql_json_object_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_json_object_expression(self, expr: "MySQLJSONObjectExpression") -> Tuple[str, tuple]:
         """Format a MySQLJSONObjectExpression node."""
         ...
 
-    def format_mysql_json_array_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_json_array_expression(self, expr: "MySQLJSONArrayExpression") -> Tuple[str, tuple]:
         """Format a MySQLJSONArrayExpression node."""
         ...
 
-    def format_mysql_json_contains_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_json_contains_expression(self, expr: "MySQLJSONContainsExpression") -> Tuple[str, tuple]:
         """Format a MySQLJSONContainsExpression node.
 
         Args:
@@ -1112,7 +1192,7 @@ class MySQLJSONFunctionSupport(JSONSupport, Protocol):
         """
         ...
 
-    def format_mysql_json_set_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_json_set_expression(self, expr: "MySQLJSONSetExpression") -> Tuple[str, tuple]:
         """Format a MySQLJSONSetExpression node.
 
         Args:
@@ -1123,7 +1203,7 @@ class MySQLJSONFunctionSupport(JSONSupport, Protocol):
         """
         ...
 
-    def format_mysql_json_remove_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_json_remove_expression(self, expr: "MySQLJSONRemoveExpression") -> Tuple[str, tuple]:
         """Format a MySQLJSONRemoveExpression node.
 
         Args:
@@ -1134,7 +1214,7 @@ class MySQLJSONFunctionSupport(JSONSupport, Protocol):
         """
         ...
 
-    def format_mysql_json_type_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_json_type_expression(self, expr: "MySQLJSONTypeExpression") -> Tuple[str, tuple]:
         """Format a MySQLJSONTypeExpression node.
 
         Args:
@@ -1145,7 +1225,7 @@ class MySQLJSONFunctionSupport(JSONSupport, Protocol):
         """
         ...
 
-    def format_mysql_json_valid_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_json_valid_expression(self, expr: "MySQLJSONValidExpression") -> Tuple[str, tuple]:
         """Format a MySQLJSONValidExpression node.
 
         Args:
@@ -1156,7 +1236,7 @@ class MySQLJSONFunctionSupport(JSONSupport, Protocol):
         """
         ...
 
-    def format_mysql_json_search_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_json_search_expression(self, expr: "MySQLJSONSearchExpression") -> Tuple[str, tuple]:
         """Format a MySQLJSONSearchExpression node.
 
         Args:
@@ -1215,7 +1295,7 @@ class MySQLSpatialSupport(Protocol):
         """Whether GEOMETRYCOLLECTION is supported."""
         ...
 
-    def format_mysql_spatial_literal_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_spatial_literal_expression(self, expr: "MySQLSpatialLiteralExpression") -> Tuple[str, tuple]:
         """Format a MySQLSpatialLiteralExpression node.
 
         Args:
@@ -1226,7 +1306,7 @@ class MySQLSpatialSupport(Protocol):
         """
         ...
 
-    def format_mysql_st_geom_from_text_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_st_geom_from_text_expression(self, expr: "MySQLSTGeomFromTextExpression") -> Tuple[str, tuple]:
         """Format a MySQLSTGeomFromTextExpression node.
 
         Args:
@@ -1237,7 +1317,7 @@ class MySQLSpatialSupport(Protocol):
         """
         ...
 
-    def format_mysql_st_geom_from_wkb_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_st_geom_from_wkb_expression(self, expr: "MySQLSTGeomFromWKBExpression") -> Tuple[str, tuple]:
         """Format a MySQLSTGeomFromWKBExpression node.
 
         Args:
@@ -1248,7 +1328,7 @@ class MySQLSpatialSupport(Protocol):
         """
         ...
 
-    def format_mysql_st_as_text_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_st_as_text_expression(self, expr: "MySQLSTAsTextExpression") -> Tuple[str, tuple]:
         """Format a MySQLSTAsTextExpression node.
 
         Args:
@@ -1259,7 +1339,7 @@ class MySQLSpatialSupport(Protocol):
         """
         ...
 
-    def format_mysql_st_as_geo_json_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_st_as_geo_json_expression(self, expr: "MySQLSTAsGeoJSONExpression") -> Tuple[str, tuple]:
         """Format a MySQLSTAsGeoJSONExpression node.
 
         Args:
@@ -1270,7 +1350,7 @@ class MySQLSpatialSupport(Protocol):
         """
         ...
 
-    def format_mysql_st_distance_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_st_distance_expression(self, expr: "MySQLSTDistanceExpression") -> Tuple[str, tuple]:
         """Format ST_Distance function call.
 
         Args:
@@ -1282,7 +1362,7 @@ class MySQLSpatialSupport(Protocol):
         """
         ...
 
-    def format_mysql_st_within_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_st_within_expression(self, expr: "MySQLSTWithinExpression") -> Tuple[str, tuple]:
         """Format ST_Within function call.
 
         Args:
@@ -1294,7 +1374,7 @@ class MySQLSpatialSupport(Protocol):
         """
         ...
 
-    def format_mysql_st_contains_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_st_contains_expression(self, expr: "MySQLSTContainsExpression") -> Tuple[str, tuple]:
         """Format ST_Contains function call.
 
         Args:
@@ -1306,7 +1386,9 @@ class MySQLSpatialSupport(Protocol):
         """
         ...
 
-    def format_mysql_create_spatial_index_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_create_spatial_index_statement(
+        self, expr: "MySQLCreateSpatialIndexStatement"
+    ) -> Tuple[str, tuple]:
         """Format a MySQLCreateSpatialIndexStatement node.
 
         Args:
@@ -1351,7 +1433,7 @@ class MySQLVectorSupport(Protocol):
         """
         ...
 
-    def format_mysql_vector_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_vector_expression(self, expr: "MySQLVectorExpression") -> Tuple[str, tuple]:
         """Format vector literal from a list of float values.
 
         Args:
@@ -1362,7 +1444,7 @@ class MySQLVectorSupport(Protocol):
         """
         ...
 
-    def format_mysql_string_to_vector_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_string_to_vector_expression(self, expr: "MySQLStringToVectorExpression") -> Tuple[str, tuple]:
         """Format a MySQLStringToVectorExpression node.
 
         Args:
@@ -1373,7 +1455,7 @@ class MySQLVectorSupport(Protocol):
         """
         ...
 
-    def format_mysql_vector_to_string_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_vector_to_string_expression(self, expr: "MySQLVectorToStringExpression") -> Tuple[str, tuple]:
         """Format a MySQLVectorToStringExpression node.
 
         Args:
@@ -1384,7 +1466,7 @@ class MySQLVectorSupport(Protocol):
         """
         ...
 
-    def format_mysql_vector_dim_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_vector_dim_expression(self, expr: "MySQLVectorDimExpression") -> Tuple[str, tuple]:
         """Format a MySQLVectorDimExpression node.
 
         Args:
@@ -1395,7 +1477,7 @@ class MySQLVectorSupport(Protocol):
         """
         ...
 
-    def format_mysql_distance_euclidean_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_distance_euclidean_expression(self, expr: "MySQLDistanceEuclideanExpression") -> Tuple[str, tuple]:
         """Format EUCLIDEAN_DISTANCE function call.
 
         Args:
@@ -1407,7 +1489,7 @@ class MySQLVectorSupport(Protocol):
         """
         ...
 
-    def format_mysql_distance_cosine_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_distance_cosine_expression(self, expr: "MySQLDistanceCosineExpression") -> Tuple[str, tuple]:
         """Format COSINE_DISTANCE function call.
 
         Args:
@@ -1419,7 +1501,7 @@ class MySQLVectorSupport(Protocol):
         """
         ...
 
-    def format_mysql_distance_dot_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_distance_dot_expression(self, expr: "MySQLDistanceDotExpression") -> Tuple[str, tuple]:
         """Format DOT_PRODUCT function call.
 
         Args:
@@ -1431,7 +1513,7 @@ class MySQLVectorSupport(Protocol):
         """
         ...
 
-    def format_mysql_create_vector_index_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_create_vector_index_statement(self, expr: "MySQLCreateVectorIndexStatement") -> Tuple[str, tuple]:
         """Format a MySQLCreateVectorIndexStatement node.
 
         Args:
@@ -1490,11 +1572,13 @@ class MySQLFullTextSearchSupport(IndexObjectSupport, Protocol):
         """Whether query expansion mode is supported (MySQL 5.6.7+)."""
         ...
 
-    def format_mysql_match_against_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_match_against_expression(self, expr: "MySQLMatchAgainstExpression") -> Tuple[str, tuple]:
         """Format a MySQLMatchAgainstExpression node."""
         ...
 
-    def format_mysql_fulltext_index_options_expression(self, expr: Any) -> Tuple[str, tuple]:
+    def format_mysql_fulltext_index_options_expression(
+        self, expr: "MySQLFulltextIndexOptionsExpression"
+    ) -> Tuple[str, tuple]:
         """Format a MySQLFulltextIndexOptionsExpression node.
 
         Args:
@@ -1543,7 +1627,7 @@ class MySQLLockingSupport(LockingSupport, Protocol):
         """Whether FOR UPDATE SKIP LOCKED is supported (MySQL 8.0+)."""
         ...
 
-    def format_for_update_clause(self, expr: Any) -> Tuple[str, tuple]:
+    def format_for_update_clause(self, expr: "ForUpdateClause") -> Tuple[str, tuple]:
         """Format MySQL-specific FOR UPDATE clause.
 
         Args:
@@ -1649,15 +1733,15 @@ class MySQLJsonDualityViewSupport(Protocol):
         """Format DROP VIEW statement for a JSON Duality View."""
         ...
 
-    def format_mysql_duality_object_select_expression(self, expr: Any) -> str:
+    def format_mysql_duality_object_select_expression(self, expr: "MySQLDualityObjectSelectExpression") -> str:
         """Format SELECT JSON_DUALITY_OBJECT(...) FROM table clause."""
         ...
 
-    def format_mysql_duality_object_body_expression(self, expr: Any) -> str:
+    def format_mysql_duality_object_body_expression(self, expr: "MySQLDualityObjectBodyExpression") -> str:
         """Format JSON_DUALITY_OBJECT(...) body."""
         ...
 
-    def format_mysql_nested_duality_expression(self, expr: Any) -> str:
+    def format_mysql_nested_duality_expression(self, expr: "MySQLNestedDualityExpression") -> str:
         """Format nested JSON_ARRAYAGG(JSON_DUALITY_OBJECT(...)) subquery."""
         ...
 
@@ -1854,23 +1938,23 @@ class MySQLMaintenanceSupport(Protocol):
         """Whether REPAIR TABLE is supported."""
         ...
 
-    def format_mysql_analyze_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_mysql_analyze_table_statement(self, expr: "MySQLAnalyzeTableStatement") -> Tuple[str, tuple]:
         """Format ``ANALYZE TABLE``."""
         ...
 
-    def format_mysql_optimize_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_mysql_optimize_table_statement(self, expr: "MySQLOptimizeTableStatement") -> Tuple[str, tuple]:
         """Format ``OPTIMIZE TABLE``."""
         ...
 
-    def format_mysql_check_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_mysql_check_table_statement(self, expr: "MySQLCheckTableStatement") -> Tuple[str, tuple]:
         """Format ``CHECK TABLE`` with its optional modes."""
         ...
 
-    def format_mysql_checksum_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_mysql_checksum_table_statement(self, expr: "MySQLChecksumTableStatement") -> Tuple[str, tuple]:
         """Format ``CHECKSUM TABLE`` with its optional mode."""
         ...
 
-    def format_mysql_repair_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_mysql_repair_table_statement(self, expr: "MySQLRepairTableStatement") -> Tuple[str, tuple]:
         """Format ``REPAIR TABLE`` with its optional modes."""
         ...
 

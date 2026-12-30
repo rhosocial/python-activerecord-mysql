@@ -6,6 +6,9 @@ from rhosocial.activerecord.backend.expression.objects import Table
 from .object_kind import require_kind
 
 if TYPE_CHECKING:
+    from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+        CreateTableStatement,
+    )
     from rhosocial.activerecord.backend.expression.statements import (
         ColumnDefinition,
         CreateTableLikeStatement,
@@ -73,7 +76,7 @@ class MySQLTableMixin:
     def supports_charset_option(self) -> bool:
         return True
 
-    def format_create_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:
         """Format CREATE TABLE statement for MySQL.
 
         This method handles MySQL-specific syntax including:

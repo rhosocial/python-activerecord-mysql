@@ -1,7 +1,17 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/datetime.py
-from typing import Any, Tuple
+from typing import TYPE_CHECKING, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:
+    from rhosocial.activerecord.backend.expression.functions.datetime import (
+        DateTruncExpression,
+        DatetimeAddExpression,
+        DatetimeDiffExpression,
+        DatetimeSubtractExpression,
+        IntervalExpression,
+        SecondsBetweenExpression,
+    )
 
 
 class MySQLDateTimeMixin:
@@ -11,7 +21,7 @@ class MySQLDateTimeMixin:
     #: domain's probes live in core and each answers its own question.
     __capability_kind__ = "container"
 
-    def format_date_trunc_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_date_trunc_expression(self, expr: "DateTruncExpression") -> Tuple[str, Tuple]:
         source_sql, source_params = expr.source.to_sql()
         field = expr.field.value.upper()
         sql = f"CAST(DATE_FORMAT({source_sql}, {self.p()}) AS DATETIME)"
@@ -27,29 +37,29 @@ class MySQLDateTimeMixin:
             raise UnsupportedFeatureError(self.name, f"date_trunc({expr.field.value})")
         return self.apply_alias(sql, source_params + (formats[field],), expr)
 
-    def format_interval_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_interval_expression(self, expr: "IntervalExpression") -> Tuple[str, Tuple]:
         sql = f"INTERVAL {self.p()} {expr.unit.value.upper()}"
         return self.apply_alias(sql, (expr.value,), expr)
 
-    def format_datetime_add_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_datetime_add_expression(self, expr: "DatetimeAddExpression") -> Tuple[str, Tuple]:
         source_sql, source_params = expr.source.to_sql()
         interval_sql, interval_params = expr.interval.to_sql()
         sql = f"DATE_ADD({source_sql}, {interval_sql})"
         return self.apply_alias(sql, source_params + interval_params, expr)
 
-    def format_datetime_subtract_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_datetime_subtract_expression(self, expr: "DatetimeSubtractExpression") -> Tuple[str, Tuple]:
         source_sql, source_params = expr.source.to_sql()
         interval_sql, interval_params = expr.interval.to_sql()
         sql = f"DATE_SUB({source_sql}, {interval_sql})"
         return self.apply_alias(sql, source_params + interval_params, expr)
 
-    def format_datetime_diff_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_datetime_diff_expression(self, expr: "DatetimeDiffExpression") -> Tuple[str, Tuple]:
         start_sql, start_params = expr.start.to_sql()
         end_sql, end_params = expr.end.to_sql()
         sql = f"TIMESTAMPDIFF({expr.unit.value.upper()}, {start_sql}, {end_sql})"
         return self.apply_alias(sql, start_params + end_params, expr)
 
-    def format_seconds_between_expression(self, expr: "Any") -> Tuple[str, Tuple]:
+    def format_seconds_between_expression(self, expr: "SecondsBetweenExpression") -> Tuple[str, Tuple]:
         """Format signed, fractional seconds between two instants.
 
         ``TIMESTAMPDIFF(MICROSECOND, ...)`` counts ``end - start`` in

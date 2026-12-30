@@ -1,5 +1,10 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/locking.py
-from typing import Tuple
+from typing import TYPE_CHECKING, Tuple
+
+if TYPE_CHECKING:
+    from rhosocial.activerecord.backend.expression.query_parts.query_parts import (
+        ForUpdateClause,
+    )
 
 
 class MySQLLockingMixin:
@@ -18,7 +23,7 @@ class MySQLLockingMixin:
     def supports_for_update_skip_locked(self) -> bool:
         return self.version_at_least((8, 0, 0))
 
-    def format_for_update_clause(self, expr) -> Tuple[str, tuple]:
+    def format_for_update_clause(self, expr: "ForUpdateClause") -> Tuple[str, tuple]:
         """Format MySQL-specific FOR UPDATE / FOR SHARE clause.
 
         The node normalises ``strength`` to a :class:`LockStrength` member,

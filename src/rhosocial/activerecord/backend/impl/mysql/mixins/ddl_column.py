@@ -5,7 +5,19 @@ from typing import TYPE_CHECKING, Tuple
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
 
-if TYPE_CHECKING:  # pragma: no cover
+if TYPE_CHECKING:
+    from rhosocial.activerecord.backend.expression.column_types.column import (
+        Column,
+    )
+    from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+        AddColumnAction,
+        AlterColumnAction,
+        DropColumnAction,
+        DropTableConstraintAction,
+    )
+    from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+        ReferencesClause,
+    )  # pragma: no cover
     from rhosocial.activerecord.backend.impl.mysql.expression.statements import MySQLAddColumn
 
 
@@ -44,7 +56,7 @@ class MySQLDDLColumnMixin:
         """
         return self.version_at_least((8, 0, 0))
 
-    def format_column(self, expr) -> Tuple[str, Tuple]:
+    def format_column(self, expr: "Column") -> Tuple[str, Tuple]:
         """Format column reference for MySQL.
 
         A column reference carries at most a table, and this renders
@@ -67,7 +79,7 @@ class MySQLDDLColumnMixin:
 
         return col_sql, ()
 
-    def format_add_column_action(self, expr) -> Tuple[str, tuple]:
+    def format_add_column_action(self, expr: "AddColumnAction") -> Tuple[str, tuple]:
         """Format core's ``ADD COLUMN`` action.
 
         ``AddColumnAction`` declares ``if_not_exists`` and ``column``, so both
@@ -113,7 +125,7 @@ class MySQLDDLColumnMixin:
             return f"ADD COLUMN {column_sql} AFTER {self.format_identifier(expr.after)}", column_params
         return f"ADD COLUMN {column_sql}", column_params
 
-    def format_drop_column_action(self, expr) -> Tuple[str, tuple]:
+    def format_drop_column_action(self, expr: "DropColumnAction") -> Tuple[str, tuple]:
         """Format ``DROP COLUMN``."""
         if expr.if_exists is True:
             raise UnsupportedFeatureError(
@@ -123,7 +135,7 @@ class MySQLDDLColumnMixin:
             )
         return super().format_drop_column_action(expr)
 
-    def format_drop_table_constraint_action(self, expr) -> Tuple[str, tuple]:
+    def format_drop_table_constraint_action(self, expr: "DropTableConstraintAction") -> Tuple[str, tuple]:
         """Format ``DROP CONSTRAINT``.
 
         MySQL addresses a constraint by name only, so every action's address
@@ -151,7 +163,7 @@ class MySQLDDLColumnMixin:
             )
         return super().format_drop_table_constraint_action(expr)
 
-    def format_references_clause(self, expr) -> Tuple[str, Tuple]:
+    def format_references_clause(self, expr: "ReferencesClause") -> Tuple[str, Tuple]:
         """Format a REFERENCES clause for MySQL.
 
         MySQL has no DEFERRABLE / INITIALLY ... constraint attributes, so those
@@ -181,7 +193,7 @@ class MySQLDDLColumnMixin:
             )
         return super().format_references_clause(expr)
 
-    def format_alter_column_action(self, expr) -> Tuple[str, tuple]:
+    def format_alter_column_action(self, expr: "AlterColumnAction") -> Tuple[str, tuple]:
         """Format ALTER TABLE ... ALTER COLUMN {SET DEFAULT | DROP DEFAULT}."""
         # The contract types the operation as the enum member or the word it
         # spells, so the entry asks which one it is instead of asking the
