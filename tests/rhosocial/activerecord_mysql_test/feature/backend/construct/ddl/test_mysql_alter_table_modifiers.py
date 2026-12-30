@@ -69,15 +69,15 @@ def _dialect(version=MEASURED_VERSION):
     return MySQLDialect(version=version)
 
 
-def _action(dialect, name="c"):
-    return AddColumnAction(dialect, ColumnDefinition(dialect, name, IntegerType(dialect)))
-
-
 def _statement(dialect, *, algorithm=None, lock=None, action=None):
+    if action is None:
+        action = AddColumnAction(
+            dialect, ColumnDefinition(dialect, "c", IntegerType(dialect))
+        )
     return MySQLAlterTableStatement(
         dialect,
         Table(dialect, "t"),
-        _action(dialect) if action is None else action,
+        action,
         algorithm=algorithm,
         lock=lock,
     )
@@ -149,7 +149,8 @@ class TestExactSQL:
 
     def test_modifiers_with_one_action(self):
         d = _dialect()
-        sql, params = _statement(d, algorithm="COPY", lock="EXCLUSIVE", action=_action(d, "a")).to_sql()
+        action = AddColumnAction(d, ColumnDefinition(d, "a", IntegerType(d)))
+        sql, params = _statement(d, algorithm="COPY", lock="EXCLUSIVE", action=action).to_sql()
         assert sql == "ALTER TABLE `t` ALGORITHM=COPY, LOCK=EXCLUSIVE, ADD COLUMN `a` INT"
         assert params == ()
 
@@ -168,7 +169,7 @@ class TestExactSQL:
 
     def test_omitting_modifiers_is_byte_identical_to_core(self):
         d = _dialect()
-        action = _action(d, "a")
+        action = AddColumnAction(d, ColumnDefinition(d, "a", IntegerType(d)))
         wrapped = _statement(d, action=action).to_sql()
         plain = core_statements.AlterTableStatement(d, Table(d, "t"), action).to_sql()
         assert wrapped == plain
@@ -179,7 +180,9 @@ class TestExactSQL:
         sql, _ = _statement(d, algorithm="DEFAULT", lock="DEFAULT").to_sql()
         assert sql == "ALTER TABLE `t` ALGORITHM=DEFAULT, LOCK=DEFAULT, ADD COLUMN `c` INT"
         plain = core_statements.AlterTableStatement(
-            d, Table(d, "t"), _action(d)
+            d,
+            Table(d, "t"),
+            AddColumnAction(d, ColumnDefinition(d, "c", IntegerType(d))),
         ).to_sql()[0]
         assert sql != plain
 
@@ -225,7 +228,12 @@ class TestRefusals:
         # The last case is a Table, so it must be replaced by a genuinely
         # wrong kind to keep the parameter meaningful.
         wrong = object() if isinstance(bad, Table) else bad
-        expr = MySQLAlterTableStatement(d, wrong, _action(d), algorithm="INPLACE")
+        expr = MySQLAlterTableStatement(
+            d,
+            wrong,
+            AddColumnAction(d, ColumnDefinition(d, "c", IntegerType(d))),
+            algorithm="INPLACE",
+        )
         # ``None`` passes construction as a missing required parameter and is
         # refused only when rendered; a wrong *kind* keeps the qualified message.
         expected = (

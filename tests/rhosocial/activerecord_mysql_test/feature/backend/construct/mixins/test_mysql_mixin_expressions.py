@@ -874,37 +874,50 @@ class TestMySQLAddColumnPosition:
     parameters.
     """
 
-    def _action(self, dialect, **kwargs):
-        return MySQLAddColumn(
-            dialect,
-            ColumnDefinition(dialect, "email", VarCharType(dialect, 255)),
-            **kwargs,
-        )
-
     def test_first_places_the_column_at_the_head(self):
         dialect = MySQLDialect(version=(8, 0, 0))
-        sql, params = self._action(dialect, first=True).to_sql()
+        action = MySQLAddColumn(
+            dialect,
+            ColumnDefinition(dialect, "email", VarCharType(dialect, 255)),
+            first=True,
+        )
+        sql, params = action.to_sql()
         assert sql == "ADD COLUMN `email` VARCHAR(255) FIRST"
         assert params == []
 
     def test_after_places_the_column_behind_the_named_one(self):
         dialect = MySQLDialect(version=(8, 0, 0))
-        sql, params = self._action(dialect, after="id").to_sql()
+        action = MySQLAddColumn(
+            dialect,
+            ColumnDefinition(dialect, "email", VarCharType(dialect, 255)),
+            after="id",
+        )
+        sql, params = action.to_sql()
         assert sql == "ADD COLUMN `email` VARCHAR(255) AFTER `id`"
         assert params == []
 
     def test_no_position_is_the_unqualified_spelling(self):
         dialect = MySQLDialect(version=(8, 0, 0))
-        assert self._action(dialect).to_sql() == (
-            "ADD COLUMN `email` VARCHAR(255)", []
+        unpositioned = MySQLAddColumn(
+            dialect,
+            ColumnDefinition(dialect, "email", VarCharType(dialect, 255)),
         )
-        assert self._action(dialect, first=False).to_sql() == (
-            "ADD COLUMN `email` VARCHAR(255)", []
+        assert unpositioned.to_sql() == ("ADD COLUMN `email` VARCHAR(255)", [])
+        explicit_off = MySQLAddColumn(
+            dialect,
+            ColumnDefinition(dialect, "email", VarCharType(dialect, 255)),
+            first=False,
         )
+        assert explicit_off.to_sql() == ("ADD COLUMN `email` VARCHAR(255)", [])
 
     def test_first_and_after_together_are_refused(self):
         dialect = MySQLDialect(version=(8, 0, 0))
-        action = self._action(dialect, first=True, after="id")
+        action = MySQLAddColumn(
+            dialect,
+            ColumnDefinition(dialect, "email", VarCharType(dialect, 255)),
+            first=True,
+            after="id",
+        )
         with pytest.raises(
             ValueError, match="first and after are mutually exclusive options"
         ):
@@ -915,7 +928,11 @@ class TestMySQLAddColumnPosition:
         statement = AlterTableStatement(
             dialect=dialect,
             table=Table(dialect, "users"),
-            action=self._action(dialect, first=True),
+            action=MySQLAddColumn(
+                dialect,
+                ColumnDefinition(dialect, "email", VarCharType(dialect, 255)),
+                first=True,
+            ),
         )
         sql, params = statement.to_sql()
         assert sql == "ALTER TABLE `users` ADD COLUMN `email` VARCHAR(255) FIRST"

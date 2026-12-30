@@ -70,28 +70,37 @@ class TestCharLengthSpelling:
 class TestInsertBareValuesCells:
     """A VALUES cell is an expression or a bare host value, per the base contract."""
 
-    def _insert(self, d, rows, columns=("a", "b")):
-        return InsertStatement(
-            d,
-            into=Table(d, "t"),
-            source=ValuesSource(d, [list(row) for row in rows]),
-            columns=list(columns),
-        )
-
     def test_expression_and_bare_cells_share_one_row(self, dialect):
-        stmt = self._insert(dialect, [(Column(dialect, "cnt"), 5)])
+        stmt = InsertStatement(
+            dialect,
+            into=Table(dialect, "t"),
+            source=ValuesSource(dialect, [[Column(dialect, "cnt"), 5]]),
+            columns=["a", "b"],
+        )
         sql, params = stmt.to_sql()
         assert sql == "INSERT INTO `t` (`a`, `b`) VALUES (`cnt`, %s)"
         assert params == (5,)
 
     def test_all_bare_cells_become_bind_parameters(self, dialect):
-        stmt = self._insert(dialect, [(1, "x"), (2, "y")])
+        stmt = InsertStatement(
+            dialect,
+            into=Table(dialect, "t"),
+            source=ValuesSource(dialect, [[1, "x"], [2, "y"]]),
+            columns=["a", "b"],
+        )
         sql, params = stmt.to_sql()
         assert sql == "INSERT INTO `t` (`a`, `b`) VALUES (%s, %s), (%s, %s)"
         assert params == (1, "x", 2, "y")
 
     def test_expression_cells_still_render_through_their_own_formatters(self, dialect):
-        stmt = self._insert(dialect, [(Parameter(dialect, "a"), Parameter(dialect, 7))])
+        stmt = InsertStatement(
+            dialect,
+            into=Table(dialect, "t"),
+            source=ValuesSource(
+                dialect, [[Parameter(dialect, "a"), Parameter(dialect, 7)]]
+            ),
+            columns=["a", "b"],
+        )
         sql, params = stmt.to_sql()
         assert sql == "INSERT INTO `t` (`a`, `b`) VALUES (%s, %s)"
         assert params == ("a", 7)
@@ -100,7 +109,12 @@ class TestInsertBareValuesCells:
         # Core collapsed the value kinds into one Parameter node that owns the
         # binding decision; at a data position it binds behind the same
         # placeholder a bare host value gets.
-        stmt = self._insert(dialect, [(Parameter(dialect, 3), 4)])
+        stmt = InsertStatement(
+            dialect,
+            into=Table(dialect, "t"),
+            source=ValuesSource(dialect, [[Parameter(dialect, 3), 4]]),
+            columns=["a", "b"],
+        )
         sql, params = stmt.to_sql()
         assert sql == "INSERT INTO `t` (`a`, `b`) VALUES (%s, %s)"
         assert params == (3, 4)

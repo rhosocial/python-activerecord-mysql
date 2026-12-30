@@ -1,4 +1,4 @@
-﻿# tests/rhosocial/activerecord_mysql_test/feature/backend/construct/ddl/test_alter_table_misc_actions.py
+# tests/rhosocial/activerecord_mysql_test/feature/backend/construct/ddl/test_alter_table_misc_actions.py
 """MySQL niche ALTER TABLE actions: ORDER BY, FORCE, DISCARD/IMPORT TABLESPACE.
 
 These are MySQL-specific alter specifications with no core action equivalent.
@@ -11,11 +11,8 @@ import pytest
 from rhosocial.activerecord.backend.expression import statements as core_statements
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
-    AddColumnAction,
     AlterTableStatement,
 )
-from rhosocial.activerecord.backend.expression.statements.ddl_table import ColumnDefinition
-from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 from rhosocial.activerecord.backend.impl.mysql.expression.statements.alter_table_actions import (
     MySQLAlterTableDiscardTablespaceAction,
@@ -31,10 +28,6 @@ from rhosocial.activerecord.backend.impl.mysql.expression.statements.alter_table
 @pytest.fixture
 def dialect():
     return MySQLDialect((8, 0, 0))
-
-
-def _action(dialect, name="c"):
-    return AddColumnAction(dialect, ColumnDefinition(dialect, name, IntegerType(dialect)))
 
 
 class TestOrderByAction:
