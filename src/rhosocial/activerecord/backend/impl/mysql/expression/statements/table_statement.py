@@ -54,22 +54,6 @@ class MySQLBaseTableStatement(BaseExpression):
         if self.offset is not None and self.offset < 0:
             raise ValueError("offset must be a non-negative integer")
 
-    def _render_tail_clauses(self) -> str:
-        """Render ``ORDER BY`` / ``LIMIT`` / ``OFFSET`` as one SQL fragment.
-
-        The dialect formats the identifiers; this only assembles the clause
-        order MySQL requires.
-        """
-        parts: List[str] = []
-        if self.order_by:
-            cols = ", ".join(self.format_identifier(c) for c in self.order_by)
-            parts.append(f"ORDER BY {cols}")
-        if self.limit is not None:
-            parts.append(f"LIMIT {int(self.limit)}")
-        if self.offset is not None:
-            parts.append(f"OFFSET {int(self.offset)}")
-        return " ".join(parts)
-
 
 class MySQLTableStatement(MySQLBaseTableStatement):
     """The MySQL ``TABLE <table>`` simplified SELECT statement.

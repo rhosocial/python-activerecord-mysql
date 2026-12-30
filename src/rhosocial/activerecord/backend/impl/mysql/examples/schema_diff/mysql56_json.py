@@ -88,8 +88,8 @@ if __name__ == "__main__":
     )
     from rhosocial.activerecord.backend.expression.objects import Table
 
-    builder = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-    snapshot = builder.build()
+    creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
+    snapshot = creator.build()
 
     # ============================================================
     # SECTION: Execution (run the expression)

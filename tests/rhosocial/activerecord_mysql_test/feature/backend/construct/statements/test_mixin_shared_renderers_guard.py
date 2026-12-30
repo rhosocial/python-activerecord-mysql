@@ -42,10 +42,6 @@ ALLOWED_SHARED_HELPERS = {
         "Value-level joiner over cache-entry mappings; no capability gate and "
         "no statement node read."
     ),
-    "ddl_table.py::MySQLTableMixin._render_storage_options": (
-        "Pure primitive list joining: option name/value pairs from a mapping; "
-        "no node and no capability gate."
-    ),
     "routine.py::MySQLRoutineMixin._format_param": (
         "Value-level normaliser for the str / 2-tuple / 3-tuple parameter "
         "shapes; no capability gate and no statement node read."
@@ -67,6 +63,7 @@ INLINED_HELPERS = (
     "_render_mysql_table_maintenance",
     "_format_statement_clauses",
     "_format_maintenance_table",
+    "_render_storage_options",
 )
 
 

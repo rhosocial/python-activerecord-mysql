@@ -56,8 +56,8 @@ if __name__ == "__main__":
     )
     from rhosocial.activerecord.backend.expression.objects import Table
 
-    builder = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-    snapshot_before = builder.build()
+    creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
+    snapshot_before = creator.build()
 
     # Create one table, drop another (if it existed)
     expr = CreateTableStatement(
@@ -86,7 +86,7 @@ if __name__ == "__main__":
     sql, params = expr.to_sql()
     backend.execute(sql, params)
 
-    snapshot_after = builder.build()
+    snapshot_after = creator.build()
 
     differ = MySQLSchemaDiffer()
     diff = differ.compare(snapshot_before, snapshot_after)

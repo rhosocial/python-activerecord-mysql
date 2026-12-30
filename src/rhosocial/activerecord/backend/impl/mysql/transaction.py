@@ -29,8 +29,9 @@ class MySQLTransactionManager(MySQLTransactionMixin, TransactionManager):
     The format_begin_transaction_statement() in MySQLDialect returns only "START TRANSACTION",
     while this class handles the SET TRANSACTION step separately.
 
-    Non-I/O methods (isolation_level, _build_set_isolation_sql, _ISOLATION_LEVELS)
-    are inherited from MySQLTransactionMixin.
+    Non-I/O methods (isolation_level) are inherited from MySQLTransactionMixin.
+    The SET TRANSACTION step is expressed as a ``SetTransactionStatement``
+    node, so its SQL comes from the dialect's own formatter.
     """
 
     def __init__(
@@ -60,7 +61,13 @@ class MySQLTransactionManager(MySQLTransactionMixin, TransactionManager):
         """
         # Step 1: Set isolation level if needed
         if self._isolation_level is not None:
-            sql, params = self._build_set_isolation_sql(self._isolation_level)
+            from rhosocial.activerecord.backend.expression.statements.transaction import (
+                SetTransactionStatement,
+            )
+
+            sql, params = SetTransactionStatement(
+                self._backend.dialect, isolation_level=self._isolation_level
+            ).to_sql()
             self._backend.execute(sql, params)
 
         # Step 2: Execute START TRANSACTION

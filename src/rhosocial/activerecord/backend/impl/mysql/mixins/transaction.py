@@ -1,6 +1,6 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/transaction.py
 import logging
-from typing import TYPE_CHECKING, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Optional, Tuple
 
 from rhosocial.activerecord.backend.transaction import IsolationLevel
 
@@ -27,13 +27,6 @@ class MySQLTransactionMixin:
     #: probe.
     __capability_gate__ = False
 
-    _ISOLATION_LEVELS: Dict[IsolationLevel, str] = {
-        IsolationLevel.READ_UNCOMMITTED: "READ UNCOMMITTED",
-        IsolationLevel.READ_COMMITTED: "READ COMMITTED",
-        IsolationLevel.REPEATABLE_READ: "REPEATABLE READ",
-        IsolationLevel.SERIALIZABLE: "SERIALIZABLE",
-    }
-
     @property
     def isolation_level(self) -> Optional[IsolationLevel]:
         """Get current transaction isolation level."""
@@ -53,15 +46,6 @@ class MySQLTransactionMixin:
 
         self._isolation_level = level
         self.log(logging.DEBUG, f"Isolation level set to {level}")
-
-    def _build_set_isolation_sql(self, level: IsolationLevel) -> Tuple[str, tuple]:
-        """Build SET TRANSACTION ISOLATION LEVEL SQL statement."""
-        from rhosocial.activerecord.backend.transaction import IsolationLevelError
-
-        level_str = self._ISOLATION_LEVELS.get(level)
-        if not level_str:
-            raise IsolationLevelError(f"Unsupported isolation level: {level}")
-        return f"SET TRANSACTION ISOLATION LEVEL {level_str}", ()
 
     # --- Dialect-level transaction capability checks ---
 

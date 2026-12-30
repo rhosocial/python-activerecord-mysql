@@ -68,8 +68,8 @@ if __name__ == "__main__":
     )
     from rhosocial.activerecord.backend.expression.objects import Table
 
-    builder = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-    snapshot = builder.build()
+    creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
+    snapshot = creator.build()
 
     # Inspect column-level charset/collation metadata (version-dependent)
     if "demo" in snapshot.tables:

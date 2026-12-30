@@ -10,7 +10,7 @@ When a MySQL protocol extends a generic protocol, dialects only need to implemen
 the MySQL-specific protocol - isinstance checks for the generic protocol will still work.
 """
 
-from typing import Protocol, runtime_checkable, Tuple, Any, Sequence, FrozenSet, Optional, TYPE_CHECKING
+from typing import Protocol, runtime_checkable, Tuple, Any, FrozenSet, Optional, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.protocols import PartitionMaintenanceSupport
 
@@ -605,11 +605,6 @@ class MySQLPartitionSupport(PartitionSupport, Protocol):
 
 
 
-
-
-    def render_partition_name_list(self, expr: Sequence[str]) -> str:
-        """Format a list of partition names: `p0`, `p1`, ..."""
-        ...
 
 
 @runtime_checkable

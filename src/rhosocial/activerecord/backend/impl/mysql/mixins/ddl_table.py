@@ -331,7 +331,11 @@ class MySQLTableMixin:
 
     def format_storage_options_expression(self, expr: "StorageOptionsExpression") -> Tuple[str, tuple]:
         """Format core's table storage options (ENGINE, CHARSET, etc.)."""
-        return self._render_storage_options(expr.options), ()
+        parts = []
+        for key, value in expr.options.items():
+            formatted = self.inline_sql_literal(value)
+            parts.append(f"{key}={formatted}")
+        return " ".join(parts), ()
 
     def format_mysql_storage_options_expression(
         self,
@@ -344,12 +348,9 @@ class MySQLTableMixin:
         ``options``, and one entry reading the other field raised
         ``AttributeError`` on half of the pair.
         """
-        return self._render_storage_options(expr.storage_options), ()
-
-    def _render_storage_options(self, options) -> str:
         parts = []
-        for key, value in options.items():
-            rendered = self.inline_sql_literal(value)
-            parts.append(f"{key}={rendered}")
-        return " ".join(parts)
+        for key, value in expr.storage_options.items():
+            formatted = self.inline_sql_literal(value)
+            parts.append(f"{key}={formatted}")
+        return " ".join(parts), ()
 

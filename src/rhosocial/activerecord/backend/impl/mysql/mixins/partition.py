@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/partition.py
-from typing import Any, List, Optional, Sequence, Tuple, Union, TYPE_CHECKING
+from typing import Any, List, Optional, Tuple, Union, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
@@ -575,11 +575,7 @@ class MySQLPartitionMixin:
 
 
 
-    def render_partition_name_list(self, expr: Sequence[str]) -> str:
-        """Format a non-empty partition name list."""
-        if not expr:
-            raise ValueError("partitions must not be empty")
-        return ", ".join(self.format_identifier(partition) for partition in expr)
+    # Partition lifecycle helpers (composing low-level DDL expressions)
 
 
 

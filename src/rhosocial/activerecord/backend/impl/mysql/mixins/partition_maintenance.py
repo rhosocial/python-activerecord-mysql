@@ -305,7 +305,11 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
             raise UnsupportedFeatureError(self.name, "ANALYZE PARTITION")
         require_kind(expr.table, Table, "MySQLAnalyzePartitionExpression.table")
         table_sql, table_params = expr.table.to_sql()
-        partitions = self.render_partition_name_list(expr.partitions)
+        if not expr.partitions:
+            raise ValueError("partitions must not be empty")
+        partitions = ", ".join(
+            self.format_identifier(partition) for partition in expr.partitions
+        )
         return f"ALTER TABLE {table_sql} ANALYZE PARTITION {partitions}", tuple(table_params)
 
     def format_mysql_check_partition_expression(
@@ -326,7 +330,11 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
             raise UnsupportedFeatureError(self.name, "CHECK PARTITION")
         require_kind(expr.table, Table, "MySQLCheckPartitionExpression.table")
         table_sql, table_params = expr.table.to_sql()
-        partitions = self.render_partition_name_list(expr.partitions)
+        if not expr.partitions:
+            raise ValueError("partitions must not be empty")
+        partitions = ", ".join(
+            self.format_identifier(partition) for partition in expr.partitions
+        )
         return f"ALTER TABLE {table_sql} CHECK PARTITION {partitions}", tuple(table_params)
 
     def format_mysql_optimize_partition_expression(
@@ -347,7 +355,11 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
             raise UnsupportedFeatureError(self.name, "OPTIMIZE PARTITION")
         require_kind(expr.table, Table, "MySQLOptimizePartitionExpression.table")
         table_sql, table_params = expr.table.to_sql()
-        partitions = self.render_partition_name_list(expr.partitions)
+        if not expr.partitions:
+            raise ValueError("partitions must not be empty")
+        partitions = ", ".join(
+            self.format_identifier(partition) for partition in expr.partitions
+        )
         return f"ALTER TABLE {table_sql} OPTIMIZE PARTITION {partitions}", tuple(table_params)
 
     def format_mysql_rebuild_partition_expression(
@@ -368,7 +380,11 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
             raise UnsupportedFeatureError(self.name, "REBUILD PARTITION")
         require_kind(expr.table, Table, "MySQLRebuildPartitionExpression.table")
         table_sql, table_params = expr.table.to_sql()
-        partitions = self.render_partition_name_list(expr.partitions)
+        if not expr.partitions:
+            raise ValueError("partitions must not be empty")
+        partitions = ", ".join(
+            self.format_identifier(partition) for partition in expr.partitions
+        )
         return f"ALTER TABLE {table_sql} REBUILD PARTITION {partitions}", tuple(table_params)
 
     def format_mysql_repair_partition_expression(
@@ -389,7 +405,11 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
             raise UnsupportedFeatureError(self.name, "REPAIR PARTITION")
         require_kind(expr.table, Table, "MySQLRepairPartitionExpression.table")
         table_sql, table_params = expr.table.to_sql()
-        partitions = self.render_partition_name_list(expr.partitions)
+        if not expr.partitions:
+            raise ValueError("partitions must not be empty")
+        partitions = ", ".join(
+            self.format_identifier(partition) for partition in expr.partitions
+        )
         return f"ALTER TABLE {table_sql} REPAIR PARTITION {partitions}", tuple(table_params)
 
     def format_mysql_add_partition_helper(self, expr: "MySQLAddPartitionHelper") -> Tuple[str, tuple]:

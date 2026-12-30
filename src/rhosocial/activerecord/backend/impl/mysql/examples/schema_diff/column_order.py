@@ -77,8 +77,8 @@ if __name__ == "__main__":
     )
     from rhosocial.activerecord.backend.expression.objects import Table
 
-    builder = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
-    snapshot_before = builder.build()
+    creator = SyncSchemaSnapshotBuilder(backend.introspector, dialect)
+    snapshot_before = creator.build()
 
     # Add `age` column between `name` and `email` — shifts email to position 4
     add_col = MySQLAddColumn(dialect, ColumnDefinition(dialect, "age", IntegerType(dialect)),
@@ -87,7 +87,7 @@ if __name__ == "__main__":
     sql, params = alter_expr.to_sql()
     backend.execute(sql, params)
 
-    snapshot_after = builder.build()
+    snapshot_after = creator.build()
 
     differ = MySQLSchemaDiffer()
     diff = differ.compare(snapshot_before, snapshot_after)

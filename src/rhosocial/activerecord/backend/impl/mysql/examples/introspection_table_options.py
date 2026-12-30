@@ -140,7 +140,7 @@ def _explain_configuration(reason: str) -> None:
 # --------------------------------------------------------------------- #
 
 
-def build_demo_table(backend: MySQLBackend) -> None:
+def create_demo_table(backend: MySQLBackend) -> None:
     """Create a partitioned table, replacing any leftovers from a prior run.
 
     The low-level cursor is used on purpose: this is setup for a
@@ -318,7 +318,7 @@ def main() -> None:
         # The dialect gates its statements on a version; an unadapted
         # dialect has none, and the introspector builds SQL through it.
         backend.introspect_and_adapt()
-        build_demo_table(backend)
+        create_demo_table(backend)
         # The table did not exist when the schema was listed.
         backend.introspector.clear_cache()
 
