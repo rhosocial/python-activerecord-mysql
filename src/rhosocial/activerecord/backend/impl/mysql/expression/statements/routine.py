@@ -15,7 +15,7 @@ installation-time administrative action (see admin expressions instead).
 
 Routine names are schema objects (``Procedure`` / ``Function``), so a routine
 in a named database is expressible: ``CALL `app`.`do_work`()``. The expression
-never renders the name -- the dialect does, through the routine's own
+never formats the name -- the dialect does, through the routine's own
 ``format_<kind>_object``.
 """
 
@@ -36,7 +36,7 @@ class MySQLRoutineExpression(BaseExpression):
             :class:`~rhosocial.activerecord.backend.expression.objects.RoutineObject`
             (``Procedure`` or ``Function``). An object rather than a string
             because a routine may live in a named database, and a string
-            cannot say which one; the expression never renders the name itself.
+            cannot say which one; the expression never formats the name itself.
         params: Parameter definitions list (strings or ``(mode, name, type)`` tuples).
         body: Routine body SQL text (for CREATE statements).
     """
@@ -78,7 +78,7 @@ class MySQLCreateProcedureStatement(MySQLRoutineExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_create_procedure_statement"
 
 
@@ -98,7 +98,7 @@ class MySQLDropProcedureStatement(MySQLRoutineExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_drop_procedure_statement"
 
 
@@ -127,7 +127,7 @@ class MySQLCreateFunctionStatement(MySQLRoutineExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_create_function_statement"
 
 
@@ -147,7 +147,7 @@ class MySQLDropFunctionStatement(MySQLRoutineExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_drop_function_statement"
 
 
@@ -189,7 +189,7 @@ class MySQLCallStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_call_statement"
 
 

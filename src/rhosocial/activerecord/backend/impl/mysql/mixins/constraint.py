@@ -57,10 +57,10 @@ class MySQLConstraintMixin:
     in question. Two of those measurements explain why several answers are
     ``False`` even though the statement is *accepted*:
 
-    * ``MATCH`` parses and is then discarded, so rendering the clause would
+    * ``MATCH`` parses and is then discarded, so formatting the clause would
       tell the caller it is in effect when nothing enforces it.
-    * ``ENFORCED`` is accepted but renders identically to the default, so the
-      rendered DDL cannot show that it was written.
+    * ``ENFORCED`` is accepted but formats identically to the default, so the
+      formatted DDL cannot show that it was written.
 
     The third is that ``ALTER CONSTRAINT`` exists in exactly one form, for
     exactly one kind of constraint, and that a primary key is not in the
@@ -105,12 +105,12 @@ class MySQLConstraintMixin:
 
         True. Measured on Community Server 26.7.0 (scenario ``mysql_97``):
         ``ALTER TABLE t ADD CONSTRAINT pk PRIMARY KEY (v)`` is accepted and
-        rendered back by ``SHOW CREATE TABLE`` as ``PRIMARY KEY (`v`)``.
+        formatted back by ``SHOW CREATE TABLE`` as ``PRIMARY KEY (`v`)``.
 
         Two measured details belong to the *name space*, not to this switch,
         and are recorded in :meth:`supports_drop_constraint` and
         :meth:`supports_alter_constraint_enforced`: MySQL discards the
-        ``CONSTRAINT pk`` symbol for a primary key (the rendered DDL contains
+        ``CONSTRAINT pk`` symbol for a primary key (the formatted DDL contains
         no ``pk``), and a second one is refused with
         ``1068 (42000): Multiple primary key defined``.
         """
@@ -130,7 +130,7 @@ class MySQLConstraintMixin:
         """Whether NOT NULL column constraints are supported.
 
         True. Measured on Community Server 26.7.0 (scenario ``mysql_97``):
-        ``CREATE TABLE t (x INT NOT NULL)`` is accepted and renders
+        ``CREATE TABLE t (x INT NOT NULL)`` is accepted and formats
         ``x int NOT NULL``. Trivial for the server, but declared here so the
         verdict is this backend's rather than an inherited default.
         """
@@ -141,7 +141,7 @@ class MySQLConstraintMixin:
 
         True. Measured on Community Server 26.7.0 (scenario ``mysql_97``):
         ``ALTER TABLE t ADD CONSTRAINT fk FOREIGN KEY (d) REFERENCES p (id)``
-        is accepted, rendered back, and enforced -- a dangling child row is
+        is accepted, formatted back, and enforced -- a dangling child row is
         refused with
         ``1452 (23000): Cannot add or update a child row: a foreign key
         constraint fails``, and adding the constraint over such a row fails the
@@ -195,7 +195,7 @@ class MySQLConstraintMixin:
 
         Measured on Community Server 26.7.0 (scenario ``mysql_97``):
         ``ALTER TABLE t ADD CONSTRAINT ck CHECK (v > 0)`` is accepted and
-        rendered back by ``SHOW CREATE TABLE`` as
+        formatted back by ``SHOW CREATE TABLE`` as
         ``CONSTRAINT ck CHECK ((v > 0))``, and it is really enforced -- adding
         it over a row that violates it is refused with
         ``3819 (HY000): Check constraint 'ck3' is violated.`` and a violating
@@ -217,7 +217,7 @@ class MySQLConstraintMixin:
         that has no primary key yet; a second one is refused with
         ``1068 (42000): Multiple primary key defined``), ``ADD CONSTRAINT uq
         UNIQUE (v)`` and ``ADD CONSTRAINT fk FOREIGN KEY (d) REFERENCES p
-        (id) ON DELETE CASCADE`` each succeed and are rendered back by
+        (id) ON DELETE CASCADE`` each succeed and are formatted back by
         ``SHOW CREATE TABLE``.
 
         Adding validates the rows already present: a CHECK over a violating
@@ -241,9 +241,9 @@ class MySQLConstraintMixin:
         * ``DROP CONSTRAINT pk2`` answers
           ``3940 (HY000): Constraint 'pk2' does not exist.`` even though the
           table really does have that primary key -- ``SHOW CREATE TABLE``
-          renders ``PRIMARY KEY (`v`)`` on a table where
+          formats ``PRIMARY KEY (`v`)`` on a table where
           ``ADD CONSTRAINT pk2 PRIMARY KEY (v)` had just succeeded. The
-          symbol ``pk2`` never appears anywhere in the rendered DDL: MySQL
+          symbol ``pk2`` never appears anywhere in the formatted DDL: MySQL
           drops the ``CONSTRAINT`` symbol for a PRIMARY KEY outright, so the
           name space ``DROP CONSTRAINT`` addresses never contained it. The
           working spelling is ``ALTER TABLE t DROP PRIMARY KEY`` (measured --
@@ -367,13 +367,13 @@ class MySQLConstraintMixin:
         Version-only, per the rule that a switch answers a family and the
         kinds it can address are narrowed in the formatter: this backend's
         :meth:`format_alter_constraint_action` refuses every kind but CHECK
-        by name before the shared rendering runs.
+        by name before the shared formatting runs.
 
         The verb exists from 8.0.16 on. Measured on Community Server 26.7.0
         (scenario ``mysql_97``):
 
         * ``ALTER TABLE t ALTER CONSTRAINT ck NOT ENFORCED`` is accepted and
-          ``SHOW CREATE TABLE`` then renders
+          ``SHOW CREATE TABLE`` then formats
           ``CONSTRAINT `ck` CHECK ((`v` > 0)) /*!80016 NOT ENFORCED */``.
         * ``ALTER TABLE t ALTER CONSTRAINT ck ENFORCED`` is accepted and the
           marker is dropped again -- but note the asymmetry with
@@ -381,7 +381,7 @@ class MySQLConstraintMixin:
           least *observable* as the loss of the ``NOT ENFORCED`` marker,
           whereas on the ``ADD`` path a freshly written ``ENFORCED`` leaves
           DDL that is identical to a constraint where the clause was never
-          typed. Either way the rendered DDL cannot prove ``ENFORCED`` was
+          typed. Either way the formatted DDL cannot prove ``ENFORCED`` was
           written.
         * On a FOREIGN KEY the server answers, rather than the parser:
           ``3941 (HY000): Altering constraint enforcement is not supported
@@ -470,10 +470,10 @@ class MySQLConstraintMixin:
 
         * ``CHECK (v > 0) NOT ENFORCED`` is accepted and round-trips as
           ``CHECK ((v > 0)) /*!80016 NOT ENFORCED */``.
-        * ``CHECK (v > 0) ENFORCED`` is accepted but renders *identically to
+        * ``CHECK (v > 0) ENFORCED`` is accepted but formats *identically to
           the default* -- no clause at all in ``SHOW CREATE TABLE``. Only
           ``information_schema.TABLE_CONSTRAINTS.ENFORCED`` distinguishes
-          them ('YES' / 'NO', measured); the rendered DDL cannot.
+          them ('YES' / 'NO', measured); the formatted DDL cannot.
 
         Check only: ``ADD CONSTRAINT fk FOREIGN KEY ... NOT ENFORCED`` and
         ``ADD CONSTRAINT uq UNIQUE (v) NOT ENFORCED`` are both answered by
@@ -482,14 +482,14 @@ class MySQLConstraintMixin:
             manual that corresponds to your MySQL server version for the
             right syntax to use near 'NOT ENFORCED' at line 1
 
-        The per-kind half of that lives in the formatter, which renders the
+        The per-kind half of that lives in the formatter, which formats the
         clause for CHECK and refuses the FOREIGN KEY request by name; the
         ALTER-path half lives in ``supports_alter_constraint_enforced``.
 
         **The caveat on ``ENFORCED`` above applies to every caller of this
         switch.** Saying "this backend supports ENFORCED" is true and still
-        not enough to make a round-trip assertion: a rendered ``ENFORCED`` and
-        a rendered default are the same string, so a caller cannot prove from
+        not enough to make a round-trip assertion: a formatted ``ENFORCED`` and
+        a formatted default are the same string, so a caller cannot prove from
         the DDL that the clause was accepted, only that nothing is missing.
 
         MariaDB 13.1 rejects ``[NOT] ENFORCED`` outright on every path, so this
@@ -500,11 +500,11 @@ class MySQLConstraintMixin:
     def _require_constraint_enforcement(self, constraint) -> None:
         """Narrow the ENFORCABLE kinds to CHECK for this server.
 
-        The shared renderer accepts whatever the standard-derived whitelist
+        The shared formatter accepts whatever the standard-derived whitelist
         allows; MySQL's parser accepts the trait on CHECK only (measured on
         Community Server 26.7.0: UNIQUE and FOREIGN KEY answer ``1064`` --
         see :meth:`supports_constraint_enforced`), so the branch is narrowed
-        here and everything else is refused by name. Both levels render the
+        here and everything else is refused by name. Both levels format the
         trait through this gate -- the column path from
         ``format_constraint_traits`` and the table path from the core's
         ``format_table_constraint`` -- so one narrowing refuses alike for
@@ -543,10 +543,10 @@ class MySQLConstraintMixin:
             )
 
     def format_constraint_enforcement(self, expr: "ColumnConstraint") -> str:
-        """Render the enforcement trait behind this backend's narrowing.
+        """Format the enforcement trait behind this backend's narrowing.
 
         The shared private hook takes the production, so it is shared by the
-        column-level trait renderer and the table-level one: the kind
+        column-level trait formatter and the table-level one: the kind
         narrowing must therefore live in a helper both can reach, not in the
         kind test itself. That is what :meth:`_require_constraint_enforcement`
         is -- the table path calls it ahead of the branch body (see
@@ -556,13 +556,13 @@ class MySQLConstraintMixin:
         self._require_constraint_enforcement(expr)
         return super().format_constraint_enforcement(expr)
 
-    # Constraint deferral (the rendering half; the probe is above)
+    # Constraint deferral (the formatting half; the probe is above)
 
     def _require_no_constraint_deferral(self, constraint) -> None:
         """Refuse a deferral trait by the exact spelling that was asked for.
 
         The probe (:meth:`supports_deferrable_constraint`) is a whole-family
-        ``False`` and the renderer must refuse *by name* -- one generic
+        ``False`` and the formatter must refuse *by name* -- one generic
         message for ``DEFERRABLE`` and ``NOT DEFERRABLE`` would leave the two
         halves of the trait indistinguishable, which is exactly what the
         clause-pair guard refuses to accept. The refusal names the branch's
@@ -598,9 +598,9 @@ class MySQLConstraintMixin:
             )
 
     def format_constraint_traits(self, expr: "ColumnConstraint") -> Tuple[str, str]:
-        """Render the column-clause traits after this backend's deferral gate.
+        """Format the column-clause traits after this backend's deferral gate.
 
-        Core's own renderer refuses the deferral family with one generic
+        Core's own formatter refuses the deferral family with one generic
         message; this backend narrows through
         :meth:`_require_no_constraint_deferral` first so the refusal names
         the exact spelling, then defers everything else to core.
@@ -609,16 +609,16 @@ class MySQLConstraintMixin:
         return super().format_constraint_traits(expr)
 
     def format_table_constraint(self, expr: "TableConstraint") -> Tuple[str, Tuple]:
-        """Render a table-level constraint clause after this backend's gates.
+        """Format a table-level constraint clause after this backend's gates.
 
-        The production-level rendering is core's; what this override adds is
+        The production-level formatting is core's; what this override adds is
         the two narrowings the column path runs, both ahead of the
         delegation:
 
         * the deferral gate, so a ``DEFERRABLE`` request on a table clause is
           refused by its exact spelling rather than by the generic family
-          message core's renderer would produce;
-        * the enforcement gate, **before** the branch body. Core renders the
+          message core's formatter would produce;
+        * the enforcement gate, **before** the branch body. Core formats the
           branch first and the traits after it, but this server's own CHECK
           body carries its own version refusal
           (``format_table_check_constraint``, below 8.0.16) that says nothing
@@ -641,12 +641,12 @@ class MySQLConstraintMixin:
         Community Server 26.7.0 (scenario ``mysql_97``),
         ``ALTER TABLE t ADD CONSTRAINT fk FOREIGN KEY (d) REFERENCES p (id)
         MATCH FULL`` is *accepted*, and the MATCH clause is then parsed away:
-        ``SHOW CREATE TABLE`` renders
+        ``SHOW CREATE TABLE`` formats
 
             CONSTRAINT `fk` FOREIGN KEY (`d`) REFERENCES `p` (`id`)
 
         with no MATCH in it. Three FKs added to one table by ``MATCH FULL``,
-        ``MATCH PARTIAL`` and no clause at all all render the *same* three
+        ``MATCH PARTIAL`` and no clause at all all format the *same* three
         lines, so ``MATCH`` is absent from the DDL entirely.
 
         **``MATCH_OPTION`` does retain the requested mode.** Measured on 26.7.0,
@@ -654,7 +654,7 @@ class MySQLConstraintMixin:
         ``FULL`` for the ``MATCH FULL`` FK, ``PARTIAL`` for the ``MATCH
         PARTIAL`` one, and ``NONE`` for the FK written with no MATCH clause
         (measured on the same server). So the server
-        records the mode in its catalog even though it renders and enforces
+        records the mode in its catalog even though it formats and enforces
         nothing from it -- reading it back proves what was *written*, never
         what is in *force*. (Earlier notes on this switch said ``MATCH_OPTION``
         came back ``NONE``; that is the value for a FK with no MATCH clause,
@@ -664,7 +664,7 @@ class MySQLConstraintMixin:
         claims. MySQL 8.0 manual 15.1.20.5 says an explicit MATCH "also causes
         ON DELETE and ON UPDATE clauses to be ignored"; measured on 26.7.0,
         ``ADD CONSTRAINT fk FOREIGN KEY (d) REFERENCES p (id) MATCH FULL ON
-        DELETE CASCADE ON UPDATE CASCADE`` renders
+        DELETE CASCADE ON UPDATE CASCADE`` formats
         ``... ON DELETE CASCADE ON UPDATE CASCADE``, and the catalog reads
         ``DELETE_RULE='CASCADE'``, ``UPDATE_RULE='CASCADE'`` (measured). The
         manual's MATCH half holds; its side-effect half does not, on this

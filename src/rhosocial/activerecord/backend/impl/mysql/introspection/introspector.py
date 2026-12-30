@@ -19,7 +19,7 @@ Key behaviours:
     KEY_COLUMN_USAGE, REFERENTIAL_CONSTRAINTS, VIEWS, TRIGGERS
   - MySQL-only families: ``list_table_options`` / ``get_table_options``
     (storage options from TABLES), and the neutral object-state answers
-    (``get_table_state`` / ``get_partition_state``) built on them
+    (``get_table_state`` / ``get_partition_state``) created on them
   - parse_* methods are pure Python — shared by sync and async introspectors
 
 Design principle: Sync and Async are separate and cannot coexist.
@@ -199,7 +199,7 @@ class MySQLIntrospectorMixin(IntrospectorMixin):
             col_type = row.get("COLUMN_TYPE") or row.get("DATA_TYPE") or "VARCHAR"
             # Reading a server-reported type spelling back is a backend-local,
             # introspection-only concern. Core's DataType factory is now a
-            # fallback that only builds a CustomType, whose strict type-name
+            # fallback that only creates a CustomType, whose strict type-name
             # grammar rejects MySQL spellings such as ENUM('a','b'); the
             # concrete parse lives in MySQLTypeParser.
             from .type_parser import MySQLTypeParser
@@ -456,7 +456,7 @@ class MySQLIntrospectorMixin(IntrospectorMixin):
     # table list (and from each other) by a distinct ``extra`` namespace,
     # which is exactly what ``extra`` exists for.
     #
-    # Each factory returns a statement object and renders nothing: the
+    # Each factory returns a statement object and formats nothing: the
     # dialect's ``format_*_query_statement`` decides the SQL, so nothing
     # here spells it and no helper is private.
     # ------------------------------------------------------------------ #
@@ -1163,7 +1163,7 @@ class MySQLIntrospector(MySQLIntrospectorMixin, AbstractIntrospector):
         release line has no ``information_schema.CHECK_CONSTRAINTS`` and no
         ``TABLE_CONSTRAINTS.ENFORCED``: a CHECK clause is parsed and discarded
         rather than stored, so the server holds no CHECK constraint to report.
-        The statement is built from :data:`..catalogue.CAPABILITY_MATRIX`, which
+        The statement is formatted from :data:`..catalogue.CAPABILITY_MATRIX`, which
         omits both objects on those releases, so the method answers the
         primary-key, unique and foreign-key constraints it can read instead of
         naming a relation the server would refuse. The returned list is
@@ -1325,7 +1325,7 @@ class MySQLIntrospector(MySQLIntrospectorMixin, AbstractIntrospector):
 
         The family follows the recorded catalogue surface: CHECK constraints
         exist from MySQL 8.0.16, and below that floor the statement this method
-        renders does not name ``CHECK_CONSTRAINTS`` or
+        formats does not name ``CHECK_CONSTRAINTS`` or
         ``TABLE_CONSTRAINTS.ENFORCED``. Those releases answer the constraints
         they keep -- primary key, unique and foreign key -- with ``expression``
         and ``enforced`` left ``None`` rather than fabricated. The CLI still

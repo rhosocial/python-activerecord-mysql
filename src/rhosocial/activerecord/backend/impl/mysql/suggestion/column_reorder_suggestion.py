@@ -61,7 +61,7 @@ class MySQLColumnReorderSuggestionMixin:
         ``new_fields``, a moved name absent from ``new_order``) or a dialect
         that refuses MODIFY COLUMN is answered ``refused`` with alternatives.
         An unchanged request answers ``satisfied/absent``; a drop+add chain is
-        never built because it would lose data.
+        never created because it would lose data.
         """
         if not request.reordered_columns:
             return absent(

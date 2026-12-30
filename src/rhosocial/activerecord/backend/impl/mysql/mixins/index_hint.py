@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/index_hint.py
-"""Rendering MySQL's old-style index hints on a table reference."""
+"""Formatting MySQL's old-style index hints on a table reference."""
 
 from typing import TYPE_CHECKING, List, Tuple
 
@@ -16,7 +16,7 @@ class MySQLIndexHintMixin:
     than an omission. A switch exists to answer "does this server have the
     feature", and no MySQL or MariaDB version answers that with anything but
     yes: both document the same grammar, and neither has a version boundary
-    this form arrived at. What decides whether the hints can be rendered here
+    this form arrived at. What decides whether the hints can be formatted here
     is whether this formatter is present, which the dispatch already answers
     with ``UnsupportedFeatureError`` on a dialect that has no
     ``format_mysql_index_hinted_relation``. A switch would be a second answer
@@ -30,11 +30,11 @@ class MySQLIndexHintMixin:
     def format_mysql_index_hinted_relation(
         self, expr: "MySQLIndexHintedRelationRef"
     ) -> Tuple[str, tuple]:
-        """Render a relation reference followed by its hint list.
+        """Format a relation reference followed by its hint list.
 
         The name, the ``PARTITION`` clause and the alias are the core
         formatter's: MySQL's grammar puts the hint list after all three, so
-        they are rendered first and the hints are appended to that fragment
+        they are formatted first and the hints are appended to that fragment
         rather than rebuilding any of it here.
 
         Each hint is ``ACTION INDEX FOR <scope> (<index_list>)``. ``INDEX``
@@ -53,7 +53,7 @@ class MySQLIndexHintMixin:
 
         Raises:
             TypeError: The reference's relation is not a relation; the core
-                formatter decides that, before any hint is rendered.
+                formatter decides that, before any hint is formatted.
         """
         sql, params = super().format_named_relation(expr)
         hints: List[str] = []

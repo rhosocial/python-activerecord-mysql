@@ -18,12 +18,12 @@ chapter (§17.12) shows them written after an action, e.g.
 ``ALTER TABLE t ADD PRIMARY KEY (c), ALGORITHM=INPLACE``. Core has no
 counterpart for either clause, so this backend owns the node that carries
 them. It is a wrapper, not a new action: the actions remain the core
-``AlterTableAction`` objects the rest of the library already builds.
+``AlterTableAction`` objects the rest of the library already creates.
 
 Only the parameters are collected here (§3.1). Version gates, the allowed
 word sets, and the INSTANT/LOCK conflict are the formatter's business, and
 no SQL is assembled in this constructor. With both modifiers omitted the
-node renders byte-identically to a plain core ``AlterTableStatement``.
+node formats byte-identically to a plain core ``AlterTableStatement``.
 """
 
 from typing import List, Optional, TYPE_CHECKING
@@ -47,7 +47,7 @@ __all__ = [
 
 #: The closed vocabulary of ``ALGORITHM`` words in §15.1.9. Data for the
 #: formatter, not a constructor gate: a word the server does not know is
-#: refused by name when the statement is rendered.
+#: refused by name when the statement is formatted.
 MYSQL_ALGORITHM_WORDS = ("DEFAULT", "INSTANT", "INPLACE", "COPY")
 
 #: The closed vocabulary of ``LOCK`` words in §15.1.9.
@@ -60,7 +60,7 @@ class MySQLAlterTableStatement(AlterTableStatement):
     ``algorithm`` and ``lock`` are optional words; ``None`` means the clause
     is omitted entirely, which is what keeps an unmodified instance
     indistinguishable in SQL from core's ``AlterTableStatement``. Passing
-    ``"DEFAULT"`` explicitly *does* render the clause -- MySQL spells
+    ``"DEFAULT"`` explicitly *does* format the clause -- MySQL spells
     ``ALGORITHM=DEFAULT`` and ``LOCK=DEFAULT`` and they are not the same text
     as omitting them, even though the server treats them as equivalent.
 
@@ -83,5 +83,5 @@ class MySQLAlterTableStatement(AlterTableStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_alter_table_statement"

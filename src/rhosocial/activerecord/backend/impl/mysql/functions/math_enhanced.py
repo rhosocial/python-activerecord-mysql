@@ -43,7 +43,7 @@ def _expression_arg(arg: Any, factory: str) -> "bases.BaseExpression":
 
     A string is a column name in this backend and a value is a ``Parameter``,
     so the factories take expressions -- and a bare argument used to fail at
-    render time with an ``AttributeError`` nobody could attribute to the
+    format time with an ``AttributeError`` nobody could attribute to the
     call. The classed nodes lift bare numbers on their own, but accepting
     that here would loosen the factories' documented contract, and the lift
     would *parse* a numeric-looking string into the number it spells -- the
@@ -109,7 +109,7 @@ def pow(
 
     Returns:
         A ``PowerFunction`` node. The classed entry point spells ``POWER``,
-        which renders where ``POW`` used to; the two are synonyms on MySQL
+        which formats where ``POW`` used to; the two are synonyms on MySQL
         (both answer the same value), and the classed node carries the
         standard spelling.
 

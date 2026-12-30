@@ -79,12 +79,12 @@ class MySQLLoadDataOptions(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression.
+        """The dialect method that formats this expression.
 
         No dialect defines a standalone entry for this clause: the LOAD
-        DATA statement's own formatter renders the options inline, reading
+        DATA statement's own formatter formats the options inline, reading
         the fields declared here. The clause travels as a node so the
-        statement's parameters can carry it, not because it renders
+        statement's parameters can carry it, not because it formats
         standing alone.
         """
         return "format_load_data_options"
@@ -153,7 +153,7 @@ class MySQLLoadDataStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_load_data_statement"
 
 

@@ -87,7 +87,7 @@ def _scenario_settings() -> Optional[Dict[str, Any]]:
 
 
 def connection_config() -> MySQLConnectionConfig:
-    """Build the connection config from a scenario file or environment."""
+    """Create the connection config from a scenario file or environment."""
     scenario = _scenario_settings()
     if scenario is not None:
         # The scenario names the fields exactly as MySQLConnectionConfig
@@ -316,7 +316,7 @@ def main() -> None:
 
     try:
         # The dialect gates its statements on a version; an unadapted
-        # dialect has none, and the introspector builds SQL through it.
+        # dialect has none, and the introspector formats SQL through it.
         backend.introspect_and_adapt()
         create_demo_table(backend)
         # The table did not exist when the schema was listed.

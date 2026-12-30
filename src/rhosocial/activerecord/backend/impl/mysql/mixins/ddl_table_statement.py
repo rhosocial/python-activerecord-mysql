@@ -34,7 +34,7 @@ class MySQLTableStatementMixin:
     def format_mysql_table_statement(self, expr: "MySQLTableStatement") -> Tuple[str, tuple]:
         """Format ``TABLE <table> [ORDER BY ...] [LIMIT ...]``.
 
-        The table is a schema object, so it renders itself and
+        The table is a schema object, so it formats itself and
         ``TABLE `db`.`users``` needs no hand-assembled prefix here.
 
         Raises:
@@ -64,7 +64,7 @@ class MySQLTableStatementMixin:
                 # A cell is a host value or an expression instance (§10, and
                 # the rule that binds: can the driver bind it?). Asking the
                 # object whether it happens to answer to ``to_sql`` cannot tell
-                # a value that renders from a value that does not.
+                # a value that formats from a value that does not.
                 if isinstance(value, BaseExpression):
                     sql, p = value.to_sql()
                     cell_parts.append(sql)

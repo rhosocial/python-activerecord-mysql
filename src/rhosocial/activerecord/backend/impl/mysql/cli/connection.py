@@ -132,7 +132,7 @@ def resolve_connection_config_from_args(args):
 
     # Fallback to explicit connection parameters
     # SSL parameter mapping (simplified for CLI unification). The info command
-    # may build a namespace without the connection flags, so the mapping is
+    # may create a namespace without the connection flags, so the mapping is
     # read with its declared default.
     ssl_param = vars(args).get("ssl")
     ssl_disabled = True if ssl_param == "disabled" else False

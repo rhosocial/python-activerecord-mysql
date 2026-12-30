@@ -46,7 +46,7 @@ class MySQLTruncateMixin:
 
         Raises:
             TypeError: ``expr.table`` is not a Table. TRUNCATE empties a table,
-                so a View or a Sequence in that slot would render a statement
+                so a View or a Sequence in that slot would be formatted as a statement
                 emptying something else.
         """
         require_kind(expr.table, Table, "TruncateStatement.table")

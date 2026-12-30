@@ -8,7 +8,7 @@ from .object_kind import require_kind
 
 @runtime_checkable
 class _SQLRenderable(Protocol):
-    """A value that renders itself to SQL."""
+    """A value that formats itself to SQL."""
 
     def to_sql(self) -> Tuple[str, tuple]: ...
 
@@ -64,7 +64,7 @@ class MySQLRoutineMixin:
             TypeError: ``expr.name`` is not a routine object. The check is here
                 rather than only in ``expr.validate`` because that runs under
                 ``strict_validation`` and can be switched off; a name of the
-                wrong kind must not depend on a rendering strictness flag.
+                wrong kind must not depend on a formatting strictness flag.
         """
         require_kind(expr.name, RoutineObject, "MySQLCreateProcedureStatement.name")
         expr.validate(strict=self.strict_validation)
@@ -104,7 +104,7 @@ class MySQLRoutineMixin:
         ``function``/``parameters``/``language`` where this one carries
         ``name``/``params``/``returns``, so one entry could read only one of
         the two shapes and raised ``AttributeError`` on the other. Core's
-        entry renders core's node again.
+        entry formats core's node again.
 
         Raises:
             TypeError: ``expr.name`` is not a routine object.

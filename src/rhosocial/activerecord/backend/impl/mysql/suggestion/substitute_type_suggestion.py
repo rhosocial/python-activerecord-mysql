@@ -1,9 +1,9 @@
 # src/rhosocial/activerecord/backend/impl/mysql/suggestion/substitute_type_suggestion.py
-"""MySQL's substitute answers for core concepts it cannot render.
+"""MySQL's substitute answers for core concepts it cannot format.
 
 ``real``, ``uuid``, ``binary`` / ``varbinary``, ``xml``, ``array`` and
 ``interval`` each name a class this server does store. The keys stay disjoint
-from the rendered concepts because a type that is rendered needs no substitute;
+from the formatted concepts because a type that is formatted needs no substitute;
 the reasoning for every entry is carried on :meth:`suggest_substitute_types`.
 """
 
@@ -45,7 +45,7 @@ class MySQLSubstituteTypeSuggestionMixin:
         Every core concept this dialect cannot spell is named here rather than
         left in silence: the caller who asks for one is told what MySQL stores
         instead, which is a usable answer, and the keys stay disjoint from
-        ``supports_data_types()`` because a type that is rendered needs no
+        ``supports_data_types()`` because a type that is formatted needs no
         substitute.
 
         ``real``
@@ -55,7 +55,7 @@ class MySQLSubstituteTypeSuggestionMixin:
             ``REAL`` column as ``double`` (``float`` under that mode) and never
             writes the word ``real`` back, so the concept cannot round-trip
             through the introspection ``MySQLTypeParser``: the class is the single-precision
-            concept on paper, while the column the server builds is the 8-byte
+            concept on paper, while the column the server creates is the 8-byte
             double (or 4-byte float under the mode). The substitute is
             ``DoubleType`` — what the column actually is in the default mode —
             and :meth:`suggest_substitute_types` carries the same fact into the error
@@ -69,14 +69,14 @@ class MySQLSubstituteTypeSuggestionMixin:
             the binary UUID as 16 bytes: ``UUID_TO_BIN()`` "return[s] [the]
             binary UUID [as] a ``VARBINARY(16)`` value" (§14.23). The substitute
             is therefore the 16 raw bytes as a fixed-length column —
-            :class:`~...expression.types.types.MySQLUUIDType`, which renders
+            :class:`~...expression.types.types.MySQLUUIDType`, which formats
             ``BINARY(16)``.
 
             The width is baked into that class rather than left to the caller,
             and it has to be: the mapping names a *class*, and the generic
             ``UUIDType`` carries no length to hand over. Naming the general
             byte-string class instead — as this used to — yields a substitute
-            that renders ``BINARY``, and the manual defines that as
+            that formats ``BINARY``, and the manual defines that as
             ``BINARY(1)``: "An optional length *M* represents the column length
             in bytes. **If omitted, *M* defaults to 1.**" (§13.3.1). Every
             scenario server agrees: ``CREATE TABLE t (c BINARY)`` reports
@@ -107,12 +107,12 @@ class MySQLSubstituteTypeSuggestionMixin:
 
             One asymmetry is MySQL's own grammar, not a choice made here.
             ``BINARY[(M)]`` lets *M* be omitted and defines the omission as
-            ``BINARY(1)``, so ``MySQLBinaryType()`` renders ``BINARY`` and is
+            ``BINARY(1)``, so ``MySQLBinaryType()`` formats ``BINARY`` and is
             genuinely a one-byte column — a legal column, and a legal answer
             for a caller who asked for a one-byte byte string. ``VARBINARY(M)``
             has no optional form: ``CREATE TABLE t (c VARBINARY)`` is a syntax
             error (1064, on every server checked), so ``MySQLVarBinaryType``
-            requires its length rather than rendering SQL the server refuses.
+            requires its length rather than formatting SQL the server refuses.
 
         ``xml``
             MySQL has no XML type and no XML validation: an XML document is

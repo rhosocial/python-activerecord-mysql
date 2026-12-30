@@ -108,7 +108,7 @@ class MySQLAlterTableSuggestionMixin:
     """Answer each ALTER operation MySQL can address, one protocol at a time."""
 
     # ------------------------------------------------------------------ #
-    # Shared answer builders
+    # Shared answer creators
     # ------------------------------------------------------------------ #
 
     def _alter_reports(self, request, honoured: Tuple[Any, ...] = ()):

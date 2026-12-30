@@ -2,8 +2,8 @@
 """MySQL's SQL-function catalogue answer.
 
 The catalogue is a value, not an expression: ``suggest_functions`` reports
-which core and MySQL-only functions this dialect can render, and the dispatch
-that renders them stays in the mixins. The version windows it reads remain in
+which core and MySQL-only functions this dialect can format, and the dispatch
+that formats them stays in the mixins. The version windows it reads remain in
 :mod:`..mixins.function`, imported inside the check so this module never closes
 a cycle through the mixin package at import time.
 
@@ -43,7 +43,7 @@ class MySQLFunctionSuggestionMixin:
     def suggest_functions(
         self, request: FunctionRequest = _DEFAULT_FUNCTION_REQUEST
     ) -> FunctionSuggestion:
-        """Return the SQL function catalogue this dialect renders."""
+        """Return the SQL function catalogue this dialect formats."""
         from rhosocial.activerecord.backend.expression.functions import __all__ as core_functions
 
         from rhosocial.activerecord.backend.impl.mysql import functions as mysql_functions

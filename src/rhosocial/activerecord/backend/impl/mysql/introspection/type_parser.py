@@ -188,7 +188,7 @@ class MySQLTypeParser:
                 return MySQLBigIntType(dialect=self.dialect, unsigned=unsigned,
                                        zerofill=zerofill, spelling=spelling)
             # INT / INTEGER — the two spellings of the 4-byte concept. Both
-            # render as ``INT``, but which word was declared is kept so a diff
+            # format as ``INT``, but which word was declared is kept so a diff
             # does not report a change that was never made.
             from ..expression.types.types import MySQLIntType
             spelling = "integer" if upper.startswith("INTEGER") else "int"
@@ -318,7 +318,7 @@ class MySQLTypeParser:
                 # the column width *is* the identity, and reading it as a
                 # plain byte string would leave the declared UUID type unequal
                 # to its own column in any schema diff. This is what makes the
-                # substitute round-trip — ``MySQLUUIDType`` renders
+                # substitute round-trip — ``MySQLUUIDType`` formats
                 # ``BINARY(16)`` and this hands back an equal value object —
                 # and it is the same width-specific reading the framework
                 # already applies to ``TINYINT(1)`` -> ``BooleanType``. A plain

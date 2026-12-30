@@ -36,7 +36,7 @@ class MySQLLoadXMLLMixin:
 
         Raises:
             TypeError: ``expr.table`` is not a Table. LOAD XML writes rows, so a
-                wrong kind there would render a statement loading into whatever
+                wrong kind there would be formatted as a statement loading into whatever
                 object's name was supplied.
         """
         require_kind(expr.table, Table, "MySQLLoadXMLStatement.table")

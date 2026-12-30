@@ -38,7 +38,7 @@ class MySQLColumnTypeSuggestionMixin(MySQLSpecificColumnTypeSuggestionMixin):
     class attribute because it does not vary by version; the one
     version-dependent entry (:meth:`suggest_column_types` below) is handled by
     copying the dict rather than mutating the shared one, so a per-version
-    answer cannot leak into the next dialect built at another version.
+    answer cannot leak into the next dialect created at another version.
     """
 
     def suggest_column_types(
@@ -57,7 +57,7 @@ class MySQLColumnTypeSuggestionMixin(MySQLSpecificColumnTypeSuggestionMixin):
         :class:`~...column_types.JSONColumn` offers -- ``json_path``,
         ``json_value``, key existence, array length, validity -- failed at the
         server. That is precisely the silent degradation the protocol forbids:
-        a default that renders SQL the server rejects, with the error pointing
+        a default that formats SQL the server rejects, with the error pointing
         at the column rather than at the annotation that asked for it. The
         honest answer is a refusal with typed alternatives, which fails at
         model definition time and points the author at ``UseColumnType``.

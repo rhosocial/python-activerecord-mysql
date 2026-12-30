@@ -21,7 +21,7 @@ A row or parameter count derived from any one configuration would therefore be
 wrong elsewhere -- and would silently shrink batches on a server configured for
 more. The honest answer is no static limit: the caller's batch size stands, and
 an oversized packet is reported by the server as it is. When the request
-supplies a rendered length, the answer explicitly refuses with the two real
+supplies a formatted length, the answer explicitly refuses with the two real
 ways out (send a smaller batch, or raise the packet setting).
 """
 
@@ -52,7 +52,7 @@ class MySQLBatchLimitsSuggestionMixin:
         """Report no static dimension, or refuse a packet-size question.
 
         ``max_allowed_packet`` is a runtime setting, so a request that declares
-        a rendered SQL length is answered with a refusal naming the strategies
+        a formatted SQL length is answered with a refusal naming the strategies
         that really exist, rather than a number no server would agree with.
         """
         if request.sql_length is not None:

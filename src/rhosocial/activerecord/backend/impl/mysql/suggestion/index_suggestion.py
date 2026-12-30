@@ -34,7 +34,7 @@ class MySQLIndexTypeSuggestionMixin:
     reason, because its grammar takes no ``USING`` clause at all.
 
     ``HASH`` is engine-dependent rather than universal. MEMORY and NDB store
-    hash indexes; InnoDB accepts the clause but silently builds a BTREE instead
+    hash indexes; InnoDB accepts the clause but silently uses a BTREE instead
     of a hash index. The type stays listed because the server parses the
     clause on every engine; a caller that needs an actual hash index must
     choose an engine that provides one.

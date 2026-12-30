@@ -100,7 +100,7 @@ PARTITION_COLUMN = "created_at"
 STRATEGY = PartitionStrategy.RANGE_COLUMNS
 
 #: operation -> (suggestion protocol method, capability probe).
-#: ``build`` and ``table_drop`` are table-lifecycle intents and have no
+#: ``partition_build`` and ``table_drop`` are table-lifecycle intents and have no
 #: maintenance probe of their own.
 OPERATIONS: Tuple[Tuple[str, str, Optional[str]], ...] = (
     ("build", "suggest_partition_build", None),
@@ -335,7 +335,7 @@ def _steps(dialect, table: Table, names: Sequence[str]) -> List[Step]:
                 method=method,
                 probe=probe,
                 request=requests[operation],
-                # ``build`` answers a CREATE TABLE clause, not a standalone
+                # ``partition_build`` answers a CREATE TABLE clause, not a standalone
                 # statement; ``table_drop`` is the final cleanup.
                 executable=operation not in ("build",),
                 note="final cleanup" if operation == "table_drop" else "",
@@ -419,7 +419,7 @@ def _run(backend, dialect, steps: Iterable[Step], apply: bool, schema: str) -> S
 
 
 def _words(items: Iterable[Any]) -> str:
-    """Render a tuple of closed-vocabulary members as words."""
+    """Format a tuple of closed-vocabulary members as words."""
     return ", ".join(str(item.value if isinstance(item, Enum) else item) for item in items)
 
 

@@ -16,7 +16,7 @@ Only projections that can be rebuilt **without guessing** are read here:
   reported as ``None`` and the caller declines rather than invents one;
 * a partition strategy's method and keys are readable as a generic clause.
 
-Live expression instances are accepted too: a caller may build a point by hand
+Live expression instances are accepted too: a caller may create a point by hand
 and pass the real nodes, in which case they are used as-is.
 """
 
@@ -135,7 +135,7 @@ def constraint_info(value: Any) -> Tuple[Optional[str], Optional[type], Optional
 def _plain_index_options(params: Dict[str, Any]) -> bool:
     """Whether an index uses only what ALTER TABLE ``ADD INDEX`` can spell.
 
-    Core renders ``ADD INDEX <name> (<columns>)``: no ``USING``, no partial or
+    Core formats ``ADD INDEX <name> (<columns>)``: no ``USING``, no partial or
     covering clauses, no idempotent qualifiers. A projection asking for one of
     those cannot be answered by an ``AddIndexAction`` without silently dropping
     the option, so the caller declines it.
@@ -163,7 +163,7 @@ def index_name(value: Any) -> Optional[str]:
 
 
 def index_definition(dialect: Any, value: Any) -> Optional[IndexDefinition]:
-    """Rebuild an ``IndexDefinition`` that ALTER TABLE ADD INDEX can render."""
+    """Rebuild an ``IndexDefinition`` that ALTER TABLE ADD INDEX can format."""
     if isinstance(value, IndexDefinition):
         params = {
             "type": value.type,
@@ -177,7 +177,7 @@ def index_definition(dialect: Any, value: Any) -> Optional[IndexDefinition]:
         if not _plain_index_options(params):
             return None
         # ALTER TABLE ADD INDEX quotes each column as an identifier: a live
-        # expression column cannot be rendered by this action either, so it is
+        # expression column cannot be formatted by this action either, so it is
         # refused just as its frozen projection is.
         if not value.columns or not all(
             isinstance(column, str) and column for column in value.columns

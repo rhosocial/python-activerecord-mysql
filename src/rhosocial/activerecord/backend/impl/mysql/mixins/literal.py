@@ -14,7 +14,7 @@ scenario ``mysql_80``, and the server behind scenario ``mysql_97`` which answers
   ``VARBINARY(16) DEFAULT X'0102FF'`` fills the column with those bytes on
   insert (likewise ``TINYBLOB DEFAULT (X'0102FF')`` through the
   expression-default syntax). Lower-case ``x'0102ff'`` is accepted too, and
-  upper-case is what this dialect renders. Quoting the bytes as text would
+  upper-case is what this dialect formats. Quoting the bytes as text would
   read back as text -- the wrong value in a binary column and the wrong
   length besides.
 * ``UUID`` becomes the bare quoted canonical text. MySQL has no UUID
@@ -59,7 +59,7 @@ class MySQLLiteralValueMixin:
     __capability_kind__ = "container"
 
     def format_literal(self, expr: Any) -> str:
-        """Render *value* as inline SQL text, MySQL's spelling where it has one.
+        """Format *value* as inline SQL text, MySQL's spelling where it has one.
 
         Args:
             value: The host value to write into the statement.

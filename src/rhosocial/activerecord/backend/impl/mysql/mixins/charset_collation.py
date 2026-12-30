@@ -426,7 +426,7 @@ class MySQLCharsetCollationMixin:
         The node's options bag is gone: core made schema qualification the
         one named parameter, so there is no ``collation_options`` to read any
         more (the old read raised ``AttributeError`` from inside the
-        renderer). MySQL's ``COLLATE`` grammar takes a single collation
+        formatter). MySQL's ``COLLATE`` grammar takes a single collation
         identifier -- a schema-qualified request is not a spelling this
         server parses, so it is refused by name here rather than silently
         dropped.

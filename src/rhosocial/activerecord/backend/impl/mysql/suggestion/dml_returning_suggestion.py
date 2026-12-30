@@ -184,7 +184,7 @@ def _follow_up_plan(
     *,
     timing: FollowUpTiming,
 ) -> DMLReturningSuggestion:
-    """Build a single-row follow-up recipe.
+    """Create a single-row follow-up recipe.
 
     The read shares the write's transaction, so it observes the version the
     write produced. A before-write read (the DELETE pre-read) also takes a row

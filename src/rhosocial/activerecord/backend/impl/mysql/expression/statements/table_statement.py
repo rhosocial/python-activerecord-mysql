@@ -63,7 +63,7 @@ class MySQLTableStatement(MySQLBaseTableStatement):
     this statement held a bare string and could only ever name a table in the
     session's current database. The class used to be called
     ``MySQLTableExpression`` even though it was never a ``Table``;
-    naming it after the statement it renders removes the ambiguity.
+    naming it after the statement it formats removes the ambiguity.
     """
 
     def __init__(
@@ -102,7 +102,7 @@ class MySQLTableStatement(MySQLBaseTableStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_table_statement"
 
 
@@ -135,7 +135,7 @@ class MySQLValuesExpression(MySQLBaseTableStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_values_expression"
 
 

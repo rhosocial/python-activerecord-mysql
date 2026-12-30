@@ -3,7 +3,7 @@
 
 The shared formatter places ``USING <type>`` between the table name and the
 column list (PostgreSQL's spelling). MySQL's grammar puts the clause in
-``index_option``, after the key parts, so the same expression would render a
+``index_option``, after the key parts, so the same expression would format a
 statement the server refuses. This mixin owns that one difference; the
 capability switches and every other index statement stay with the core mixin.
 """

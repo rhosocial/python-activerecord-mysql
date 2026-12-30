@@ -37,7 +37,7 @@ and no marker attribute; the reasoning *is* the rule).
 Synonyms are never extra classes. ``INT`` is a spelling of
 :class:`IntegerType`, ``NUMERIC`` of :class:`DecimalType`, and ``INT8`` of
 :class:`BigIntType`; a type that MySQL spells several ways declares the way in
-``spelling`` and the dialect decides which spellings it renders.
+``spelling`` and the dialect decides which spellings it formats.
 """
 
 from __future__ import annotations
@@ -148,7 +148,7 @@ class MySQLSignedType(IntegerType):
 
     MySQL spells "cast this to a signed integer" as a cast to a type named
     SIGNED rather than to INTEGER, and rejects the two as different. Modelling
-    it keeps ``cast`` from rendering something the server will not accept.
+    it keeps ``cast`` from formatting something the server will not accept.
 
     **This is a cast *target*, not an unsigned/signed column type.** MySQL has
     no column type called ``SIGNED``; ``CREATE TABLE t (c SIGNED)`` is a syntax
@@ -162,7 +162,7 @@ class MySQLSignedType(IntegerType):
     # No signedness in identity: ``CAST(x AS SIGNED)`` is a cast
     # *target*, named by the word itself, not a column type with a range.
     # Declared empty so it does not inherit ``unsigned`` from the integer
-    # concept it derives from for rendering purposes.
+    # concept it derives from for formatting purposes.
     PARAMETERS = ()
 
     name = "mysql_signed"
@@ -182,7 +182,7 @@ class MySQLUnsignedType(IntegerType):
     # No signedness in identity: ``CAST(x AS UNSIGNED)`` is a cast
     # *target*, named by the word itself, not a column type with a range.
     # Declared empty so it does not inherit ``unsigned`` from the integer
-    # concept it derives from for rendering purposes.
+    # concept it derives from for formatting purposes.
     PARAMETERS = ()
 
     name = "mysql_unsigned"
@@ -384,7 +384,7 @@ class MySQLBinaryType(BinaryType):
     ``M`` is optional here and **means something when it is omitted**: the
     manual's grammar is ``BINARY[(M)]`` — "An optional length *M* represents the
     column length in bytes. **If omitted, *M* defaults to 1.**" (§13.3.1) — so
-    ``MySQLBinaryType()`` renders ``BINARY`` and the column the server creates is
+    ``MySQLBinaryType()`` formats ``BINARY`` and the column the server creates is
     one byte wide. Verified against every scenario server this backend is tested
     against: ``CREATE TABLE t (c BINARY)`` reports ``binary(1)`` in
     ``information_schema.COLUMNS.COLUMN_TYPE`` on MySQL 5.6.51, 5.7.44, 8.0.46,
@@ -395,7 +395,7 @@ class MySQLBinaryType(BinaryType):
     a real storage width, and any concept whose *own* width is fixed must not
     come through here unparameterised. See :class:`MySQLUUIDType`, which is the
     case that went wrong: a UUID substitution reaching this class with no length
-    rendered a one-byte column that cannot hold a UUID at all. A concept that
+    formatted a one-byte column that cannot hold a UUID at all. A concept that
     knows its own width needs its own class.
     """
 
@@ -422,7 +422,7 @@ class MySQLVarBinaryType(VarBinaryType):
     This is deliberately **asymmetric with** :class:`MySQLBinaryType`, where the
     length genuinely is optional: MySQL's grammar there is ``BINARY[(M)]`` and
     the manual says what the omitted ``M`` means — "If omitted, *M* defaults to
-    1" (§13.3.1). So ``MySQLBinaryType()`` renders ``BINARY`` and really is a
+    1" (§13.3.1). So ``MySQLBinaryType()`` formats ``BINARY`` and really is a
     one-byte column, which is a legal column and a legal answer for a caller
     that asked for one. For ``VARBINARY`` there is no default to fall back on.
     """
@@ -455,7 +455,7 @@ class MySQLUUIDType(UUIDType):
     **Why this is its own class rather than ``MySQLBinaryType`` with a length.**
     ``suggest_data_types()`` names a *class*, and the generic ``UUIDType``
     carries no length for it to hand over. Naming the general byte-string class
-    therefore yields a constructible substitute whose rendered SQL is ``BINARY``
+    therefore yields a constructible substitute whose formatted SQL is ``BINARY``
     — which the manual defines as ``BINARY(1)``: "An optional length *M*
     represents the column length in bytes. **If omitted, *M* defaults to 1.**"
     (§13.3.1). A caller who asked for a UUID column through that mapping would
@@ -500,8 +500,8 @@ class MySQLUUIDType(UUIDType):
       documentation calls the pre-native emulation (``BINARY(16)``).
 
     **What introspection reads back.** ``BINARY(16)`` on the wire is this type
-    (see ``MySQLTypeParser``), so ``render`` → ``parse_type``
-    returns an equal value object. A plain 16-byte column that is not meant as a
+    (see ``MySQLTypeParser``), so formatting it and parsing it back
+    (``parse_type``) returns an equal value object. A plain 16-byte column that is not meant as a
     UUID now introspects as ``mysql_uuid``; that is the same trade the framework
     already makes for ``TINYINT(1)``, which it reads as ``BooleanType``. The
     storage is unchanged either way — only the name the framework gives it.
@@ -522,7 +522,7 @@ class MySQLUUIDType(UUIDType):
     name = "mysql_uuid"
 
     #: A UUID is 128 bits, so it is 16 bytes in binary storage, always. This is
-    #: the one number that decides the rendered SQL, and it is a class constant
+    #: the one number that decides the formatted SQL, and it is a class constant
     #: rather than a constructor argument because there is no UUID of any other
     #: width — it is a property of the concept, not a choice a caller makes.
     BYTE_LENGTH = 16
@@ -540,7 +540,7 @@ class MySQLEnumType(EnumType):
     """MySQL ``ENUM('val', ...)`` with optional CHARACTER SET / COLLATE.
 
     Inherits the core ``EnumType`` (values validation and value-object
-    semantics); the MySQL rendering (including charset/collation
+    semantics); the MySQL formatting (including charset/collation
     extensions) lives in the dialect's ``format_data_type_mysql_enum``.
 
     ``charset`` / ``collation`` are **fields on the type, not types of their
@@ -591,7 +591,7 @@ class MySQLSetType(DataType):
       ``FIND_IN_SET(col, 'a')`` answers membership. ``''`` is the empty set,
       which has no ``ENUM`` equivalent at all.
 
-    Rendering is a different word (``SET(...)`` vs ``ENUM(...)``) and the
+    Formatting is a different word (``SET(...)`` vs ``ENUM(...)``) and the
     operators differ, so inheriting ``EnumType`` would claim a set is an enum.
     SQL:2016 has no ``SET`` type either, so there is no core concept to
     inherit; the values list and the charset/collation fields are what make

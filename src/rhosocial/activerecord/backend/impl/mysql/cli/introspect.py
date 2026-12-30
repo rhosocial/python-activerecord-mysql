@@ -159,7 +159,7 @@ _OPTION_VALUES = {
 def _option_value(args, attribute: str):
     """Read one option, or None when the namespace does not carry it.
 
-    The handler is also driven with hand-built namespaces (the offline CLI
+    The handler is also driven with hand-created namespaces (the offline CLI
     tests), which carry only the flags a case is about; an absent flag is
     "not given" rather than an error.
     """

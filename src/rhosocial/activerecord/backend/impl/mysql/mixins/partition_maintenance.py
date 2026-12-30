@@ -104,9 +104,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     def format_mysql_add_partition_expression(self, expr: "MySQLAddPartitionExpression") -> Tuple[str, tuple]:
         """Format ALTER TABLE ... ADD PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -128,9 +128,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     def format_mysql_drop_partition_expression(self, expr: "MySQLDropPartitionExpression") -> Tuple[str, tuple]:
         """Format ALTER TABLE ... DROP PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -146,9 +146,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     def format_mysql_truncate_partition_expression(self, expr: "MySQLTruncatePartitionExpression") -> Tuple[str, tuple]:
         """Format ALTER TABLE ... TRUNCATE PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -167,9 +167,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     ) -> Tuple[str, tuple]:
         """Format ALTER TABLE ... REORGANIZE PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -201,9 +201,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     ) -> Tuple[str, tuple]:
         """Format ALTER TABLE ... EXCHANGE PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -234,7 +234,7 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
                 )
             validation = " WITHOUT VALIDATION"
         else:
-            # The server's default is WITHOUT VALIDATION; an unset pair renders
+            # The server's default is WITHOUT VALIDATION; an unset pair formats
             # nothing rather than picking a spelling the caller did not ask for.
             validation = ""
         sql = (
@@ -249,9 +249,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     ) -> Tuple[str, tuple]:
         """Format ALTER TABLE ... REMOVE PARTITIONING.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -271,9 +271,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     ) -> Tuple[str, tuple]:
         """Format ALTER TABLE ... COALESCE PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -293,9 +293,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     ) -> Tuple[str, tuple]:
         """Format ALTER TABLE ... ANALYZE PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -318,9 +318,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     ) -> Tuple[str, tuple]:
         """Format ALTER TABLE ... CHECK PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -343,9 +343,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     ) -> Tuple[str, tuple]:
         """Format ALTER TABLE ... OPTIMIZE PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -368,9 +368,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     ) -> Tuple[str, tuple]:
         """Format ALTER TABLE ... REBUILD PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:
@@ -393,9 +393,9 @@ class MySQLPartitionMaintenanceMixin(PartitionMaintenanceMixin):
     ) -> Tuple[str, tuple]:
         """Format ALTER TABLE ... REPAIR PARTITION.
 
-        Each object is checked before it is rendered because a partition
+        Each object is checked before it is formatted because a partition
         statement names its table and only its table: a View or a Sequence in
-        that slot renders through its own formatter and produces a
+        that slot formats through its own formatter and produces a
         well-formed ALTER TABLE against the wrong kind of object.
 
         Raises:

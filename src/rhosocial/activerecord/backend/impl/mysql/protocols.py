@@ -857,7 +857,7 @@ class MySQLTypeSupport(Protocol):
 
     Feature Source: MySQL native (not SQL standard)
 
-    A ``DataType`` declares its concept in a ``name`` and the dialect renders it
+    A ``DataType`` declares its concept in a ``name`` and the dialect formats it
     through ``format_data_type_<name>`` — a naming convention, so the shape of a
     type family is *implied* rather than declared. This protocol is where the
     families MySQL owns say so out loud: for each of its exclusive types there
@@ -918,7 +918,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_tinyint(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``TINYINT`` with its ``UNSIGNED`` / ``ZEROFILL`` attributes."""
+        """Format ``TINYINT`` with its ``UNSIGNED`` / ``ZEROFILL`` attributes."""
         ...
 
     def supports_data_type_mysql_smallint(self) -> bool:
@@ -926,7 +926,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_smallint(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``SMALLINT`` with its ``UNSIGNED`` / ``ZEROFILL`` attributes."""
+        """Format ``SMALLINT`` with its ``UNSIGNED`` / ``ZEROFILL`` attributes."""
         ...
 
     def supports_data_type_mysql_mediumint(self) -> bool:
@@ -934,7 +934,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_mediumint(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``MEDIUMINT`` with its ``UNSIGNED`` / ``ZEROFILL`` attributes."""
+        """Format ``MEDIUMINT`` with its ``UNSIGNED`` / ``ZEROFILL`` attributes."""
         ...
 
     def supports_data_type_mysql_int(self) -> bool:
@@ -942,7 +942,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_int(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``INT`` with its ``UNSIGNED`` / ``ZEROFILL`` attributes."""
+        """Format ``INT`` with its ``UNSIGNED`` / ``ZEROFILL`` attributes."""
         ...
 
     def supports_data_type_mysql_bigint(self) -> bool:
@@ -950,7 +950,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_bigint(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``BIGINT`` with its ``UNSIGNED`` / ``ZEROFILL`` attributes."""
+        """Format ``BIGINT`` with its ``UNSIGNED`` / ``ZEROFILL`` attributes."""
         ...
 
     # --- integer cast targets (SIGNED / UNSIGNED) ---
@@ -960,7 +960,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_signed(self, expr: Any) -> Tuple[str, tuple]:
-        """Render the ``SIGNED`` cast target."""
+        """Format the ``SIGNED`` cast target."""
         ...
 
     def supports_data_type_mysql_unsigned(self) -> bool:
@@ -968,7 +968,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_unsigned(self, expr: Any) -> Tuple[str, tuple]:
-        """Render the ``UNSIGNED`` cast target."""
+        """Format the ``UNSIGNED`` cast target."""
         ...
 
     # --- BLOB size variants ---
@@ -978,7 +978,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_tinyblob(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``TINYBLOB`` (max 255 bytes)."""
+        """Format ``TINYBLOB`` (max 255 bytes)."""
         ...
 
     def supports_data_type_mysql_blob(self) -> bool:
@@ -986,7 +986,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_blob(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``BLOB`` (max 65,535 bytes)."""
+        """Format ``BLOB`` (max 65,535 bytes)."""
         ...
 
     def supports_data_type_mysql_mediumblob(self) -> bool:
@@ -994,7 +994,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_mediumblob(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``MEDIUMBLOB`` (max 16,777,215 bytes)."""
+        """Format ``MEDIUMBLOB`` (max 16,777,215 bytes)."""
         ...
 
     def supports_data_type_mysql_longblob(self) -> bool:
@@ -1002,7 +1002,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_longblob(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``LONGBLOB`` (max 4,294,967,295 bytes)."""
+        """Format ``LONGBLOB`` (max 4,294,967,295 bytes)."""
         ...
 
     # --- TEXT size variants ---
@@ -1012,7 +1012,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_tinytext(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``TINYTEXT`` (max 255 bytes)."""
+        """Format ``TINYTEXT`` (max 255 bytes)."""
         ...
 
     def supports_data_type_mysql_text(self) -> bool:
@@ -1020,7 +1020,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_text(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``TEXT`` (max 65,535 bytes)."""
+        """Format ``TEXT`` (max 65,535 bytes)."""
         ...
 
     def supports_data_type_mysql_mediumtext(self) -> bool:
@@ -1028,7 +1028,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_mediumtext(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``MEDIUMTEXT`` (max 16,777,215 bytes)."""
+        """Format ``MEDIUMTEXT`` (max 16,777,215 bytes)."""
         ...
 
     def supports_data_type_mysql_longtext(self) -> bool:
@@ -1036,7 +1036,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_longtext(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``LONGTEXT`` (max 4,294,967,295 bytes)."""
+        """Format ``LONGTEXT`` (max 4,294,967,295 bytes)."""
         ...
 
     # --- remaining MySQL-only types ---
@@ -1046,7 +1046,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_bit(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``BIT`` / ``BIT(n)`` — a bit string, not a boolean."""
+        """Format ``BIT`` / ``BIT(n)`` — a bit string, not a boolean."""
         ...
 
     def supports_data_type_mysql_year(self) -> bool:
@@ -1054,7 +1054,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_year(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``YEAR`` / ``YEAR(n)``."""
+        """Format ``YEAR`` / ``YEAR(n)``."""
         ...
 
     def supports_data_type_mysql_binary(self) -> bool:
@@ -1062,7 +1062,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_binary(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``BINARY`` / ``BINARY(n)``.
+        """Format ``BINARY`` / ``BINARY(n)``.
 
         The lengthless ``BINARY`` is a real column and really is one byte
         wide: MySQL's manual defines the omitted *M* as 1. A concept whose own
@@ -1075,7 +1075,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_varbinary(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``VARBINARY(n)``.
+        """Format ``VARBINARY(n)``.
 
         Always with the length: ``VARBINARY``'s grammar is ``VARBINARY(M)`` with
         *M* mandatory, so the lengthless form is a syntax error.
@@ -1087,7 +1087,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_uuid(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``BINARY(16)`` — MySQL's storage for a UUID.
+        """Format ``BINARY(16)`` — MySQL's storage for a UUID.
 
         MySQL has no UUID type; a UUID is 128 bits and is kept as those 16 raw
         bytes in a fixed-length column.
@@ -1099,7 +1099,7 @@ class MySQLTypeSupport(Protocol):
         ...
 
     def format_data_type_mysql_enum(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``ENUM(...)`` with its optional ``CHARACTER SET`` /
+        """Format ``ENUM(...)`` with its optional ``CHARACTER SET`` /
         ``COLLATE``."""
         ...
 
@@ -1137,15 +1137,15 @@ class MySQLJSONFunctionSupport(JSONSupport, Protocol):
         ...
 
     def format_json_function_expression(self, expr) -> Tuple[str, tuple]:
-        """Render a JSON path with JSON_EXTRACT / JSON_UNQUOTE."""
+        """Format a JSON path with JSON_EXTRACT / JSON_UNQUOTE."""
         ...
 
     def format_json_arrow_expression(self, expr) -> Tuple[str, tuple]:
-        """Render a JSON path with the -> and ->> operators."""
+        """Format a JSON path with the -> and ->> operators."""
         ...
 
     def format_mysql_json_table_expression(self, expr: "MySQLJSONTableExpression") -> Tuple[str, tuple]:
-        """Render a JSON_TABLE query."""
+        """Format a JSON_TABLE query."""
         ...
 
     def supports_json_merge_patch(self) -> bool:
@@ -1794,7 +1794,7 @@ class MySQLIndexHintSupport(Protocol):
 
     No version requirement exists to check: both servers document the form
     unconditionally, so there is deliberately no ``supports_index_hint()``
-    switch. Whether a dialect can render it is answered by whether it has the
+    switch. Whether a dialect can format it is answered by whether it has the
     formatter, which the dispatch already reports as ``UnsupportedFeatureError``
     when it is absent.
 

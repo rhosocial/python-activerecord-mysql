@@ -133,7 +133,7 @@ class MySQLSubpartitionClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_subpartition_clause"
 
 
@@ -149,7 +149,7 @@ class MySQLPartitionMaxValue(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_partition_max_value"
 
 
@@ -180,7 +180,7 @@ class MySQLPartitionValue(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_partition_value"
 
 
@@ -237,7 +237,7 @@ class MySQLPartitionByRange(MySQLPartitionClause):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_partition_by_range"
 
 
@@ -266,7 +266,7 @@ class MySQLPartitionByRangeColumns(MySQLPartitionClause):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_partition_by_range_columns"
 
 
@@ -295,7 +295,7 @@ class MySQLPartitionByList(MySQLPartitionClause):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_partition_by_list"
 
 
@@ -324,7 +324,7 @@ class MySQLPartitionByListColumns(MySQLPartitionClause):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_partition_by_list_columns"
 
 
@@ -346,7 +346,7 @@ class MySQLPartitionByHash(MySQLPartitionClause):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_partition_by_hash"
 
 
@@ -384,7 +384,7 @@ class MySQLPartitionByKey(MySQLPartitionClause):
         MySQL's ``PARTITION BY KEY()`` tells the server to use every primary
         key column, so core's ``PartitionClause`` rule (at least one key) does
         not apply to this subclass. Core's constructor no longer refuses an
-        empty key list; the render-time hook must not reintroduce that refusal.
+        empty key list; the format-time hook must not reintroduce that refusal.
         Only a malformed strategy word or a non-expression key is rejected.
         """
         if not isinstance(self.method, str) or not self.method.strip():
@@ -401,7 +401,7 @@ class MySQLPartitionByKey(MySQLPartitionClause):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_partition_by_key"
 
 
@@ -461,7 +461,7 @@ class MySQLAddPartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_add_partition_expression"
 
 
@@ -475,7 +475,7 @@ class MySQLDropPartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_drop_partition_expression"
 
 
@@ -489,7 +489,7 @@ class MySQLTruncatePartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_truncate_partition_expression"
 
 
@@ -515,7 +515,7 @@ class MySQLReorganizePartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_reorganize_partition_expression"
 
 
@@ -559,7 +559,7 @@ class MySQLExchangePartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_exchange_partition_expression"
 
 
@@ -572,7 +572,7 @@ class MySQLRemovePartitioningExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_remove_partitioning_expression"
 
 
@@ -588,7 +588,7 @@ class MySQLCoalescePartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_coalesce_partition_expression"
 
 
@@ -602,7 +602,7 @@ class MySQLAnalyzePartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_analyze_partition_expression"
 
 
@@ -616,7 +616,7 @@ class MySQLCheckPartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_check_partition_expression"
 
 
@@ -630,7 +630,7 @@ class MySQLOptimizePartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_optimize_partition_expression"
 
 
@@ -644,7 +644,7 @@ class MySQLRebuildPartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_rebuild_partition_expression"
 
 
@@ -658,7 +658,7 @@ class MySQLRepairPartitionExpression(MySQLPartitionTableExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_repair_partition_expression"
 
 
@@ -673,7 +673,7 @@ class MySQLGetPartitionsExpression(BaseExpression):
     ``table_name`` stays a plain string here, and is matched against the
     ``TABLE_NAME`` *column* rather than used to name a relation: this is a
     catalogue lookup, not a statement acting on a table, so there is no
-    object to build and no qualifier to lose.
+    object to create and no qualifier to lose.
 
     Raises:
         ValueError: if table_name is empty.
@@ -687,7 +687,7 @@ class MySQLGetPartitionsExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_get_partitions_expression"
 
 

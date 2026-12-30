@@ -67,7 +67,7 @@ class MySQLDateTimeMixin:
         ``start``. Dividing by one million turns that count into seconds, and
         MySQL's ``/`` is not integer division, so the sub-second part survives.
 
-        The rendering writes ``start`` first, so its parameters are collected
+        The formatting writes ``start`` first, so its parameters are collected
         first as well -- bind order follows the SQL, not the constructor's
         argument order.
         """

@@ -3,12 +3,12 @@
 
 These are the statements a MySQL backend runs to learn about *itself* rather
 than about a user's schema: the server version, whether the connection still
-answers, and the session's own account. They are built here, once, because both
+answers, and the session's own account. They are created here, once, because both
 the backend and the status introspector ask them -- and because a caller that
 writes ``"SELECT VERSION()"`` as text has bypassed the expression layer, leaving
 the command as a string the framework cannot inspect.
 
-Each builder returns a node; the caller renders it with ``to_sql()``. Nothing
+Each creator returns a node; the caller formats it with ``to_sql()``. Nothing
 here executes anything.
 """
 

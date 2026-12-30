@@ -34,7 +34,7 @@ class MySQLDDLColumnMixin:
         It does not: MySQL spells a type change as ``MODIFY COLUMN`` with the
         complete column definition. The intent "a type can be changed" is
         answered True by ``supports_modify_column``; this probe names the
-        standard spelling the shared ``AlterColumnAction`` node renders, so it
+        standard spelling the shared ``AlterColumnAction`` node formats, so it
         answers False here and the formatter refuses instead of emitting
         grammar MySQL rejects.
         """
@@ -49,7 +49,7 @@ class MySQLDDLColumnMixin:
 
         RENAME COLUMN entered MySQL in 8.0.0. A 5.7 server renames a column by
         restating the whole definition under the new name with ``CHANGE
-        COLUMN``, which this backend renders through ``ChangeColumnAction``.
+        COLUMN``, which this backend formats through ``ChangeColumnAction``.
 
         Gated rather than answered True, because the unconditional default
         would have a 5.7 server receive a statement its grammar does not have.
@@ -59,14 +59,14 @@ class MySQLDDLColumnMixin:
     def format_column(self, expr: "Column") -> Tuple[str, Tuple]:
         """Format column reference for MySQL.
 
-        A column reference carries at most a table, and this renders
+        A column reference carries at most a table, and this formats
         ``table.column``. A column cannot be qualified any further: MySQL has
         no inner schema for ``db.schema.column`` to mean, and a caller who
         supplies one is told so rather than having it dropped -- a qualifier
         that vanishes without a word produces a statement against a different
         column than the caller named. For a column addressed through a relation
         that *does* carry a database, hand the relation object to the dialect
-        and let the column follow its rendered name.
+        and let the column follow its formatted name.
         """
         if expr.table:
             table = self.format_identifier(expr.table, expr.table_need_quote)
@@ -106,7 +106,7 @@ class MySQLDDLColumnMixin:
         contract.
 
         ``FIRST`` and ``AFTER`` answer the same question -- where the column
-        goes -- so an instance carrying both is refused rather than rendered
+        goes -- so an instance carrying both is refused rather than formatted
         into a statement whose second clause would silently win.
         """
         if expr.if_not_exists is True:
@@ -144,7 +144,7 @@ class MySQLDDLColumnMixin:
         is refused by the resolver as ``DROP CONSTRAINT by kind`` (the probe
         stays ``False``); an unequal or unnamed declaration accompanying a name
         is refused as an ambiguous ``DROP CONSTRAINT address``.  A declaration
-        carrying the same name merely confirms it and renders by that name.  The
+        carrying the same name merely confirms it and formats by that name.  The
         one kind MySQL drops without a symbol -- a PRIMARY KEY -- is spelled
         ``DROP PRIMARY KEY`` and is not this action's business.
         """
@@ -167,7 +167,7 @@ class MySQLDDLColumnMixin:
         """Format a REFERENCES clause for MySQL.
 
         MySQL has no DEFERRABLE / INITIALLY ... constraint attributes, so those
-        spellings are refused by name rather than rendered into SQL the server
+        spellings are refused by name rather than formatted into SQL the server
         rejects (and rather than silently dropped, which would make them
         indistinguishable from "unspecified").
         """

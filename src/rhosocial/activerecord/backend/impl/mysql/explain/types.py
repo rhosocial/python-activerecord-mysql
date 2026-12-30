@@ -98,7 +98,7 @@ class MySQLExplainResult(BaseExplainResult):
         sql: str,
         duration: float,
     ) -> "MySQLExplainResult":
-        """Build the typed result from what ``fetch_all()`` returned.
+        """Create the typed result from what ``fetch_all()`` returned.
 
         Detection uses the row shape, never the SQL alone:
 

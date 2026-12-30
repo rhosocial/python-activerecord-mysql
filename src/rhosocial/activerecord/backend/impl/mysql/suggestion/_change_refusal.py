@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/mysql/suggestion/_change_refusal.py
-"""Build an explained change-point answer.
+"""Create an explained change-point answer.
 
 The four migration decision points keep their own judgement and operation
 chains. These helpers only attach the shared answer vocabulary: ``status`` /

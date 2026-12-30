@@ -103,7 +103,7 @@ class MySQLCreateJsonDualityViewStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_create_json_duality_view_statement"
 
 
@@ -126,7 +126,7 @@ class MySQLDropJsonDualityViewStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_drop_json_duality_view_statement"
 
 
@@ -154,7 +154,7 @@ class MySQLDualityObjectSelectExpression(AliasableMixin, ComparisonMixin, SQLVal
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_duality_object_select_expression"
 
 
@@ -182,7 +182,7 @@ class MySQLDualityObjectBodyExpression(AliasableMixin, ComparisonMixin, SQLValue
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_duality_object_body_expression"
 
 
@@ -210,7 +210,7 @@ class MySQLNestedDualityExpression(AliasableMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_nested_duality_expression"
 
 

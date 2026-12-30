@@ -8,7 +8,7 @@ MySQL adds table-level options that have no generic equivalent:
 * ``COLLATE=<name>`` — table collation.
 
 These live on ``MySQLCreateTableOptions`` (deriving the generic
-``CreateTableOptions``) and are rendered by the MySQL
+``CreateTableOptions``) and are formatted by the MySQL
 ``format_create_table_statement`` override. MySQL does **not** share them with
 any other backend.
 """
@@ -78,7 +78,7 @@ class MySQLCreateTableOptions(CreateTableOptions):
         so a caller who supplies nothing gets the server's own table defaults.
 
         The values go through the same validators as explicit arguments, so a
-        recommendation the dialect would refuse fails here instead of rendering
+        recommendation the dialect would refuse fails here instead of formatting
         SQL the server rejects. Every MySQL dialect implements the two
         suggestion protocols this reads.
         """

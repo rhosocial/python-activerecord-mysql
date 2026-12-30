@@ -42,7 +42,7 @@ class MySQLDMLOperationMixin:
 
         Raises:
             TypeError: ``expr.table`` is not a Table. LOAD DATA writes rows, so a
-                wrong kind there would render a statement loading into whatever
+                wrong kind there would be formatted as a statement loading into whatever
                 object's name was supplied.
         """
         require_kind(expr.table, Table, "MySQLLoadDataStatement.table")
@@ -76,7 +76,7 @@ class MySQLDMLOperationMixin:
         return " ".join(parts), tuple(all_params)
 
     def format_load_data_options(self, expr: "MySQLLoadDataOptions") -> Tuple[str, tuple]:
-        """Render the LOAD DATA clauses that follow ``INTO TABLE``.
+        """Format the LOAD DATA clauses that follow ``INTO TABLE``.
 
         The options node is a kind in its own right, so it carries its own
         dispatch entry; the statement formatter composes its result with the
@@ -136,7 +136,7 @@ class MySQLDMLOperationMixin:
         Every part of the clause is validated before any spelling: this dialect
         cannot name a conflict target, has no DO NOTHING form, and has no WHERE
         on the update branch. The former ``id = id`` fallback is gone: a clause
-        with no assignment is refused rather than silently rendered as a
+        with no assignment is refused rather than silently formatted as a
         no-op UPDATE.
         """
         self.validate_upsert_gate(expr)

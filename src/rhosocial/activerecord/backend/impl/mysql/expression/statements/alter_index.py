@@ -19,8 +19,8 @@ class MySQLRenameIndexAction(AlterTableAction):
     """``ALTER TABLE ... RENAME INDEX old_name TO new_name`` (MySQL 5.7+).
 
     This is MySQL-specific: core has no generic rename-index alter action.
-    The action renders only the action fragment; the enclosing
-    ``ALTER TABLE <table>`` is rendered by the alter-table statement.
+    The action formats only the action fragment; the enclosing
+    ``ALTER TABLE <table>`` is formatted by the alter-table statement.
     """
 
     action_type = AlterTableActionType.RENAME_INDEX
@@ -37,5 +37,5 @@ class MySQLRenameIndexAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this action."""
+        """The dialect method that formats this action."""
         return "format_mysql_rename_index_action"

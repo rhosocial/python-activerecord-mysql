@@ -511,7 +511,7 @@ class MySQLPartitionMixin:
             UnsupportedFeatureError: if subpartitioning is not supported.
             TypeError: if strategy is not a supported subpartition strategy.
         """
-        # All declared keys are rendered as one column list: MySQL spells
+        # All declared keys are formatted as one column list: MySQL spells
         # ``SUBPARTITION BY HASH (a, b)`` exactly like ``PARTITION BY KEY (a, b)``.
         if not self.supports_subpartitioning():
             raise UnsupportedFeatureError(self.name, "subpartitioning")

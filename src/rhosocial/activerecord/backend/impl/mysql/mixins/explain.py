@@ -96,7 +96,7 @@ class MySQLExplainMixin:
         return False
 
     def format_explain_statement(self, expr: "ExplainStatement") -> tuple:
-        """Build the MySQL EXPLAIN SQL string and return (sql, params)."""
+        """Format the MySQL EXPLAIN SQL string and return (sql, params)."""
         from rhosocial.activerecord.backend.expression.statements import ExplainType
 
         statement_sql, statement_params = expr.statement.to_sql()
@@ -124,7 +124,7 @@ class MySQLExplainMixin:
                     # reaches here with JSON because that is this dialect's
                     # recommended default, not because the caller demanded
                     # JSON, so the ANALYZE request wins and no FORMAT clause
-                    # is rendered.
+                    # is formatted.
                     pass
                 elif fmt_name.upper() == "TEXT":
                     # TEXT is the default output, not a format name MySQL
@@ -146,7 +146,7 @@ class MySQLExplainMixin:
 
             # PostgreSQL option words MySQL's grammar does not parse. The
             # caller asked for behaviour this server cannot express, so the
-            # request is refused by name rather than rendered without it.
+            # request is refused by name rather than formatted without it.
             if not options.costs:
                 raise UnsupportedFeatureError(self.name, "EXPLAIN COSTS OFF")
             if options.verbose:

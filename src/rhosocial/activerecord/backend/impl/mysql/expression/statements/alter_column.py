@@ -8,7 +8,7 @@ equivalent:
 * ``AFTER <column>`` -- place the new column immediately after ``column``.
 
 Both live on ``MySQLAddColumn`` (deriving the generic ``AddColumnAction``)
-and are rendered by its own entry, ``format_mysql_add_column``. MySQL
+and are formatted by its own entry, ``format_mysql_add_column``. MySQL
 does **not** share them with any other backend. The two clauses are
 alternatives, not a combination; the formatter refuses an instance that
 carries both.
@@ -39,7 +39,7 @@ class MySQLAddColumn(AddColumnAction):
 
     Adds MySQL's ``first`` and ``after`` positional clauses. They name the
     same decision -- where the new column goes -- and requesting both is
-    refused when the action is rendered.
+    refused when the action is formatted.
     """
 
     def __init__(
@@ -57,5 +57,5 @@ class MySQLAddColumn(AddColumnAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_add_column"

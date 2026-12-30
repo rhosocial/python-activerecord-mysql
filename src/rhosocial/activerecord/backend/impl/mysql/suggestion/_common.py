@@ -141,7 +141,7 @@ def _word(strategy: Any) -> str:
 
 
 def _valued(request, suggestion_class, operations, honoured=()):
-    """Build one operation's satisfied, valued answer."""
+    """Create one operation's satisfied, valued answer."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.VALUED,
@@ -151,7 +151,7 @@ def _valued(request, suggestion_class, operations, honoured=()):
 
 
 def _no_action(request, suggestion_class, honoured=(), reasons=None):
-    """Build a satisfied answer for which no statement is necessary."""
+    """Create a satisfied answer for which no statement is necessary."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.ABSENT,
@@ -160,7 +160,7 @@ def _no_action(request, suggestion_class, honoured=(), reasons=None):
 
 
 def _refused(request, suggestion_class, alternatives=None, honoured=(), reasons=None):
-    """Build an absent refusal whose alternatives are partition operations.
+    """Create an absent refusal whose alternatives are partition operations.
 
     Omitting ``alternatives`` means "ask for this operation again with the
     missing or corrected input". Callers use an explicit tuple when MySQL offers

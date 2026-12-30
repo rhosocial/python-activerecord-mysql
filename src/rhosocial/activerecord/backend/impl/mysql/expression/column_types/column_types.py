@@ -9,7 +9,7 @@ to it on this backend.
 The operations are thin façades over the function factories in
 ``functions/spatial.py``. Each one is gated on ``supports_geometry_type()``: a
 server without spatial types fails loudly by capability name instead of
-rendering SQL the server would refuse.
+formatting SQL the server would refuse.
 """
 
 from typing import TYPE_CHECKING

@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     )
 
     #: What the two formatters below accept. Core used to have one class for
-    #: both JSON access operators; it now has one per operator, and MySQL renders
+    #: both JSON access operators; it now has one per operator, and MySQL formats
     #: ``->`` and ``->>`` from these same two methods, so the parameter is a
     #: union rather than either class alone.
     #:
@@ -253,7 +253,7 @@ class MySQLJSONFunctionMixin:
 
         Takes either JSON path node -- :class:`JSONDocumentValue` for
         ``->``, :class:`JSONTextValue` for ``->>`` -- and tells them apart
-        by ``expr.operation``, not by class, so which one the caller built does
+        by ``expr.operation``, not by class, so which one the caller created does
         not change the SQL. Any other operation is emitted as an infix
         comparison with the path bound; see :class:`JSONPathNode` for why that
         branch has no class of its own.
@@ -316,7 +316,7 @@ class MySQLJSONFunctionMixin:
         The entry the MySQL node names. It is not an override of core's
         ``format_json_table_expression``: core's ``JSONTableExpression``
         carries a different shape, and one entry reading the other raised
-        ``AttributeError`` for half of the pair. Core's entry renders core's
+        ``AttributeError`` for half of the pair. Core's entry formats core's
         node again.
         """
         from rhosocial.activerecord.backend.expression.bases import ToSQLProtocol

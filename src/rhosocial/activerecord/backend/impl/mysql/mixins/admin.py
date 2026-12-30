@@ -79,7 +79,7 @@ class MySQLAdminCommandMixin:
         return ", ".join(entries)
 
     def _format_admin_table(self, table) -> str:
-        """Render one administrative statement's table through its own formatter.
+        """Format one administrative statement's table through its own formatter.
 
         ``HANDLER``, ``CACHE INDEX`` and ``LOAD INDEX INTO CACHE`` all name a
         table; the object carries its own database, so a qualified name needs no
@@ -88,8 +88,8 @@ class MySQLAdminCommandMixin:
         Raises:
             TypeError: *table* is not a Table. The check is here rather than in
                 each of the five statements that call this helper because they
-                all reach it through the same line, and a wrong kind would render
-                through whichever object's own formatter it happened to be.
+                all reach it through the same line, and a wrong kind would be
+                formatted by whichever object's own formatter it happened to be.
         """
         require_kind(table, Table, "administrative statement table")
         return table.to_sql()[0]

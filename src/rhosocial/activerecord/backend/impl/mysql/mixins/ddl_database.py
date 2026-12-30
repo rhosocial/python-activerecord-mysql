@@ -80,7 +80,7 @@ class MySQLDatabaseMixin:
         Raises:
             TypeError: ``expr.database`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Database`.
-                Another object kind would have had its own name rendered as the
+                Another object kind would have had its own name formatted as the
                 database's -- ``CREATE DATABASE `users``` is a well-formed
                 statement addressing something else.
         """

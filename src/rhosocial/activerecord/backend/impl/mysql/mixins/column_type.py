@@ -105,7 +105,7 @@ MYSQL_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
     # --- booleans ------------------------------------------------------
     # `BOOL` is an alias for `TINYINT(1)`, not an independent type, but the
     # column class is unaffected: `is_true` / `is_false` / `&` / `|` / `~`
-    # and comparison are BooleanColumn's, and core renders the literals as
+    # and comparison are BooleanColumn's, and core formats the literals as
     # TRUE / FALSE. Measured on 5.6.51 and 8.0.46 with 21 probes
     # (`suggested-mappings.md` §7): the boolean family works on every MySQL
     # version with no version difference.
@@ -163,15 +163,15 @@ MYSQL_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
     # (`JSON_UNQUOTE(JSON_EXTRACT(...))` / `->>`), key existence
     # (`JSON_CONTAINS_PATH`), array length (`JSON_LENGTH(col,'$.arr')`),
     # validity (`JSON_VALID`), containment (`JSON_CONTAINS`) and array
-    # building (`JSON_ARRAY_APPEND`, `JSON_OBJECT`).
+    # construction (`JSON_ARRAY_APPEND`, `JSON_OBJECT`).
     #
     # **Below 5.7 this entry is `None`** -- see
     # `suggested_column_types`, which is the one version-dependent cell.
     #
-    # Two measured traps belong to the rendering / value phase and are
+    # Two measured traps belong to the formatting / value phase and are
     # recorded here so they are not lost (Phase 2b): a directly bound
     # parameter compared with `=` returns **zero rows silently** on MySQL,
-    # so equality must render `CAST(? AS JSON)`; and on 5.7 a whole-column
+    # so equality must format `CAST(? AS JSON)`; and on 5.7 a whole-column
     # *text* equality returns zero rows on rows that do match, because the
     # JSON column normalises whitespace and key order -- semantic equality
     # is `JSON_CONTAINS(x, all) AND JSON_LENGTH(x) = n`
@@ -194,7 +194,7 @@ MYSQL_COLUMN_TYPES: Dict[Any, Optional[Type[ColumnBase]]] = {
     set: JSONColumn,
     frozenset: JSONColumn,
     # Native `ENUM(...)`, so the value semantics are text: comparison, `IN`
-    # and `ORDER BY` render, and the driver hands back a `str`. Two
+    # and `ORDER BY` format, and the driver hands back a `str`. Two
     # measured facts a caller must not assume away, both from the value
     # layer rather than this table: `ORDER BY` on a native enum is
     # **declaration order**, not lexicographic, and on a **non-strict 5.6**

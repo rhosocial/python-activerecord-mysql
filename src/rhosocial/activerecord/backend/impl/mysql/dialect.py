@@ -300,8 +300,8 @@ class MySQLDialect(
     # not standing it next to MySQLTypeSupportMixin further down, where a
     # mistake would reorder the DDL formatters too. (The class attribute is
     # the version-independent answer; the one version-gated refusal lives in
-    # MySQLColumnTypeMixin.suggested_column_types, so a dialect built at one
-    # version cannot leak its answer into one built at another.)
+    # MySQLColumnTypeMixin.suggested_column_types, so a dialect created at one
+    # version cannot leak its answer into one created at another.)
     MySQLColumnTypeMixin,
     # The two auto-increment mechanisms are separate mixins, and their order
     # here is load-bearing. MySQLGeneratedColumnMixin declares the
@@ -357,19 +357,19 @@ class MySQLDialect(
     # oversight: MySQL has no sequence object. It numbers rows with AUTO_INCREMENT
     # columns, so CREATE / DROP / ALTER SEQUENCE is not a statement the server
     # parses -- and the core formatters never consult supports_sequence(), so
-    # inheriting them would render well-formed SQL MySQL would refuse rather
+    # inheriting them would format well-formed SQL MySQL would refuse rather
     # than refuse it here. Leaving the mixin out makes the absence structural:
     # the dispatch finds no formatter and raises UnsupportedFeatureError naming
     # the dialect and the statement. SequenceObjectMixin above is kept, and is a
     # separate job: it names the object, so a Sequence is still accepted as an
-    # identifier and Sequence(dialect, "s").to_sql() keeps rendering.
+    # identifier and Sequence(dialect, "s").to_sql() keeps formatting.
     MySQLPartitionMixin,
     MySQLPartitionMaintenanceMixin,
     MySQLPartitionSelectionMixin,
     PartitionMixin,
     SubpartitionMaintenanceMixin,
     MySQLTransactionMixin,
-    # MySQLAlterTableModifierMixin comes before core's TableMixin: it renders
+    # MySQLAlterTableModifierMixin comes before core's TableMixin: it formats
     # MySQL's own ALTER TABLE node and delegates the unmodified case to that
     # mixin's format_alter_table_statement through super().
     MySQLAlterTableModifierMixin,
@@ -675,7 +675,7 @@ class MySQLDialect(
 
         The flags are this backend's own derived-node contract, so they are
         read off ``MySQLInsertExpression`` by type; a plain core
-        ``InsertStatement`` spells neither and renders a plain ``INSERT``.
+        ``InsertStatement`` spells neither and formats a plain ``INSERT``.
         Their mutual-exclusion rules are enforced by the derived node's
         constructor, not here.
 
@@ -687,9 +687,9 @@ class MySQLDialect(
 
         Raises:
             TypeError: If ``expr.into`` is not a Table. Checked here rather than
-                in the constructor because the dialect is known at render time
+                in the constructor because the dialect is known at format time
                 and not necessarily at construction time, and a View or a
-                Sequence in the INTO slot renders through its own formatter --
+                Sequence in the INTO slot formats through its own formatter --
                 a well-formed INSERT writing to something the caller never
                 named.
         """
@@ -716,7 +716,7 @@ class MySQLDialect(
             table_sql = f"{table_sql} {partition_sql}"
             all_params.extend(partition_params)
 
-        # Build INSERT or REPLACE clause
+        # Format INSERT or REPLACE clause
         if is_replace:
             parts = ["REPLACE INTO"]
         else:

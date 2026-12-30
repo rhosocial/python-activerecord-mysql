@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/mysql/suggestion/partition_build_suggestion.py
-"""MySQL's ``build`` partition suggestion."""
+"""MySQL's answer to the ``partition_build`` suggestion."""
 
 from __future__ import annotations
 

@@ -38,7 +38,7 @@ class MySQLFindInSetExpression(AliasableMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_find_in_set_expression"
 
 
@@ -67,7 +67,7 @@ class MySQLSetContainsExpression(AliasableMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_set_contains_expression"
 
 

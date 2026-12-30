@@ -33,7 +33,7 @@ class MySQLAlterTableOptionsStatement(BaseExpression):
         dialect: The MySQL dialect, or ``None`` for a later binding.
         table: Target table name.
         engine: Storage engine, e.g. ``"InnoDB"``.
-        charset: Character set, rendered as ``DEFAULT CHARSET=...``.
+        charset: Character set, formatted as ``DEFAULT CHARSET=...``.
         collate: Collation name.
         row_format: Row format word, e.g. ``"DYNAMIC"``.
         comment: Table comment text; empty string removes it.
@@ -66,7 +66,7 @@ class MySQLAlterTableOptionsStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this statement."""
+        """The dialect method that formats this statement."""
         return "format_mysql_alter_table_options_statement"
 
 
@@ -102,5 +102,5 @@ class MySQLAlterTableConvertToCharsetStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this statement."""
+        """The dialect method that formats this statement."""
         return "format_mysql_alter_table_convert_to_charset_statement"

@@ -135,7 +135,7 @@ class MySQLAnalyzeTableStatement(MySQLTableMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_analyze_table_statement"
 
 
@@ -160,7 +160,7 @@ class MySQLCheckTableStatement(MySQLTableMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_check_table_statement"
 
 
@@ -188,7 +188,7 @@ class MySQLChecksumTableStatement(MySQLTableMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_checksum_table_statement"
 
 
@@ -200,7 +200,7 @@ class MySQLOptimizeTableStatement(MySQLTableMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_optimize_table_statement"
 
 
@@ -226,7 +226,7 @@ class MySQLRepairTableStatement(MySQLTableMaintenanceExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_repair_table_statement"
 
 

@@ -10,7 +10,7 @@ Expression classes inherit from BaseExpression and implement to_sql(),
 following the expression-dialect pattern used throughout the codebase.
 
 Key design:
-- **Every parameter is a constructor parameter.** There is no fluent builder:
+- **Every parameter is a constructor parameter.** There is no fluent creator:
   an instance is complete the moment ``get_params()`` reads it back, so the
   artifact is the constructor call and nothing else. The ``with_like`` /
   ``with_session`` / ``with_global_status`` setters that used to fill these
@@ -42,7 +42,7 @@ class MySQLShowExpression(BaseExpression):
 
     All MySQL SHOW expressions inherit from this class. Parameters are
     declared by each ``__init__`` -- that signature is the wire contract, so a
-    parameter is always passed where the node is built rather than filled in
+    parameter is always passed where the node is created rather than filled in
     afterwards.
     """
 
@@ -69,7 +69,7 @@ class MySQLShowCreateTableStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_create_table_statement"
 
 
@@ -88,7 +88,7 @@ class MySQLShowCreateViewStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_create_view_statement"
 
 
@@ -111,7 +111,7 @@ class MySQLShowColumnsStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_columns_statement"
 
 
@@ -130,7 +130,7 @@ class MySQLShowIndexStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_index_statement"
 
 
@@ -151,7 +151,7 @@ class MySQLShowTablesStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_tables_statement"
 
 
@@ -169,7 +169,7 @@ class MySQLShowDatabasesStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_databases_statement"
 
 
@@ -188,7 +188,7 @@ class MySQLShowTableStatusStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_table_status_statement"
 
 
@@ -207,7 +207,7 @@ class MySQLShowTriggersStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_triggers_statement"
 
 
@@ -226,7 +226,7 @@ class MySQLShowCreateTriggerStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_create_trigger_statement"
 
 
@@ -246,7 +246,7 @@ class MySQLShowVariablesStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_variables_statement"
 
 
@@ -266,7 +266,7 @@ class MySQLShowStatusStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_status_statement"
 
 
@@ -284,7 +284,7 @@ class MySQLShowProcessListStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_process_list_statement"
 
 
@@ -302,7 +302,7 @@ class MySQLShowWarningsStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_warnings_statement"
 
 
@@ -320,7 +320,7 @@ class MySQLShowErrorsStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_errors_statement"
 
 
@@ -329,7 +329,7 @@ class MySQLShowEnginesStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_engines_statement"
 
 
@@ -347,7 +347,7 @@ class MySQLShowCharsetStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_charset_statement"
 
 
@@ -365,7 +365,7 @@ class MySQLShowCollationStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_collation_statement"
 
 
@@ -385,7 +385,7 @@ class MySQLShowGrantsStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_grants_statement"
 
 
@@ -394,7 +394,7 @@ class MySQLShowPluginsStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_plugins_statement"
 
 
@@ -408,7 +408,7 @@ class MySQLShowBinaryLogsStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_binary_logs_statement"
 
 
@@ -416,13 +416,13 @@ class MySQLShowMasterStatusStatement(MySQLShowExpression):
     """Expression for SHOW MASTER STATUS command.
 
     MySQL 8.4 removed this command in favour of
-    ``performance_schema.log_status``; the node still renders the command,
+    ``performance_schema.log_status``; the node still formats the command,
     and the caller chooses by server version which of the two to execute.
     """
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_master_status_statement"
 
 
@@ -430,7 +430,7 @@ class MySQLShowSlaveStatusStatement(MySQLShowExpression):
     """Expression for SHOW SLAVE STATUS command.
 
     MySQL 8.0.22 added ``SHOW REPLICA STATUS`` as the preferred spelling and
-    9.0 removed ``SHOW SLAVE STATUS``; this node renders the older command,
+    9.0 removed ``SHOW SLAVE STATUS``; this node formats the older command,
     because it is the one every server in this backend's supported range
     accepts. A server that has dropped it is asked through
     ``performance_schema`` instead.
@@ -438,7 +438,7 @@ class MySQLShowSlaveStatusStatement(MySQLShowExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_show_slave_status_statement"
 
 

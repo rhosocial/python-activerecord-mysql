@@ -7,7 +7,7 @@ and nothing lives inside a database under a further name. So the qualified
 name for a table is `` `database`.`table` `` and never three parts.
 
 The namespace slot that addresses a database is therefore ``catalog_name``,
-not ``schema_name``. Passing ``catalog_name="app"`` renders `` `app`.`users` ``
+not ``schema_name``. Passing ``catalog_name="app"`` formats `` `app`.`users` ``
 and addresses the database ``app``; passing ``schema_name="app"`` cannot be
 expressed at all and raises ``UnsupportedFeatureError`` rather than being
 silently dropped. The naming half -- which slot holds the database, and the
@@ -16,7 +16,7 @@ single level ``format_qualified_name`` emits -- lives in
 
 What lives here is the *DDL spelling* switch: MySQL servers do accept the
 ``SCHEMA`` keyword in place of ``DATABASE``, so those probes stay True even
-though no inner namespace is modelled. The statements themselves are rendered
+though no inner namespace is modelled. The statements themselves are formatted
 here as the ``SCHEMA`` spelling of the database DDL; the equivalent
 ``DATABASE`` spelling lives in
 :class:`~rhosocial.activerecord.backend.impl.mysql.mixins.ddl_database.MySQLDatabaseMixin`.
@@ -186,7 +186,7 @@ class MySQLSchemaMixin:
 
         Raises:
             TypeError: ``expr.schema`` is not a Schema. Another object kind
-                would have had its own name rendered as the schema's.
+                would have had its own name formatted as the schema's.
             UnsupportedFeatureError: The dialect does not claim CREATE SCHEMA,
                 the ``IF NOT EXISTS`` clause, or ``AUTHORIZATION``.
         """

@@ -27,7 +27,7 @@ class MySQLTableMixin:
     """MySQL table DDL implementation."""
 
     #: CREATE/DROP/ALTER, CTAS and CREATE TABLE LIKE are separate statements,
-    #: and column/constraint/index rendering lives here too: this module
+    #: and column/constraint/index formatting lives here too: this module
     #: aggregates them rather than answering one question.
     __capability_kind__ = "container"
 
@@ -57,9 +57,9 @@ class MySQLTableMixin:
     def supports_table_comment(self) -> bool:
         """Whether inline ``COMMENT 'text'`` on ``CREATE TABLE`` is supported.
 
-        MySQL renders the table comment as an inline table option (and the
+        MySQL formats the table comment as an inline table option (and the
         column comment inside the column definition), so both capabilities
-        advertise True and the inline path is the rendering path. Comment
+        advertise True and the inline path is the formatting path. Comment
         length limits (table 2048 / column 1024 characters) are a known
         boundary and are not enforced.
         """
@@ -67,7 +67,7 @@ class MySQLTableMixin:
 
     def supports_column_comment(self) -> bool:
         """Whether inline ``COMMENT 'text'`` in a column definition is
-        supported. MySQL renders it natively."""
+        supported. MySQL formats it natively."""
         return True
 
     def supports_storage_engine_option(self) -> bool:
@@ -88,7 +88,7 @@ class MySQLTableMixin:
 
         Raises:
             TypeError: ``expr.table`` is not a Table. A View or a Sequence there
-                renders through its own formatter and would produce a
+                formats through its own formatter and would produce a
                 well-formed CREATE TABLE over the wrong kind of object's name.
         """
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
@@ -183,7 +183,7 @@ class MySQLTableMixin:
         return " ".join(parts), tuple(all_params)
 
     def format_create_table_like_statement(self, expr: "CreateTableLikeStatement") -> Tuple[str, tuple]:
-        """Render ``CREATE TABLE ... LIKE`` via the generic TableMixin formatter."""
+        """Format ``CREATE TABLE ... LIKE`` via the generic TableMixin formatter."""
         return super().format_create_table_like_statement(expr)
 
     def format_column_definition(self, expr: "ColumnDefinition") -> Tuple[str, tuple]:
@@ -192,7 +192,7 @@ class MySQLTableMixin:
         Accepts both the generic ``ColumnDefinition`` and the MySQL
         ``MySQLColumnDefinition``; the latter's MySQL-only attributes
         (``character_set`` / ``column_format`` / ``storage`` / ``invisible``)
-        are rendered here.
+        are formatted here.
         """
         from rhosocial.activerecord.backend.impl.mysql.expression.column_types import (
             MySQLColumnDefinition,
@@ -239,7 +239,7 @@ class MySQLTableMixin:
     ) -> Tuple[str, tuple]:
         """Format a table-level ``CHECK`` body behind this server's version gate.
 
-        The core's table-level CHECK body renders without consulting a
+        The core's table-level CHECK body formats without consulting a
         probe; MySQL's server accepted and *enforced* CHECK only from
         8.0.16 on (below that the clause parses and is discarded -- see
         ``supports_check_constraint``), so the version gate stays on the
@@ -303,7 +303,7 @@ class MySQLTableMixin:
         return f"FOREIGN KEY ({cols_str}) {ref_sql}", tuple(ref_params)
 
     def _references_with_spaced_columns(self, references) -> Tuple[str, tuple]:
-        """Render REFERENCES with MySQL's space before the column list.
+        """Format REFERENCES with MySQL's space before the column list.
 
         The shared clause emits ``REFERENCES <table>(<cols>)``; MySQL spells
         it ``REFERENCES <table> (<cols>)``. The adjustment is made here, on

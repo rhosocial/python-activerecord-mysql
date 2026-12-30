@@ -5,13 +5,13 @@ MySQL extends the standard column definition with per-column attributes that
 have no generic equivalent:
 
 * ``CHARACTER SET <name>`` — column character set.
-* ``COLLATE <name>`` — column collation (rendered via the collate clause).
+* ``COLLATE <name>`` — column collation (formatted via the collate clause).
 * ``COLUMN_FORMAT {FIXED|DYNAMIC|DEFAULT}`` — NDB column format.
 * ``STORAGE {DISK|MEMORY|DEFAULT}`` — NDB storage type.
 * ``INVISIBLE`` — column hidden from ``SELECT *``.
 
 These live on ``MySQLColumnDefinition`` (deriving the generic
-``ColumnDefinition``) and are rendered by the MySQL
+``ColumnDefinition``) and are formatted by the MySQL
 ``format_column_definition`` override. They are declared through
 ``MySQLColumnOptions`` (deriving the generic ``ColumnOptions``).
 """
@@ -61,7 +61,7 @@ class MySQLColumnDefinition(ColumnDefinition):
 
     Adds MySQL-only typed attributes: ``character_set``, ``column_format``,
     ``storage`` and ``invisible``. The MySQL ``format_column_definition``
-    renders these alongside the generic parts.
+    formats these alongside the generic parts.
     """
 
     def __init__(
@@ -136,7 +136,7 @@ class MySQLColumnOptions(ColumnOptions):
         self.invisible = invisible
 
     def column_definition_class(self):
-        """Build a ``MySQLColumnDefinition`` for these options."""
+        """Create a ``MySQLColumnDefinition`` for these options."""
         return MySQLColumnDefinition
 
     def apply_to(self, column) -> None:

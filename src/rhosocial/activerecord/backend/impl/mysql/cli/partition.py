@@ -1,10 +1,10 @@
 # src/rhosocial/activerecord/backend/impl/mysql/cli/partition.py
 """MySQL's adapter for the shared backend ``partition`` command.
 
-The vocabulary, request construction, rendering and exit codes live in
+The vocabulary, request construction, formatting and exit codes live in
 :mod:`rhosocial.activerecord.backend.cli.partition`; this module supplies the
 MySQL answers: connection flags from :mod:`.connection`, a ``MySQLBackend``
-factory, ``Table``/partition-definition nodes built from this backend's
+factory, ``Table``/partition-definition nodes created from this backend's
 expression classes, and the ``reorganize`` verb -- MySQL's REORGANIZE
 PARTITION mechanism has no word in the shared operation vocabulary, so it is
 registered as a MySQL-only extension under the same group.
@@ -87,7 +87,7 @@ def _parse_value(dialect: Any, text: str) -> Any:
 
     ``MAXVALUE`` is the grammar token, ``NULL`` is SQL null, a quoted token is
     kept as a string, a bare integer/decimal is a number (so a RANGE bound is
-    not rendered as a quoted string), and anything else is a string literal.
+    not formatted as a quoted string), and anything else is a string literal.
     """
     word = text.strip()
     if not word:
@@ -169,7 +169,7 @@ class MySQLPartitionCliAdapter:
 
         ``KEYS`` is a comma-separated column list and ``COUNT`` may be
         omitted. The strategy word is kept in the shared vocabulary; the
-        build suggestion refuses RANGE/LIST subpartitioning by name, because
+        ``partition_build`` suggestion refuses RANGE/LIST subpartitioning by name, because
         MySQL only spells HASH/KEY (and their LINEAR variants).
         """
         parts = text.split(":")
@@ -252,7 +252,7 @@ def _run_reorganize(args: argparse.Namespace, out: Optional[TextIO] = None) -> i
         try:
             backend.introspect_and_adapt()
             dialect = backend.dialect
-        except Exception:  # noqa: BLE001 -- an unadapted dialect still renders
+        except Exception:  # noqa: BLE001 -- an unadapted dialect still formats
             pass
         table = ADAPTER.resolve_table(backend, args)
         into = [ADAPTER.make_definition(dialect, text) for text in args.into]

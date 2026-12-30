@@ -51,7 +51,7 @@ class MySQLLockingMixin:
 
         if expr.of_columns:
             # MySQL's ``OF`` names tables (``OF t1, t2``), while the framework
-            # API passes a column list. Rendering that list yields a statement
+            # API passes a column list. Formatting that list yields a statement
             # the server rejects, so refuse the request instead.
             raise UnsupportedFeatureError(
                 self.name,

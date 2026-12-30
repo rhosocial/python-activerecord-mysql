@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/mysql/mixins/ddl_alter_table_actions.py
 """MySQL ALTER TABLE misc actions formatting.
 
-Renders niche alter-specification actions owned by this backend:
+Formatting niche alter-specification actions owned by this backend:
 ORDER BY, FORCE, DISCARD TABLESPACE, IMPORT TABLESPACE.
 """
 
@@ -29,7 +29,7 @@ class MySQLAlterTableActionsMixin:
     def format_mysql_alter_table_order_by_action(
         self, expr: "MySQLAlterTableOrderByAction"
     ) -> Tuple[str, tuple]:
-        """Render ``ORDER BY col1 [, col2] ...`` alter action."""
+        """Format ``ORDER BY col1 [, col2] ...`` alter action."""
         if not isinstance(expr, MySQLAlterTableOrderByAction):
             raise TypeError(
                 "format_mysql_alter_table_order_by_action expects "
@@ -62,7 +62,7 @@ class MySQLAlterTableActionsMixin:
     def format_mysql_alter_table_force_action(
         self, expr: "MySQLAlterTableForceAction"
     ) -> Tuple[str, tuple]:
-        """Render ``FORCE`` alter action."""
+        """Format ``FORCE`` alter action."""
         if not isinstance(expr, MySQLAlterTableForceAction):
             raise TypeError(
                 "format_mysql_alter_table_force_action expects "
@@ -73,7 +73,7 @@ class MySQLAlterTableActionsMixin:
     def format_mysql_alter_table_discard_tablespace_action(
         self, expr: "MySQLAlterTableDiscardTablespaceAction"
     ) -> Tuple[str, tuple]:
-        """Render ``DISCARD TABLESPACE`` alter action."""
+        """Format ``DISCARD TABLESPACE`` alter action."""
         if not isinstance(expr, MySQLAlterTableDiscardTablespaceAction):
             raise TypeError(
                 "format_mysql_alter_table_discard_tablespace_action expects "
@@ -84,7 +84,7 @@ class MySQLAlterTableActionsMixin:
     def format_mysql_alter_table_import_tablespace_action(
         self, expr: "MySQLAlterTableImportTablespaceAction"
     ) -> Tuple[str, tuple]:
-        """Render ``IMPORT TABLESPACE`` alter action."""
+        """Format ``IMPORT TABLESPACE`` alter action."""
         if not isinstance(expr, MySQLAlterTableImportTablespaceAction):
             raise TypeError(
                 "format_mysql_alter_table_import_tablespace_action expects "

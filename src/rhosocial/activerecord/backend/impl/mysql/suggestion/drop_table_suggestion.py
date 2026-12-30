@@ -27,7 +27,7 @@ __all__ = ["MySQLDropTableSuggestionMixin"]
 
 
 class MySQLDropTableSuggestionMixin:
-    """Render the supplied table reference as one inline DROP TABLE statement."""
+    """Format the supplied table reference as one inline DROP TABLE statement."""
 
     def suggest_drop_table(self, request: DropTableRequest) -> DropTableSuggestion:
         table = request.table

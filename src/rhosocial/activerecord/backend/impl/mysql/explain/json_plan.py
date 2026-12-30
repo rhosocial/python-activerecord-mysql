@@ -591,7 +591,7 @@ class MySQLExplainJsonLegacyPlanReader:
     def _table_access(
         self, table_node: Dict[str, Any], select_id: Optional[Union[int, str]]
     ) -> Optional[MySQLExplainJsonTableAccess]:
-        """Build one table node, or ``None`` when this dict is not a base table."""
+        """Create one table node, or ``None`` when this dict is not a base table."""
         access_type = table_node.get("access_type")
         if not isinstance(access_type, str) or not access_type.strip():
             return None
@@ -702,7 +702,7 @@ class MySQLExplainJsonModernPlanReader:
     def _table_access(
         self, node: Dict[str, Any]
     ) -> Optional[MySQLExplainJsonTableAccess]:
-        """Build one table node, or ``None`` when this dict is not a base table."""
+        """Create one table node, or ``None`` when this dict is not a base table."""
         access_type = node.get("access_type")
         if isinstance(access_type, str):
             if access_type.strip().upper() in self.WRAPPER_ACCESS_TYPES:

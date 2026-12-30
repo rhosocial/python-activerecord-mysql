@@ -60,7 +60,7 @@ class MySQLTriggerMixin:
         The MySQL 8.0 Reference Manual documents the option as supported
         "with CREATE TRIGGER beginning with MySQL 8.0.29"; the grammar before
         that has no ``IF NOT EXISTS``, so the request is refused rather than
-        rendered. See https://dev.mysql.com/doc/refman/8.0/en/create-trigger.html
+        formatted. See https://dev.mysql.com/doc/refman/8.0/en/create-trigger.html
         """
         return self.version_at_least((8, 0, 29))
 
@@ -134,7 +134,7 @@ class MySQLTriggerMixin:
         Raises:
             TypeError: One of the three named objects is the wrong kind --
                 ``expr.trigger`` must be a Trigger, ``expr.table`` a Table, and
-                ``expr.function`` a Function when it is set. Each renders itself,
+                ``expr.function`` a Function when it is set. Each formats itself,
                 so a wrong kind produces a well-formed statement naming the wrong
                 object.
         """

@@ -16,7 +16,7 @@ MySQL's own and have no core object:
   ``CHECK_CONSTRAINTS`` for the CHECK expression and to ``KEY_COLUMN_USAGE``
   for the column list.
 
-Each is expressed here and rendered by the dialect, so a MySQL query is a
+Each is expressed here and formatted by the dialect, so a MySQL query is a
 statement object with a ``format_method`` and the SQL comes out of the
 expression system: no caller assembles text, and the dialect owns the
 placeholder syntax and the quoting of ``information_schema``.
@@ -68,7 +68,7 @@ class MySQLTableOptionsListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_table_options_list_query_statement"
 
 
@@ -97,7 +97,7 @@ class MySQLTableOptionsInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_table_options_info_query_statement"
 
 
@@ -138,7 +138,7 @@ class MySQLPartitionStateQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_partition_state_query_statement"
 
 
@@ -163,7 +163,7 @@ class MySQLRoutineListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_routine_list_query_statement"
 
 
@@ -199,7 +199,7 @@ class MySQLRoutineInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_routine_info_query_statement"
 
 
@@ -233,5 +233,5 @@ class MySQLConstraintListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_constraint_list_query_statement"

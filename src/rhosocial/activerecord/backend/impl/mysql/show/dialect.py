@@ -59,12 +59,12 @@ class MySQLShowDialectMixin:
     """
 
     def _format_show_target(self, target: Any, schema: Any, kind: type) -> str:
-        """Render the object a SHOW variant is about.
+        """Format the object a SHOW variant is about.
 
         ``SHOW CREATE TABLE``, ``SHOW COLUMNS FROM`` and ``SHOW INDEX FROM``
-        all take a qualified object name. Building ``schema``.``name`` here by
+        all take a qualified object name. Constructing ``schema``.``name`` here by
         hand would be a second copy of the qualification rule, so the target is
-        normalised to a schema object of the right *kind*, which renders itself
+        normalised to a schema object of the right *kind*, which formats itself
         through its own ``format_<kind>_object``.
 
         Args:
@@ -74,7 +74,7 @@ class MySQLShowDialectMixin:
                 ``None``. Ignored when *target* is already an object, because
                 an object knows its own database and two disagreeing sources
                 for one namespace is the bug this indirection exists to remove.
-            kind: The schema-object class to build when *target* is a string.
+            kind: The schema-object class to create when *target* is a string.
         """
         if isinstance(target, SchemaObject):
             return target.to_sql()[0]

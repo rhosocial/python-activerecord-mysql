@@ -72,14 +72,14 @@ from ..suggestion.substitute_type_suggestion import (
 class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
     """MySQL DataType formatting and parsing.
 
-    Implements ``DataTypeSupport`` so the dialect can render ``DataType``
+    Implements ``DataTypeSupport`` so the dialect can format ``DataType``
     expressions to SQL strings and parse raw SQL type strings back into
     ``DataType`` instances.
 
     Formatting dispatches by the type instance's ``name`` through the
     naming-convention ``format_data_type_<name>`` methods (see
     ``DataTypeMixin``). MySQL-specific types carry ``mysql_``-prefixed
-    names; core types render their real MySQL SQL.
+    names; core types format their real MySQL SQL.
     """
 
     #: Every data type answers for itself through ``supports_data_type_<name>``;
@@ -115,13 +115,13 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
         """Raise ``TypeError`` unless ``unsigned`` is a real ``bool``.
 
         ``unsigned`` is a *field* on every numeric concept here and every reader
-        below turns it into the ``UNSIGNED`` word of the rendered DDL. The
+        below turns it into the ``UNSIGNED`` word of the formatted DDL. The
         expressions collect it without judging it — a value is not a wrong value
         until a backend has to honour it, and this is that backend — so the
         judgement belongs at this end, which is why each reader calls this before
         it reads.
 
-        Without it a truthy non-bool renders silently: ``unsigned="yes"`` writes
+        Without it a truthy non-bool formats silently: ``unsigned="yes"`` writes
         ``INT UNSIGNED`` and reports success for a column nobody declared. That is
         the same silent loss the dummy dialect's ``_refuse_unsigned`` names when
         it refuses the flag outright, arriving from the opposite direction.
@@ -129,7 +129,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
         The attribute is read directly rather than through ``getattr(..., False)``:
         the field is part of every concept routed to a reader here, and probing
         for it would turn "caller passed the wrong class" into the same silent
-        render this guard exists to prevent.
+        format this guard exists to prevent.
 
         Raises:
             TypeError: naming the type actually supplied.
@@ -156,7 +156,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
         ``unsigned=True`` has to say so in its DDL; and ``zerofill`` is
         orthogonal to it, a display attribute that says nothing about the
         range. Treating the second as a replacement for the first would make the
-        rendered SQL depend on the order of two independent booleans.
+        formatted SQL depend on the order of two independent booleans.
 
         Note that MySQL would *infer* ``UNSIGNED`` from a bare ``ZEROFILL``
         ("If you specify ZEROFILL for a numeric column, MySQL automatically
@@ -179,7 +179,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
 
         Both spellings of the concept are accepted — MySQL's own manual lists
         ``TINYINT`` and ``INT1`` as names for the same 1-byte type — and the
-        rendered word is MySQL's own canonical one, since ``TINYINT`` is what
+        formatted word is MySQL's own canonical one, since ``TINYINT`` is what
         the server reports back from ``SHOW CREATE TABLE``.
         """
         self._check_spelling(expr, MySQLTinyIntType)
@@ -189,7 +189,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
         """MySQL ``SMALLINT``.
 
         ``SMALLINT`` and ``INT2`` are both MySQL words for the 2-byte type, so
-        both are accepted and MySQL's own word is rendered.
+        both are accepted and MySQL's own word is formatted.
         """
         self._check_spelling(expr, MySQLSmallIntType)
         return self._format_mysql_integer("SMALLINT", expr)
@@ -205,7 +205,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
         ``MEDIUMINT`` is a MySQL *extension* to SQL: the manual lists only
         ``INTEGER``/``INT`` and ``SMALLINT`` as the standard's integer types and
         names ``TINYINT``, ``MEDIUMINT`` and ``BIGINT`` as extensions. There is
-        no core 3-byte concept to render or inherit, which is why this is a
+        no core 3-byte concept to format or inherit, which is why this is a
         ``mysql_``-namespaced class rather than a spelling of an existing one.
         """
         self._check_spelling(expr, MySQLMediumIntType)
@@ -215,7 +215,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
         """MySQL ``INT`` with the MySQL-only attributes.
 
         ``INT`` and ``INTEGER`` are both MySQL words for the 4-byte type, so
-        both are accepted; ``INT`` is rendered because that is the form MySQL
+        both are accepted; ``INT`` is formatted because that is the form MySQL
         itself writes back. The ``mysql_int`` dispatch key exists so that a
         column carrying ``UNSIGNED`` / ``ZEROFILL`` stays distinguishable from a
         plain ``integer`` in a schema diff — the word ``INT`` is the same.
@@ -228,7 +228,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
 
         ``BIGINT`` and ``INT8`` are both MySQL words for the 8-byte type (the
         manual's own table lists ``INT8``), so both are accepted and MySQL's
-        canonical word is rendered.
+        canonical word is formatted.
         """
         self._check_spelling(expr, MySQLBigIntType)
         return self._format_mysql_integer("BIGINT", expr)
@@ -322,9 +322,9 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
     def format_data_type_mysql_uuid(self, expr: MySQLUUIDType) -> Tuple[str, tuple]:
         """``BINARY(16)`` — a UUID as the 16 raw bytes it is.
 
-        MySQL has no UUID type, so this is what it renders instead. The width
+        MySQL has no UUID type, so this is what it formats instead. The width
         comes from the *class constant* rather than from an instance field, so
-        the rendered SQL cannot drift away from the value object's identity —
+        the formatted SQL cannot drift away from the value object's identity —
         ``PARAMETERS`` is empty, so a field would not be part of what equality
         compares. ``BINARY`` on its own is ``BINARY(1)`` (manual §13.3.1) and a
         one-byte column cannot hold a UUID. See the class docstring for why
@@ -334,7 +334,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
         return f"BINARY({MySQLUUIDType.BYTE_LENGTH})", ()
 
     def format_data_type_enum(self, expr: EnumType) -> Tuple[str, tuple]:
-        """Render the core ``EnumType``.
+        """Format the core ``EnumType``.
 
         MySQL has a native ENUM, so the generic type is renderable here rather
         than something to substitute. ``MySQLEnumType`` stays for the cases
@@ -417,13 +417,13 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
                 f"between 0 and 6, got {precision}."
             )
 
-    # --- Core types (pure names) rendered to real MySQL SQL ---
+    # --- Core types (pure names) formatted to real MySQL SQL ---
 
     def format_data_type_integer(self, expr: IntegerType) -> Tuple[str, tuple]:
         """``INT``.
 
         MySQL writes this concept both ways (``INT`` and ``INTEGER``) and
-        accepts both, so both are accepted here; the rendered word is MySQL's
+        accepts both, so both are accepted here; the formatted word is MySQL's
         own, which is also what the server echoes back in ``SHOW CREATE
         TABLE``. ``INT4`` is *not* accepted: MySQL does use it as a synonym in
         its integer-type table, but the concept's closed spelling list is
@@ -432,7 +432,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
 
         ``unsigned`` is honoured rather than dropped: MySQL *has* unsigned
         integers, so writing the attribute is possible and a declared unsigned
-        column that renders as a signed one is a different column than the
+        column that formats as a signed one is a different column than the
         caller asked for. The backend's own width classes go through
         :meth:`_format_mysql_integer`, which also handles ``ZEROFILL``; core's
         integer concepts have no ``zerofill`` field -- it is MySQL's display
@@ -449,7 +449,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
 
         ``unsigned`` is honoured rather than dropped: MySQL *has* unsigned
         integers, so writing the attribute is possible and a declared unsigned
-        column that renders as a signed one is a different column than the
+        column that formats as a signed one is a different column than the
         caller asked for. The backend's own width classes go through
         :meth:`_format_mysql_integer`, which also handles ``ZEROFILL``; core's
         integer concepts have no ``zerofill`` field -- it is MySQL's display
@@ -466,7 +466,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
 
         ``unsigned`` is honoured rather than dropped: MySQL *has* unsigned
         integers, so writing the attribute is possible and a declared unsigned
-        column that renders as a signed one is a different column than the
+        column that formats as a signed one is a different column than the
         caller asked for. The backend's own width classes go through
         :meth:`_format_mysql_integer`, which also handles ``ZEROFILL``; core's
         integer concepts have no ``zerofill`` field -- it is MySQL's display
@@ -483,7 +483,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
 
         ``unsigned`` is honoured rather than dropped: MySQL *has* unsigned
         integers, so writing the attribute is possible and a declared unsigned
-        column that renders as a signed one is a different column than the
+        column that formats as a signed one is a different column than the
         caller asked for. The backend's own width classes go through
         :meth:`_format_mysql_integer`, which also handles ``ZEROFILL``; core's
         integer concepts have no ``zerofill`` field -- it is MySQL's display
@@ -539,7 +539,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
         """``TEXT`` only.
 
         MySQL has no CLOB type, so ``clob`` is refused. The default spelling
-        still renders — a backend may write the concept under its own name but
+        still formats — a backend may write the concept under its own name but
         must not refuse the spelling every plain ``TextType(d)`` carries.
         """
         self._check_spelling(expr, ("text",))
@@ -550,7 +550,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
 
         MySQL has no BOOLEAN/BOOL *storage* type: both words are documented
         aliases for ``TINYINT(1)``, so both are accepted, and the backend's own
-        word is rendered. The truth value is then the byte — which is exactly
+        word is formatted. The truth value is then the byte — which is exactly
         why :class:`MySQLBitType` is a separate concept: a BIT string is not a
         boolean even at width 1.
         """
@@ -604,7 +604,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
         The caller is told which class to declare for each range instead of
         being handed a declaration the catalog contradicts.
 
-        ``precision=None`` — the bare ``FLOAT`` — round-trips: it renders
+        ``precision=None`` — the bare ``FLOAT`` — round-trips: it formats
         ``FLOAT``, the server stores 4-byte single precision, and the catalog
         reports ``float``.
 
@@ -644,9 +644,9 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
         [UNSIGNED] [ZEROFILL]``, ``REAL[(M,D)] [UNSIGNED] [ZEROFILL]`` -- These
         types are synonyms for ``DOUBLE``. Exception: If the ``REAL_AS_FLOAT``
         SQL mode is enabled, ``REAL`` is a synonym for ``FLOAT`` rather than
-        ``DOUBLE``." Both spellings are therefore accepted, and both render
+        ``DOUBLE``." Both spellings are therefore accepted, and both format
         ``DOUBLE`` -- the word the catalog writes back, which is what makes the
-        rendered form parse back to the same class.
+        formatted form parse back to the same class.
         https://dev.mysql.com/doc/refman/9.7/en/numeric-type-syntax.html
 
         (This formatter previously refused ``double precision`` on the claim
@@ -679,7 +679,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
 
         MySQL's manual states that ``DECIMAL``, ``NUMERIC`` and ``DEC`` are
         synonyms for one fixed-point type, so all three are accepted and
-        ``DECIMAL`` is rendered (the word MySQL itself writes back).
+        ``DECIMAL`` is formatted (the word MySQL itself writes back).
         ``FIXED``, MySQL's fourth historical synonym, is not accepted: it is
         not in the concept's closed spelling list, and pretending otherwise
         would make the list meaningless.
@@ -746,7 +746,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
 
         ``BYTEA`` is PostgreSQL's name for this concept and is not a MySQL type
         at all, so it is refused here. ``BLOB`` — the concept's default
-        spelling, and the word MySQL writes — always renders.
+        spelling, and the word MySQL writes — always formats.
         """
         self._check_spelling(expr, ("blob",))
         return "BLOB", ()
@@ -758,7 +758,7 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
     # DataTypeSupport — per-type support declarations
     #
     # MySQL declares support for exactly the format_data_type_* family
-    # above (1:1 correspondence contract): every type this mixin renders
+    # above (1:1 correspondence contract): every type this mixin formats
     # is genuinely storable in MySQL, so support is honest ``True`` for
     # each, and honestly absent for everything else (e.g. ``xml``,
     # ``array``, ``interval`` — see ``suggest_substitute_types()``).
@@ -824,9 +824,9 @@ class MySQLTypeSupportMixin(DataTypeMixin, MySQLSubstituteTypeSuggestionMixin):
     def supports_data_type_mysql_uuid(self) -> bool:
         """Whether the UUID substitute — the 16 raw bytes — is supported.
 
-        Always true: it is a ``BINARY(16)`` column, and this backend renders
+        Always true: it is a ``BINARY(16)`` column, and this backend formats
         ``BINARY``. MySQL itself has no UUID type, which is why the concept is
-        substituted rather than rendered under its own name.
+        substituted rather than formatted under its own name.
         """
         return True
 

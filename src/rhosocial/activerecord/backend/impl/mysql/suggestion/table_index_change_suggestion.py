@@ -2,7 +2,7 @@
 """MySQL's answer to the table-index-change migration decision point.
 
 ``supports_alter_table_index_actions()`` is True on every MySQL version, and
-core's ``AddIndexAction`` / ``DropIndexAction`` render exactly the spellings the
+core's ``AddIndexAction`` / ``DropIndexAction`` format exactly the spellings the
 server accepts: ``ADD INDEX <name> (<columns>)`` and ``DROP INDEX <name>``.
 The frozen index projections carry the constructor parameters needed to rebuild
 an ``IndexDefinition`` exactly; the enriched request also carries the live
@@ -13,7 +13,7 @@ An option this ALTER path cannot spell (``USING``, partial/covering clauses,
 option silently dropped -- the same is true of an expression column, which the
 formatter would have to quote as an identifier. Each returned operation is a
 separate action instance; a caller puts one action in one
-``AlterTableStatement`` and no multi-action SQL string is ever built here.
+``AlterTableStatement`` and no multi-action SQL string is ever formatted here.
 """
 
 from __future__ import annotations

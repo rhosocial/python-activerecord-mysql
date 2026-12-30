@@ -73,8 +73,8 @@ class MySQLViewMixin:
         """Format CREATE VIEW statement for MySQL.
 
         Raises:
-            TypeError: ``expr.view`` is not a View. A Table there would render
-                through its own formatter and produce ``CREATE VIEW `users```,
+            TypeError: ``expr.view`` is not a View. A Table there would be
+                formatted through its own formatter and produce ``CREATE VIEW `users```,
                 which is a well-formed statement creating a view over something
                 the caller never named.
         """
@@ -120,8 +120,8 @@ class MySQLViewMixin:
         rather than silently dropped.
 
         Raises:
-            TypeError: ``expr.view`` is not a View; a Table there would render
-                through its own formatter and be dropped by name.
+            TypeError: ``expr.view`` is not a View; a Table there would be
+                formatted through its own formatter and be dropped by name.
             UnsupportedFeatureError: If the dialect does not accept the
                 requested behavior keyword.
         """

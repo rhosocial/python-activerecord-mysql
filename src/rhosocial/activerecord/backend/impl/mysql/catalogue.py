@@ -41,7 +41,7 @@ the entries below say which.
 
 What this table records is the set of columns **this backend may name**, not
 every column the server happens to have. A release is added here only after the
-columns have been measured against it, and every statement this backend renders
+columns have been measured against it, and every statement this backend formats
 is checked against this table by ``test_catalogue_capabilities.py``.
 
 The matrix is keyed by the exact version at which the surface changes

@@ -3,7 +3,7 @@
 
 MySQL can spell an atomic swap with one ``RENAME TABLE old TO backup, staging
 TO old`` statement, and it can copy rows with ``INSERT ... SELECT`` batches the
-ActiveRecord layer builds from a chunk key and a batch size.  A structural
+ActiveRecord layer assembles from a chunk key and a batch size.  A structural
 reshape therefore takes the shadow route: create the staging table from the
 caller's declaration, copy the rows in batches, then swap names atomically.
 

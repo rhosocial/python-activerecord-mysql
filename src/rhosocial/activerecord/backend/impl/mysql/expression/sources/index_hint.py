@@ -279,7 +279,7 @@ class MySQLIndexHintedRelationRef(NamedRelationRef):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this reference."""
+        """The dialect method that formats this reference."""
         return "format_mysql_index_hinted_relation"
 
     def __init__(
@@ -296,13 +296,13 @@ class MySQLIndexHintedRelationRef(NamedRelationRef):
         """Point this reference at a relation and list its index hints.
 
         Args:
-            dialect: The dialect that will render this reference.
+            dialect: The dialect that will format this reference.
             relation: The relation being read; the core node's contract,
                 including its refusal of an index or a sequence, applies
                 unchanged.
             temporal_options: Engine-specific time-travel clauses, or ``None``.
             alias: Name this source is known by inside the query.
-            alias_need_quote: Whether the alias is quoted when rendered.
+            alias_need_quote: Whether the alias is quoted when formatted.
             partition: Explicit partition selection, or ``None``.
             index_hints: The hints to append after the name, the ``PARTITION``
                 clause and the alias. Required, and at least one entry.

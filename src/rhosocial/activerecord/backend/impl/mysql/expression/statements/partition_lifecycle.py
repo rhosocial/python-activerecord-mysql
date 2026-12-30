@@ -89,7 +89,7 @@ class MySQLAddPartitionHelper(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_add_partition_helper"
 
 
@@ -120,7 +120,7 @@ class MySQLCoalescePartitionHelper(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_coalesce_partition_helper"
 
 
@@ -150,7 +150,7 @@ class MySQLDropOldestPartitionHelper(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_drop_oldest_partition_helper"
 
 
@@ -179,7 +179,7 @@ class MySQLReorganizePartitionHelper(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_reorganize_partition_helper"
 
 
@@ -217,7 +217,7 @@ class MySQLAddSubpartitionHelper(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_add_subpartition_helper"
 
 

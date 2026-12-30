@@ -31,12 +31,12 @@ class MySQLAlterTableOptionsMixin:
     def format_mysql_alter_table_options_statement(
         self, expr: "MySQLAlterTableOptionsStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``ALTER TABLE <t> ENGINE=..., DEFAULT CHARSET=..., ...``.
+        """Format ``ALTER TABLE <t> ENGINE=..., DEFAULT CHARSET=..., ...``.
 
         Validation lives here: the node must be the right class, the table name
         must be non-empty, at least one option must be supplied, and each value
         goes through this dialect's own vocabulary check. Options are emitted in
-        grammar order so two equal declarations render the same bytes.
+        grammar order so two equal declarations format the same bytes.
         """
         if not isinstance(expr, MySQLAlterTableOptionsStatement):
             raise TypeError(
@@ -100,7 +100,7 @@ class MySQLAlterTableOptionsMixin:
     def format_mysql_alter_table_convert_to_charset_statement(
         self, expr: "MySQLAlterTableConvertToCharsetStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``ALTER TABLE <t> CONVERT TO CHARACTER SET <charset> [COLLATE <collation>]``."""
+        """Format ``ALTER TABLE <t> CONVERT TO CHARACTER SET <charset> [COLLATE <collation>]``."""
         if not isinstance(expr, MySQLAlterTableConvertToCharsetStatement):
             raise TypeError(
                 "format_mysql_alter_table_convert_to_charset_statement requires a "

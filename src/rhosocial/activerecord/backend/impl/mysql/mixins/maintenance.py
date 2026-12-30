@@ -20,7 +20,7 @@ class MySQLMaintenanceMixin:
     distinct from the partition-level variants in MySQLPartitionMixin.
 
     Each table is a schema object, so a qualified name is a property of the
-    object the caller built rather than a string the dialect has to re-split:
+    object the caller created rather than a string the dialect has to re-split:
     ``ANALYZE TABLE ``db`.`users` `` comes from
     ``Table(dialect, "users", catalog_name="db")``.
     """
@@ -48,7 +48,7 @@ class MySQLMaintenanceMixin:
         """Whether this dialect has a support gate for a maintenance keyword.
 
         The gate is keyed on the node's own ``operation``: a keyword with no
-        probe is unsupported rather than rendered as the statement whose
+        probe is unsupported rather than formatted as the statement whose
         formatter happened to receive it.
         """
         if operation == "ANALYZE":
@@ -71,7 +71,7 @@ class MySQLMaintenanceMixin:
 
         The support gate is keyed on the node's own ``operation`` so an
         unknown keyword dispatched here still fails as an unsupported feature
-        rather than rendering an unrelated statement.
+        rather than formatting an unrelated statement.
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
@@ -93,7 +93,7 @@ class MySQLMaintenanceMixin:
 
         The support gate is keyed on the node's own ``operation`` so an
         unknown keyword dispatched here still fails as an unsupported feature
-        rather than rendering an unrelated statement.
+        rather than formatting an unrelated statement.
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
@@ -115,7 +115,7 @@ class MySQLMaintenanceMixin:
 
         The support gate is keyed on the node's own ``operation`` so an
         unknown keyword dispatched here still fails as an unsupported feature
-        rather than rendering an unrelated statement.
+        rather than formatting an unrelated statement.
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
@@ -139,7 +139,7 @@ class MySQLMaintenanceMixin:
 
         The support gate is keyed on the node's own ``operation`` so an
         unknown keyword dispatched here still fails as an unsupported feature
-        rather than rendering an unrelated statement.
+        rather than formatting an unrelated statement.
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation
@@ -163,7 +163,7 @@ class MySQLMaintenanceMixin:
 
         The support gate is keyed on the node's own ``operation`` so an
         unknown keyword dispatched here still fails as an unsupported feature
-        rather than rendering an unrelated statement.
+        rather than formatting an unrelated statement.
         """
         expr.validate(strict=self.strict_validation)
         operation = expr.operation

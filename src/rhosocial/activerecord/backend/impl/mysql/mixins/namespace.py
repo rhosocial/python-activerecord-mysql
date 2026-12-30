@@ -7,7 +7,7 @@ and nothing lives inside a database under a further name. So a qualified name is
 `` `database`.`table` `` and never three parts.
 
 Core's :class:`~rhosocial.activerecord.backend.dialect.mixins.schema_namespace.NamespaceMixin`
-describes a two-slot shape -- a catalog outside a schema -- and renders each
+describes a two-slot shape -- a catalog outside a schema -- and formats each
 level the object carries. That shape fits four of the nine dialects exactly,
 fits MySQL well enough to work (the inner slot stays empty), and fits Oracle
 only by accident. MySQL states its own arrangement here instead, for three
@@ -23,7 +23,7 @@ reasons:
 
 The DDL switches stay in :class:`~...mixins.schema.MySQLSchemaMixin`, which
 answers a different question -- whether MySQL accepts the ``SCHEMA`` *keyword*
--- and in :class:`~...mixins.ddl_database.MySQLDatabaseMixin`, which renders the
+-- and in :class:`~...mixins.ddl_database.MySQLDatabaseMixin`, which formats the
 statements. Merging them would answer two unrelated questions with one boolean,
 which is the name overloading this converges away from.
 
@@ -55,7 +55,7 @@ class MySQLNamespaceMixin:
     """
 
     #: One capability question -- whether a one-level catalog qualifier may be
-    #: rendered -- answered by ``supports_catalog_qualification``; the address
+    #: formatted -- answered by ``supports_catalog_qualification``; the address
     #: follows that switch's stem.
     __capability_gate__ = True
     __capability_group__ = "catalog_qualification"
@@ -69,7 +69,7 @@ class MySQLNamespaceMixin:
         return True
 
     def supports_catalog_qualification(self) -> bool:
-        """Whether the database is rendered when a name carries one.
+        """Whether the database is formatted when a name carries one.
 
         ``True``. MySQL resolves ``db.tbl`` against the named database without
         changing the session's default database, so the qualifier is safe to
@@ -78,7 +78,7 @@ class MySQLNamespaceMixin:
         return True
 
     def validate_catalog_qualification_gate(self, expr) -> bool:
-        """One check: catalog-qualified names may be rendered. Returns True or raises."""
+        """One check: catalog-qualified names may be formatted. Returns True or raises."""
         if not self.supports_catalog_qualification():
             raise UnsupportedFeatureError(
                 self.name,
@@ -95,7 +95,7 @@ class MySQLNamespaceMixin:
 
         The outer slot is accepted and the inner one is not, because MySQL has
         nothing for it to name. A ``schema_name`` is refused rather than dropped:
-        dropping it would render `` `users` `` for a caller who asked for
+        dropping it would format `` `users` `` for a caller who asked for
         ``reporting.users``, which is a different table in a different database.
 
         Raises:
@@ -147,7 +147,7 @@ class MySQLNamespaceMixin:
         refused, and so is one containing a character MySQL reserves for
         separating the parts of a qualified name.
 
-        Called while rendering rather than while constructing, because at
+        Called while formatting rather than while constructing, because at
         construction the dialect may not be settled and the slot may not be
         filled in yet.
 

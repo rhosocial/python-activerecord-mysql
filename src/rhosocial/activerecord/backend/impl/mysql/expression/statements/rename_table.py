@@ -77,7 +77,7 @@ class MySQLRenameTableStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_rename_table_statement"
 
 

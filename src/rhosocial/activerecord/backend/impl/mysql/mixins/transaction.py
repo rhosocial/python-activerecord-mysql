@@ -82,7 +82,7 @@ class MySQLTransactionMixin:
         """Refuse a ``[NOT] DEFERRABLE`` transaction request by name.
 
         MySQL has no DEFERRABLE transaction mode, so an explicit spelling is
-        refused rather than silently dropped (a drop would render the same
+        refused rather than silently dropped (a drop would format the same
         statement as "unspecified").
         """
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
@@ -98,7 +98,7 @@ class MySQLTransactionMixin:
         """Refuse a ``WAIT`` / ``NO WAIT`` transaction request by name.
 
         MySQL has no lock-wait clause, so an explicit spelling is refused
-        rather than silently dropped (a drop would render the same statement
+        rather than silently dropped (a drop would format the same statement
         as "unspecified").
         """
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError

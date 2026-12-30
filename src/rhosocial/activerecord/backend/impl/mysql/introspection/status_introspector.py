@@ -149,7 +149,7 @@ class MySQLStatusIntrospectorMixin:
     # Statements as expression trees
     # ------------------------------------------------------------------ #
     #
-    # Every command this module runs is built here from a node, so the SQL is
+    # Every command this module runs is created here from a node, so the SQL is
     # the dialect's to write and this module never spells a keyword. The SHOW
     # family is this backend's own (``expression/show.py``); the SELECT family
     # uses core's query and function nodes.
@@ -162,7 +162,7 @@ class MySQLStatusIntrospectorMixin:
 
     @property
     def _dialect(self) -> Any:
-        """The dialect the command nodes are rendered with."""
+        """The dialect the command nodes are formatted with."""
         return self._backend.dialect
 
     def _show_variables(self, like: Optional[str] = None, session: bool = True) -> Tuple[str, tuple]:
@@ -208,7 +208,7 @@ class MySQLStatusIntrospectorMixin:
     def _version_query(self) -> Tuple[str, tuple]:
         """``SELECT VERSION()`` -- the server's own version string.
 
-        Built by the shared node in ``expression/system.py``, which the backend
+        Created by the shared node in ``expression/system.py``, which the backend
         uses for the same question. No alias: the column label ``VERSION()`` is
         what every consumer in this module reads back.
         """
@@ -219,7 +219,7 @@ class MySQLStatusIntrospectorMixin:
     def _current_user_query(self) -> Tuple[str, tuple]:
         """``SELECT CURRENT_USER`` -- the account this session authenticated as.
 
-        Core's node renders the niladic spelling, without the parentheses the
+        Core's node formats the niladic spelling, without the parentheses the
         concatenated form wrote, so the column label is ``CURRENT_USER`` --
         which is what the callers below read back.
         """
@@ -471,7 +471,7 @@ class MySQLStatusIntrospectorMixin:
         slow_query: Optional[SlowQueryInfo] = None,
         mysql_replication: Optional[MySQLReplicationInfo] = None,
     ) -> MySQLServerOverview:
-        """Build the MySQL overview: the core shape plus its own families.
+        """Create the MySQL overview: the core shape plus its own families.
 
         The four engine-owned slots are filled from the collectors below, so
         an overview always answers for the server it was taken from rather
@@ -565,7 +565,7 @@ class MySQLStatusIntrospector(MySQLStatusIntrospectorMixin, AbstractStatusIntros
         for var in all_vars:
             var_dict[var.variable_name] = var.value
 
-        # Build status items for known variables
+        # Create status items for known variables
         for var_name, var_category, description, unit, is_readonly in MYSQL_CONFIG_VARIABLES:
             if category and var_category != category:
                 continue
@@ -593,7 +593,7 @@ class MySQLStatusIntrospector(MySQLStatusIntrospectorMixin, AbstractStatusIntros
         for stat in all_status:
             status_dict[stat.variable_name] = stat.value
 
-        # Build status items for known status variables
+        # Create status items for known status variables
         for var_name, var_category, description, unit in MYSQL_STATUS_VARIABLES:
             if category and var_category != category:
                 continue

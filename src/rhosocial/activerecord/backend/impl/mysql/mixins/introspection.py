@@ -172,7 +172,7 @@ class MySQLIntrospectionMixin:
     :class:`~...expression.column_types.column.Column` nodes, a relation, a conjunction of
     predicates and an ordering. What a query *asks* is therefore a structure the
     rest of the framework can inspect, and this module writes no clause at all --
-    the dialect renders each node.
+    the dialect formats each node.
 
     MySQL supports all introspection features via information_schema.
     """
@@ -249,7 +249,7 @@ class MySQLIntrospectionMixin:
         ``information_schema.CHECK_CONSTRAINTS`` is the relation that holds a
         CHECK constraint's expression, and it arrived with enforcement in
         8.0.16. Below that floor CHECK clauses parse and are discarded, so
-        there is nothing to report and the join this family renders would name
+        there is nothing to report and the join this family formats would name
         a relation the server does not have. The answer therefore follows
         :meth:`supports_check_constraint` rather than restating a version.
         """
@@ -279,7 +279,7 @@ class MySQLIntrospectionMixin:
         order_by: "Optional[list]" = None,
         source: "Any" = None,
     ) -> Tuple[str, tuple]:
-        """Build a SELECT over one catalogue relation.
+        """Format a SELECT over one catalogue relation.
 
         Each formatter below supplies only what varies -- the relation, the
         projection, the conjunction and the ordering -- and the shape lives
@@ -292,7 +292,7 @@ class MySQLIntrospectionMixin:
 
         A caller with nothing to filter -- the runtime listing, which describes
         a server rather than a schema -- passes an empty list, and gets no
-        WHERE at all. An empty ``LogicalPredicate`` would render a ``WHERE``
+        WHERE at all. An empty ``LogicalPredicate`` would be formatted as a ``WHERE``
         keyword with no condition after it, which the server rejects.
 
         Args:
@@ -300,7 +300,7 @@ class MySQLIntrospectionMixin:
             projections: The select list, in order.
             conditions: Conditions to AND together; none means no WHERE.
             order_by: The ordering expressions, or ``None`` for no ORDER BY.
-            source: A pre-built FROM source (a join for the foreign-key query,
+            source: A prepared FROM source (a join for the foreign-key query,
                 another catalogue for the performance schema), or ``None`` to
                 read *relation* directly.
 
@@ -841,7 +841,7 @@ class MySQLIntrospectionMixin:
 
     def _routine_query(self, *, schema: str, name: "Optional[str]" = None,
                        kind: "Optional[str]" = None) -> Tuple[str, tuple]:
-        """Build the routine listing, narrowed by name and/or kind when given."""
+        """Format the routine listing, narrowed by name and/or kind when given."""
         from rhosocial.activerecord.backend.expression import (
             Column,
             ComparisonPredicate,
@@ -927,7 +927,7 @@ class MySQLIntrospectionMixin:
 
         ``CHECK_CONSTRAINTS`` is version-dependent: it does not exist below
         8.0.16, where CHECK clauses parse and are discarded, so there is no
-        relation to join. The join is built from *capabilities* and omits that
+        relation to join. The join is created from *capabilities* and omits that
         side on those releases. The remaining side, ``KEY_COLUMN_USAGE``, still
         answers primary-key, unique and foreign-key constraints -- the answer is
         narrower, not empty, and the missing CHECK entries are objects the
@@ -1089,7 +1089,7 @@ class MySQLIntrospectionMixin:
 
         That view is part of the ``sys`` schema, and the engine has no ``sys``
         schema before 5.7: the schema itself arrived with 5.7, so on 5.6 the
-        statement that renders here answers ``1146`` "table does not exist"
+        statement formatted here answers ``1146`` "table does not exist"
         rather than an empty list. A probe that answered ``True`` there would
         be a promise the server cannot keep, and the family would turn a
         definition-time question ("can you answer this?") into an execution
@@ -1464,7 +1464,7 @@ class MySQLIntrospectionMixin:
         there is nothing to assemble: this is a read, not a reconstruction,
         which is why ``native`` is True here and False on PostgreSQL.
 
-        Only TABLE is rendered. The engine also answers for VIEW, PROCEDURE,
+        Only TABLE is formatted. The engine also answers for VIEW, PROCEDURE,
         FUNCTION and TRIGGER through their own ``SHOW CREATE`` statements, and
         each has a different result column name -- adding them means mapping
         five shapes, which is a question about which ones callers actually
@@ -1543,7 +1543,7 @@ class MySQLIntrospectionMixin:
         The opposite of :meth:`_information_schema_query`'s catalog relation:
         a user table is whatever its owner declared -- mixed case, a space, a
         reserved word -- so the name and the database are left to the
-        dialect's identifier renderer, and the alias is what tells the two
+        dialect's identifier formatter, and the alias is what tells the two
         sides of a coverage measurement apart.
         """
         from rhosocial.activerecord.backend.expression.objects import Table
@@ -1651,9 +1651,9 @@ class MySQLIntrospectionMixin:
         never told about, so an aggregating dialect genuinely needs that list
         where a catalogue-based one does not.
 
-        The compound question is one node rather than a join of rendered text.
+        The compound question is one node rather than a join of formatted text.
         Every arm is a real :class:`~...expression.statements.dql.QueryStatement`
-        -- the renderer owns its projection, its identifiers and its relation --
+        -- the formatter owns its projection, its identifiers and its relation --
         and the arms are handed to a
         :class:`~...expression.statements.dql.SetOperationStatement` as its
         ``parts``. A column list known only at run time has no operand in the
@@ -1661,7 +1661,7 @@ class MySQLIntrospectionMixin:
         ``SetOperation`` source: folding N arms into two nested binary nodes
         would describe a tree nobody wrote. The node joins the parts with the
         dialect's own operator word and concatenates their parameters in arm
-        order itself, so the returned tuple is the one this method once built
+        order itself, so the returned tuple is the one this method once created
         by hand. Nothing here is text.
 
         ``null_count`` rather than a fraction: dividing by a row count that
@@ -1670,7 +1670,7 @@ class MySQLIntrospectionMixin:
 
         An empty column list answers with no rows. That case cannot arise from
         a real table -- MySQL requires at least one column -- but the branch
-        has to render, so it is a statement that selects no rows rather than a
+        has to format, so it is a statement that selects no rows rather than a
         special-case string.
 
         One consequence of the union is worth reading before the figures are:
@@ -1709,9 +1709,9 @@ class MySQLIntrospectionMixin:
             ).to_sql()
 
         # The arms are real QueryStatement nodes, so the compound question is
-        # one node rather than a join of rendered strings: the operator word is
+        # one node rather than a join of formatted strings: the operator word is
         # the dialect's, and the projection, identifiers and bind parameters of
-        # every arm stay with the renderer that owns them.
+        # every arm stay with the formatter that owns them.
         from rhosocial.activerecord.backend.expression.sources import (
             SetOperationKind,
         )
@@ -1879,7 +1879,7 @@ class MySQLIntrospectionMixin:
         between two objects, so both sides are carried explicitly and their
         identifiers are the dialect's to quote (see :meth:`_user_relation`).
         The aliases ``l`` and ``r`` are what keep the two columns apart in the
-        rendered statement, and they are quoted like every other identifier.
+        formatted statement, and they are quoted like every other identifier.
 
         The row carries both fractions because neither is meaningful alone. A
         left share of 1.0 beside a right share of 0.2 says every tested value

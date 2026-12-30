@@ -2,7 +2,7 @@
 """MySQL's generated-key answer.
 
 MySQL's database-generated integer key is the bare ``AUTO_INCREMENT`` column
-attribute, rendered by the dialect's own clause. It has no column-level
+attribute, formatted by the dialect's own clause. It has no column-level
 parameter space, so every option the caller asks for is reported as refused
 rather than silently dropped. MySQL has no ``GENERATED ... AS IDENTITY``,
 ``SERIAL`` or ``SEQUENCE`` column mechanism; a caller asking for one is told so

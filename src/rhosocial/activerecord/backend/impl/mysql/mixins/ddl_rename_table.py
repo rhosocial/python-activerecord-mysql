@@ -43,7 +43,7 @@ class MySQLRenameTableMixin:
         ``True``: MySQL accepts ``RENAME TABLE `a`.`t` TO `b`.`t`` and applies
         it atomically, as long as both databases live on the same server. That
         the server -- not the dialect -- draws the line is why this is a
-        capability probe rather than a rendering decision.
+        capability probe rather than a formatting decision.
         """
         return True
 
@@ -53,8 +53,8 @@ class MySQLRenameTableMixin:
     ) -> Tuple[str, tuple]:
         """Format a MySQL ``RENAME TABLE ...`` statement.
 
-        Both ends of every pair are schema objects that render themselves, so a
-        cross-database rename renders as `` `from_db`.`t` TO `to_db`.`t` ``
+        Both ends of every pair are schema objects that format themselves, so a
+        cross-database rename formats as `` `from_db`.`t` TO `to_db`.`t` ``
         without this method having to know how a qualified name is spelled.
 
         Each end is checked as it is reached rather than in one pass first, so a

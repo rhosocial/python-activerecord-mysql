@@ -35,7 +35,7 @@ class MySQLSetOperationMixin:
 
         MySQL refuses ``FOR UPDATE`` / ``LOCK IN SHARE MODE`` for a query that
         takes part in a ``UNION``: the clause belongs to one ``SELECT``, not to
-        the combined result. Advertising True let the compound formatter render
+        the combined result. Advertising True let the compound formatter format
         a clause the server rejects, so it answers False and a locked arm is
         refused by name.
         """
@@ -47,6 +47,6 @@ class MySQLSetOperationMixin:
         A branch that needs its own ``ORDER BY`` / ``LIMIT`` is written
         ``(SELECT ... ORDER BY ... LIMIT ...) UNION ...``; before 8.0.22 that
         shape is a syntax error, so an arm carrying its own trailing clause is
-        refused on older servers instead of rendered.
+        refused on older servers instead of formatted.
         """
         return self.version_at_least((8, 0, 22))

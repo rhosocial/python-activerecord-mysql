@@ -4,11 +4,11 @@
 Only one transition has a real migration-time chain on this server: dropping
 partitioning from an already partitioned table. The existing
 ``remove_partitioning`` maintenance operation turns the old strategy into
-``MySQLRemovePartitioningExpression``, rendered by this dialect as ``ALTER TABLE
-<t> REMOVE PARTITIONING``; this request delegates to it rather than building DDL.
+``MySQLRemovePartitioningExpression``, formatted by this dialect as ``ALTER TABLE
+<t> REMOVE PARTITIONING``; this request delegates to it rather than constructing DDL.
 
 The other transitions have no such chain. Adding partitioning to an existing
-table needs a table rebuild (``build`` returns a CREATE TABLE clause, not an
+table needs a table rebuild (``partition_build`` returns a CREATE TABLE clause, not an
 ALTER action), and MySQL cannot change one scheme into another in place --
 REORGANIZE PARTITION only redistributes partitions within the current scheme.
 Both are answered with an explicit refusal; no partition DDL is invented here.

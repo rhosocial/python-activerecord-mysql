@@ -103,7 +103,7 @@ class MySQLFlushStatement(BaseExpression):
         super().__init__(dialect)
         # Members or the words they spell (§10: wide entry, normalised
         # storage) -- the formatter reads ``.value``, so a raw string would
-        # only render on the constructing side of a round-trip.
+        # only format on the construction side of a round-trip.
         self.options: List[FlushOption] = [FlushOption(o) for o in options]
         self.no_write_to_binlog: bool = no_write_to_binlog
 
@@ -115,7 +115,7 @@ class MySQLFlushStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_flush_statement"
 
 
@@ -136,7 +136,7 @@ class MySQLResetStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_reset_statement"
 
 
@@ -166,7 +166,7 @@ class MySQLCacheIndexStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_cache_index_statement"
 
 
@@ -193,7 +193,7 @@ class MySQLLoadIndexIntoCacheStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_load_index_into_cache_statement"
 
 
@@ -211,7 +211,7 @@ class MySQLInstallComponentStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_install_component_statement"
 
 
@@ -229,7 +229,7 @@ class MySQLUninstallComponentStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_uninstall_component_statement"
 
 
@@ -249,7 +249,7 @@ class MySQLInstallPluginStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_install_plugin_statement"
 
 
@@ -267,7 +267,7 @@ class MySQLUninstallPluginStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_uninstall_plugin_statement"
 
 
@@ -303,7 +303,7 @@ class MySQLCloneStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_clone_statement"
 
 
@@ -319,7 +319,7 @@ class MySQLRestartStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_restart_statement"
 
 
@@ -337,7 +337,7 @@ class MySQLBinlogStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_binlog_statement"
 
 
@@ -362,7 +362,7 @@ class MySQLHandlerOpenStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_handler_open_statement"
 
 
@@ -395,7 +395,7 @@ class MySQLHandlerReadStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_handler_read_statement"
 
 
@@ -417,7 +417,7 @@ class MySQLHandlerCloseStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_handler_close_statement"
 
 
@@ -435,7 +435,7 @@ class MySQLDoStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_do_statement"
 
 
@@ -453,13 +453,13 @@ class MySQLKillStatement(BaseExpression):
         # The member or the word it spells: an artifact carries the word, so a
         # read must not need the enum object to get back. The formatter reads
         # ``.value``, which only the member has -- a stored raw string would
-        # render the pre-round-trip instance and refuse the restored one.
+        # format the pre-round-trip instance and refuse the restored one.
         self.processlist_id: int = processlist_id
         self.target: KillTarget = KillTarget(target)
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_kill_statement"
 
 
@@ -475,7 +475,7 @@ class MySQLShutdownStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_shutdown_statement"
 
 
@@ -493,7 +493,7 @@ class MySQLHelpStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_help_statement"
 
 
@@ -527,7 +527,7 @@ class MySQLCreateUserStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_create_user_statement"
 
 
@@ -548,7 +548,7 @@ class MySQLDropUserStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_drop_user_statement"
 
 
@@ -589,7 +589,7 @@ class MySQLGrantStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_grant_statement"
 
 
@@ -612,7 +612,7 @@ class MySQLRevokeStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_revoke_statement"
 
 

@@ -22,7 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class MySQLAlterTableModifierMixin:
-    """Version gates and rendering for MySQL's online-DDL execution modifiers.
+    """Version gates and formatting for MySQL's online-DDL execution modifiers.
 
     Sources (MySQL 8.0 Reference Manual):
 
@@ -71,17 +71,17 @@ class MySQLAlterTableModifierMixin:
     def format_mysql_alter_table_statement(
         self, expr: "MySQLAlterTableStatement"
     ) -> Tuple[str, tuple]:
-        """Render one statement with the modifiers ahead of the action.
+        """Format one statement with the modifiers ahead of the action.
 
         With neither modifier supplied the call is handed to core's
         ``format_alter_table_statement`` unchanged, so an unmodified wrapper
         is byte-identical to the core statement it wraps. With modifiers, the
-        action renderer is used and the clauses join into MySQL's single
+        action formatter is used and the clauses join into MySQL's single
         comma-separated form.
 
         Raises:
             TypeError: the table is not a ``Table``, or the action is not an
-                ``AlterTableAction``. A wrong kind would otherwise render a
+                ``AlterTableAction``. A wrong kind would otherwise be formatted as a
                 well-formed statement against the wrong object or silently
                 skip the clause that cannot be dispatched.
             UnsupportedFeatureError: a modifier word is unknown, its server

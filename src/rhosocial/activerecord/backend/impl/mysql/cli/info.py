@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/mysql/cli/info.py
 """MySQL's adapter for the shared backend ``info`` command.
 
-The vocabulary, section selection, rendering and exit codes live in
+The vocabulary, section selection, formatting and exit codes live in
 :mod:`rhosocial.activerecord.backend.cli.info`; this module supplies the MySQL
 answers: connection flags from :mod:`.connection`, a ``MySQLBackend`` factory
 that connects only when the caller named a database, the capability protocol
@@ -140,7 +140,7 @@ class _OfflineMySQLBackend(MySQLBackend):
 
 
 def _offline_backend(args: argparse.Namespace) -> Any:
-    """Build an unconnected backend carrying *args*' connection identity."""
+    """Create an unconnected backend carrying *args*' connection identity."""
     version = info_cli._parse_version(
         args.version or ".".join(str(part) for part in DEFAULT_VERSION)
     )

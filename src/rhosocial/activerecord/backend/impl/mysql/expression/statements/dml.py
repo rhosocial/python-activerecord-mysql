@@ -17,14 +17,14 @@ class MySQLInsertExpression(InsertStatement):
 
     MySQL supports ``REPLACE INTO`` and ``INSERT IGNORE`` which have no direct
     generic equivalent and different semantics from other backends. The flags
-    live here as typed fields and are rendered by the MySQL
+    live here as typed fields and are formatted by the MySQL
     ``format_insert_statement`` override, which reads them off this class --
-    a plain :class:`InsertStatement` spells neither and renders a plain
+    a plain :class:`InsertStatement` spells neither and formats a plain
     ``INSERT``.
 
-    The mutual-exclusion rules are enforced here, where the node is built,
-    rather than on every render: an invalid combination is a construction
-    error, not a render-time surprise.
+    The mutual-exclusion rules are enforced here, where the node is created,
+    rather than on every format: an invalid combination is a construction
+    error, not a format-time surprise.
     """
 
     def __init__(

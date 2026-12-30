@@ -49,7 +49,7 @@ class MySQLVectorExpression(AliasableMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_vector_expression"
 
 
@@ -75,7 +75,7 @@ class MySQLDistanceEuclideanExpression(AliasableMixin, ComparisonMixin, SQLValue
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_distance_euclidean_expression"
 
 
@@ -101,7 +101,7 @@ class MySQLDistanceCosineExpression(AliasableMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_distance_cosine_expression"
 
 
@@ -127,7 +127,7 @@ class MySQLDistanceDotExpression(AliasableMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_distance_dot_expression"
 
 
@@ -155,7 +155,7 @@ class MySQLStringToVectorExpression(AliasableMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_string_to_vector_expression"
 
 
@@ -183,7 +183,7 @@ class MySQLVectorToStringExpression(AliasableMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_vector_to_string_expression"
 
 
@@ -211,7 +211,7 @@ class MySQLVectorDimExpression(AliasableMixin, ComparisonMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_vector_dim_expression"
 
 
@@ -243,7 +243,7 @@ class MySQLCreateVectorIndexStatement(AliasableMixin, ComparisonMixin, SQLValue)
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect method that formats this expression."""
         return "format_mysql_create_vector_index_statement"
 
 

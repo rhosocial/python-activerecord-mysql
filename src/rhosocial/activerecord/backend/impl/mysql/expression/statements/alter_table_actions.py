@@ -10,7 +10,7 @@ core action equivalent:
 * ``DISCARD TABLESPACE`` / ``IMPORT TABLESPACE`` -- InnoDB tablespace
   discard/import.
 
-These are actions (fragments) rendered inside an ``ALTER TABLE <table> ...``
+These are actions (fragments) formatted inside an ``ALTER TABLE <table> ...``
 statement, same as other ``AlterTableAction`` subclasses.
 """
 
@@ -57,7 +57,7 @@ class MySQLAlterTableOrderByAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this action."""
+        """The dialect method that formats this action."""
         return "format_mysql_alter_table_order_by_action"
 
 
@@ -75,7 +75,7 @@ class MySQLAlterTableForceAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this action."""
+        """The dialect method that formats this action."""
         return "format_mysql_alter_table_force_action"
 
 
@@ -93,7 +93,7 @@ class MySQLAlterTableDiscardTablespaceAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this action."""
+        """The dialect method that formats this action."""
         return "format_mysql_alter_table_discard_tablespace_action"
 
 
@@ -110,5 +110,5 @@ class MySQLAlterTableImportTablespaceAction(AlterTableAction):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this action."""
+        """The dialect method that formats this action."""
         return "format_mysql_alter_table_import_tablespace_action"

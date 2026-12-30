@@ -120,7 +120,7 @@ if __name__ == "__main__":
         mode=MatchAgainstMode.NATURAL_LANGUAGE,
     )
 
-    # Build query using expression (supports alias via as_)
+    # Create query using expression (supports alias via as_)
     query = QueryStatement(
         dialect=dialect,
         select=[
