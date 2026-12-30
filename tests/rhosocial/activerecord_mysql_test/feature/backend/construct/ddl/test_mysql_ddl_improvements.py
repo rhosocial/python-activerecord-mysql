@@ -186,7 +186,7 @@ class TestMySQLTableDeclarationGating:
             dialect,
             Table(dialect, Plain.table_name()),
             columns=[ColumnDefinition(dialect, "id", IntegerType(dialect))],
-            inherits=Plain.table_inherits(),
+            inherits=[Table(dialect, name) for name in (Plain.table_inherits() or [])],
             tablespace=Plain.table_tablespace(),
         )
         assert expression.inherits == []
@@ -199,10 +199,10 @@ class TestMySQLTableDeclarationGating:
             dialect,
             Table(dialect, InheritedTable.table_name()),
             columns=[ColumnDefinition(dialect, "id", IntegerType(dialect))],
-            inherits=InheritedTable.table_inherits(),
+            inherits=[Table(dialect, name) for name in (InheritedTable.table_inherits() or [])],
             tablespace=InheritedTable.table_tablespace(),
         )
-        assert expression.inherits == ["parent_a", "parent_b"]
+        assert [parent.name for parent in expression.inherits] == ["parent_a", "parent_b"]
         with pytest.raises(UnsupportedFeatureError, match="INHERITS"):
             expression.to_sql()
 
@@ -213,7 +213,7 @@ class TestMySQLTableDeclarationGating:
             dialect,
             Table(dialect, TablespacedTable.table_name()),
             columns=[ColumnDefinition(dialect, "id", IntegerType(dialect))],
-            inherits=TablespacedTable.table_inherits(),
+            inherits=[Table(dialect, name) for name in (TablespacedTable.table_inherits() or [])],
             tablespace=TablespacedTable.table_tablespace(),
         )
         assert expression.tablespace == "ts_data"
