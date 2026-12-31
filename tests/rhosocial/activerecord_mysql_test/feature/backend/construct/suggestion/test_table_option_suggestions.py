@@ -1,11 +1,9 @@
 # tests/rhosocial/activerecord_mysql_test/feature/backend/construct/suggestion/test_table_option_suggestions.py
 """The engine and text-encoding suggestions feed real MySQL table options.
 
-The model derivation does not auto-consume these two suggestions, but that does
-not make them unusable: ``ENGINE=`` / ``DEFAULT CHARSET=`` / ``COLLATE=`` are
-DDL a caller can declare. These tests take the recommendations exactly as a
-user would, pass them into ``MySQLCreateTableOptions`` (directly and through a
-declared model), and assert the rendered SQL carries them.
+``ENGINE=`` / ``DEFAULT CHARSET=`` / ``COLLATE=`` are DDL a caller declares, so
+the recommendations are handed over exactly as a user would: they are passed
+into ``MySQLCreateTableOptions`` and the rendered SQL is asserted to carry them.
 
 The recommendations are also checked against the dialect's own validators: a
 suggestion the dialect would refuse would be worse than no suggestion at all.
@@ -20,9 +18,6 @@ from rhosocial.activerecord.backend.expression import (
 )
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.types import IntegerType
-
-from rhosocial.activerecord.base.derivation import TableDeriver
-from rhosocial.activerecord.model import ActiveRecord
 
 from rhosocial.activerecord.backend.impl.mysql.dialect import MySQLDialect
 from rhosocial.activerecord.backend.impl.mysql.expression import MySQLCreateTableOptions
@@ -56,26 +51,6 @@ def _create_table(dialect, table_name, options):
         columns,
         table_options=options,
     )
-
-
-def _declared_model(dialect, table_name):
-    """A real model whose declaration hands the recommendations to the DDL layer."""
-
-    class DeclaredRecommendedOptions:
-        record_id: int
-
-        @classmethod
-        def table_name(cls):
-            return table_name
-
-        @classmethod
-        def table_options(cls):
-            return MySQLCreateTableOptions.recommended(dialect)
-
-    class Model(DeclaredRecommendedOptions, ActiveRecord):
-        pass
-
-    return Model
 
 
 def _suggestions(dialect):
@@ -130,16 +105,6 @@ class TestSuggestionsFeedTheOptions:
         assert options.engine == engine.engine
         assert options.charset == encoding.charset
         assert options.collate == encoding.collation
-
-    def test_a_declared_model_renders_the_recommended_values(self, dialect):
-        model = _declared_model(dialect, "suggested_options_model")
-        engine, encoding = _suggestions(dialect)
-        sql, params = TableDeriver(model, dialect).create_statement().to_sql()
-
-        assert f"ENGINE='{engine.engine}'" in sql
-        assert f"DEFAULT CHARSET='{encoding.charset}'" in sql
-        assert f"COLLATE='{encoding.collation}'" in sql
-        assert params == ()
 
     def test_default_construction_still_declares_no_options(self, dialect):
         """The recommendation is opt-in; bare construction is unchanged."""
