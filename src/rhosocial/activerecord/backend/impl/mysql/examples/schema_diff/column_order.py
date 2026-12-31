@@ -11,7 +11,7 @@ Note: Column reordering is a MySQL-specific concept. SQLite and PostgreSQL
 do not assign semantic meaning to column order, so their differs treat
 identical column sets as equivalent regardless of position.
 """
-from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
+from rhosocial.activerecord.backend.suggestion import column_parts
 
 # ============================================================
 # SECTION: Setup (necessary for execution, reference only)
@@ -48,11 +48,11 @@ if __name__ == "__main__":
     backend.execute(sql, params)
     expr = CreateTableStatement(
         dialect=dialect, table=Table(dialect, "users"), columns=[
-            ColumnDefinition(dialect, "id"[0], TableDeriver.integer_auto_increment_parts(None, IntegerType(dialect))[0],
+            ColumnDefinition(dialect, "id"[0], column_parts(None, IntegerType(dialect))[0],
                 constraints=[
                     ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                     ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
-                ], attributes=TableDeriver.integer_auto_increment_parts(None, IntegerType(dialect))[1]),
+                ], attributes=column_parts(None, IntegerType(dialect))[1]),
             ColumnDefinition(dialect, "name", VarCharType(dialect, 100)),
             ColumnDefinition(dialect, "email", VarCharType(dialect, 200)),
         ]

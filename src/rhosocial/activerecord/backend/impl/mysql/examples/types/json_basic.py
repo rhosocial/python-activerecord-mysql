@@ -4,7 +4,7 @@ MySQL JSON functions - JSON_EXTRACT, JSON_UNQUOTE.
 Supported versions: MySQL 5.7+
 Unsupported versions: MySQL 5.6 (use json_mysql56.py instead)
 """
-from rhosocial.activerecord.base.derivation import TableDeriver  # noqa: E402
+from rhosocial.activerecord.backend.suggestion import column_parts
 
 # ============================================================
 # SECTION: Setup (necessary for execution, reference only)
@@ -51,12 +51,12 @@ if __name__ == "__main__":
         columns=[
             ColumnDefinition(
                 "id",
-                TableDeriver.integer_auto_increment_parts(None, "INT")[0],
+                column_parts(None, "INT")[0],
                 constraints=[
                     ColumnConstraint(None, branch=ColumnPrimaryKeyConstraint(None)),
                     ColumnConstraint(None, branch=ColumnNotNullConstraint(None)),
                 ],
-             attributes=TableDeriver.integer_auto_increment_parts(None, "INT")[1]),
+             attributes=column_parts(None, "INT")[1]),
             ColumnDefinition("data", "JSON"),
         ],
         if_not_exists=True,
