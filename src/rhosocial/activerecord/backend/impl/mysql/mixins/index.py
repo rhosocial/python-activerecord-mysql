@@ -47,7 +47,7 @@ class MySQLIndexMixin:
     def format_create_index_statement(self, expr: "CreateIndexStatement") -> Tuple[str, tuple]:
         """Format ``CREATE INDEX`` with MySQL's ``USING`` placement.
 
-        The index name is rendered through ``format_create_index_name``: an
+        The index name is formatted through ``format_create_index_name``: an
         index is created inside its table's schema, and MySQL has no schema
         qualifier on the index name of ``CREATE INDEX``, so a schema the
         caller put on the index is either carried by ``ON <table>`` or
