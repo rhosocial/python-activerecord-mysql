@@ -47,6 +47,12 @@ class MySQLIndexMixin:
     def format_create_index_statement(self, expr: "CreateIndexStatement") -> Tuple[str, tuple]:
         """Format ``CREATE INDEX`` with MySQL's ``USING`` placement.
 
+        The index name is rendered through ``format_create_index_name``: an
+        index is created inside its table's schema, and MySQL has no schema
+        qualifier on the index name of ``CREATE INDEX``, so a schema the
+        caller put on the index is either carried by ``ON <table>`` or
+        refused.
+
         Args:
             expr: CreateIndexStatement carrying the index definition.
 
@@ -56,7 +62,8 @@ class MySQLIndexMixin:
         Raises:
             TypeError: ``index`` is not an Index or ``table`` is not a Table.
             UnsupportedFeatureError: The expression asks for an option MySQL's
-                grammar does not carry.
+                grammar does not carry, or carries a schema this position
+                cannot express.
         """
         if not isinstance(expr.index, Index):
             raise TypeError(
@@ -81,7 +88,7 @@ class MySQLIndexMixin:
             self.validate_create_index_if_not_exists_supported(expr)
             parts.append("IF NOT EXISTS")
 
-        parts.append(expr.index.to_sql()[0])
+        parts.append(self.format_create_index_name(expr))
         parts.append("ON")
         parts.append(expr.table.to_sql()[0])
 
