@@ -2,6 +2,10 @@
 
 
 class MySQLDQLMixin:
+    def supports_having_without_group_by(self) -> bool:
+        """MySQL allows HAVING without GROUP BY (the whole result is one group)."""
+        return True
+
     """MySQL DQL (Data Query Language) formatting support."""
 
     #: FETCH WITH TIES, NULLS FIRST/LAST and FOR UPDATE are separate query
