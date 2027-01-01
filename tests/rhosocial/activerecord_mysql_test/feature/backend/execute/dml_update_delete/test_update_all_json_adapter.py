@@ -16,7 +16,7 @@ import pytest_asyncio
 from typing_extensions import Annotated
 
 from rhosocial.activerecord.backend.expression.types import JsonType
-from rhosocial.activerecord.backend.impl.mysql.backend import MySQLBackend
+from rhosocial.activerecord.backend.impl.mysql.backend import AsyncMySQLBackend, MySQLBackend
 from rhosocial.activerecord.base import FieldProxy, UseColumn, UseSqlType
 from rhosocial.activerecord.model import ActiveRecord, AsyncActiveRecord
 
@@ -90,7 +90,7 @@ async def async_json_list_model(async_mysql_backend_single):
     backend = async_mysql_backend_single
     await backend.execute(f"DROP TABLE IF EXISTS {_TABLE}")
     await backend.execute(_CREATE_TABLE)
-    await AsyncJsonListRecord.configure(backend.config, MySQLBackend)
+    await AsyncJsonListRecord.configure(backend.config, AsyncMySQLBackend)
     try:
         yield AsyncJsonListRecord
     finally:
